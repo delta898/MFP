@@ -7,6 +7,7 @@ const path = require('node:path');
 const {
     NAVER_SESSION_EXPIRED_CODE,
     buildCollectedTrendPayload,
+    calendarMonthMatchesTarget,
     createNaverTrendsCollector,
     isNaverLoginRequired,
     isNaverLoginUrl,
@@ -56,6 +57,13 @@ test('buildCollectedTrendPayload normalizes source, timestamps, and valid items 
 test('resolveTrendDateInput accepts explicit ymd and compact ymd forms', () => {
     assert.equal(resolveTrendDateInput('2026-04-02'), '2026-04-02');
     assert.equal(resolveTrendDateInput('20260402'), '2026-04-02');
+});
+
+test('calendarMonthMatchesTarget recognizes the Naver date-picker month and year label', () => {
+    assert.equal(calendarMonthMatchesTarget('11월 2026', 2026, 11), true);
+    assert.equal(calendarMonthMatchesTarget('10월 2026', 2026, 11), false);
+    assert.equal(calendarMonthMatchesTarget('11월 2025', 2026, 11), false);
+    assert.equal(calendarMonthMatchesTarget('', 2026, 11), false);
 });
 
 test('normalizeCollectedTrendItem preserves signed variation for app consumers and raw change fields for API consumers', () => {

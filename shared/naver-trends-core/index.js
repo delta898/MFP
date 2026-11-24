@@ -274,6 +274,25 @@ async function selectMonthOption(selectLocator, targetMonth) {
     return true;
 }
 
+function calendarMonthMatchesTarget(label, targetYear, targetMonth) {
+    const match = String(label || '').match(/(\d{1,2})월\s*(\d{4})/);
+    return Boolean(match && Number(match[1]) === targetMonth && Number(match[2]) === targetYear);
+}
+
+async function isCalendarShowingTargetMonth(page, targetYear, targetMonth) {
+    try {
+        const monthGrid = page.locator('.rdp-month_grid').first();
+        if (await monthGrid.count() === 0 || !(await monthGrid.isVisible())) return false;
+        return calendarMonthMatchesTarget(
+            await monthGrid.getAttribute('aria-label'),
+            targetYear,
+            targetMonth
+        );
+    } catch (_error) {
+        return false;
+    }
+}
+
 async function waitForDateCellVisible(page, targetDate, timeoutMs = 5000) {
     const startedAt = Date.now();
     const [yearStr, monthStr, dayStr] = targetDate.split('-');
@@ -329,27 +348,45 @@ async function selectTrendDate(page, targetDate) {
         throw new Error('날짜 선택 버튼을 찾을 수 없습니다.');
     }
 
-    const yearSelect = page.locator('select.ui-datepicker-year, select[name="year"]').first();
-    if (await yearSelect.count() > 0) {
-        const yearSelected = await selectYearOption(yearSelect, targetYear);
-        if (!yearSelected) {
-            throw new Error(`달력 연도 선택 실패: ${targetYear}년`);
+    // Naver's controlled date picker shifts one month backward when its already
+    // selected month is re-selected. Keep the correct month untouched.
+    if (!(await isCalendarShowingTargetMonth(page, targetYear, targetMonth))) {
+        const yearSelect = page.locator('select.ui-datepicker-year, select[name="year"]').first();
+        if (await yearSelect.count() > 0) {
+            const yearSelected = await selectYearOption(yearSelect, targetYear);
+            if (!yearSelected) {
+                throw new Error(`달력 연도 선택 실패: ${targetYear}년`);
+            }
+            await page.waitForTimeout(120);
         }
-        await page.waitForTimeout(120);
+
+        const monthSelect = page.locator('select.ui-datepicker-month, select[name="month"]').first();
+        if (await monthSelect.count() > 0) {
+            const monthSelected = await selectMonthOption(monthSelect, targetMonth);
+            if (!monthSelected) {
+                throw new Error(`달력 월 선택 실패: ${targetMonth}월`);
+            }
+            await page.waitForTimeout(150);
+        }
     }
 
-    const monthSelect = page.locator('select.ui-datepicker-month, select[name="month"]').first();
-    if (await monthSelect.count() > 0) {
-        const monthSelected = await selectMonthOption(monthSelect, targetMonth);
-        if (!monthSelected) {
-            throw new Error(`달력 월 선택 실패: ${targetMonth}월`);
-        }
-        await page.waitForTimeout(150);
-    }
-
+    // Do not silently click a day from the currently displayed (possibly wrong)
+    // month. If the target cell is absent, inspect visible date-picker controls
+    // and report whether the calendar is still showing a different month.
     const targetCell = await waitForDateCellVisible(page, targetDate, 5000);
     if (!targetCell) {
-        throw new Error(`달력에서 지정 날짜를 찾지 못했습니다: ${targetDate}`);
+        let calendarContext = '';
+        try {
+            calendarContext = await page.evaluate(() => {
+                const visible = (element) => !!(element.offsetWidth || element.offsetHeight || element.getClientRects().length);
+                const roots = [...document.querySelectorAll('.rdp, [class*="datepicker" i], [class*="calendar" i], [role="dialog"]')]
+                    .filter(visible);
+                const text = roots.map((root) => (root.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+                return text.slice(0, 2).join(' | ').slice(0, 160);
+            });
+        } catch (_error) {}
+        const suffix = calendarContext ? ` (현재 달력: ${calendarContext})` : '';
+        throw new Error(`달력에서 지정 날짜를 찾지 못했습니다: ${targetDate}${suffix}`);
     }
 
     if (targetCell.mode === 'aria') {
@@ -767,6 +804,7 @@ module.exports = {
     NAVER_SESSION_EXPIRED_MESSAGE,
     assertNaverSessionActive,
     buildCollectedTrendPayload,
+    calendarMonthMatchesTarget,
     createNaverSessionExpiredError,
     createNaverTrendsCollector,
     isNaverLoginRequired,
