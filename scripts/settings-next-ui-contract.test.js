@@ -28,6 +28,11 @@ test('Settings Beta owns the Settings navigation destination', () => {
     assert.doesNotMatch(navigation, /activateSettingsTab\(tab, \{ forceReload: (true|false) \}\)/);
 });
 
+test('Naver session notification opens the publishing connection tab and login form', () => {
+    const notifications = read('ui/scripts/foundation/notifications.js');
+    assert.match(notifications, /function navigateToNaverLoginSettings\(\) \{\s*if \(typeof navigateToSettingsNextTarget === 'function'\) \{\s*return navigateToSettingsNextTarget\('core', 'settings-next-naver-form', 'publishing'\);/);
+});
+
 test('Settings loads saved models separately from cached connection status checks', () => {
     const script = read('ui/scripts/features/settings/shell.js');
     const navigation = read('ui/scripts/shell/navigation.js');

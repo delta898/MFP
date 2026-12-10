@@ -30,6 +30,7 @@ function isAllowedRoute({ provider, kind, modelId, method, path }) {
         || (kind === 'image' && verb === 'POST' && normalized === '/images/generations');
     if (provider === 'anthropic') return kind === 'text' && verb === 'POST' && normalized === '/v1/chat/completions';
     if (provider === 'kie') return (kind === 'text' && verb === 'POST' && ['/codex/v1/responses', '/openai/v1/responses', '/grok/v1/responses'].includes(normalized))
+        || (kind === 'text' && verb === 'POST' && /^\/[a-z0-9-]+\/v1\/chat\/completions$/.test(normalized))
         || (kind === 'text' && verb === 'POST' && normalized === `/${model}/v1/chat/completions`)
         || (kind === 'text' && verb === 'POST' && normalized === '/claude/v1/messages')
         || (kind === 'image' && verb === 'POST' && normalized === '/api/v1/jobs/createTask')

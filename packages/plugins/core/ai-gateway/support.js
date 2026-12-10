@@ -14,6 +14,7 @@ const ROUTES = Object.freeze([
     { kind: 'text', provider: 'kie', transport: 'kie_openai_responses', jsonMode: false },
     { kind: 'text', provider: 'kie', transport: 'kie_grok_responses', jsonMode: false },
     { kind: 'text', provider: 'kie', transport: 'kie_openai_chat', jsonMode: false },
+    { kind: 'text', provider: 'kie', transport: 'kie_gemini_chat', jsonMode: false },
     { kind: 'text', provider: 'kie', transport: 'kie_claude_messages', jsonMode: false },
     {
         kind: 'image', provider: 'google', transport: 'gemini_generate_content',

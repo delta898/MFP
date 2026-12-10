@@ -133,6 +133,9 @@ function showUiToast(options = {}) {
 }
 
 function navigateToNaverLoginSettings() {
+  if (typeof navigateToSettingsNextTarget === 'function') {
+    return navigateToSettingsNextTarget('core', 'settings-next-naver-form', 'publishing');
+  }
   if (typeof navigateTo === 'function') {
     return navigateTo('settings-next', 'core');
   }

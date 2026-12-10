@@ -22,8 +22,8 @@ function normalizeHashtagTokens(rawHashtags, maxCount = 20) {
     const seen = new Set();
     for (const item of source) {
         if (item === null || item === undefined) continue;
-        for (const tokenRaw of String(item).split(/[\s,]+/)) {
-            const token = String(tokenRaw || '').trim().replace(/^[#＃]+/, '').replace(/^[^0-9A-Za-z가-힣_]+/, '').replace(/[^0-9A-Za-z가-힣_]+$/, '');
+        for (const tokenRaw of String(item).split(/[\n\r,]+|\s+(?=[#＃])/)) {
+            const token = String(tokenRaw || '').replace(/[\s\u00a0]+/g, '').replace(/^[#＃]+/, '').replace(/^[^0-9A-Za-z가-힣_]+/, '').replace(/[^0-9A-Za-z가-힣_]+$/, '');
             if (!token) continue;
             const key = token.toLowerCase();
             if (seen.has(key)) continue;

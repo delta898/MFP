@@ -7,7 +7,15 @@ const os = require('node:os');
 const path = require('node:path');
 const CONFIG = require('../../../host/configuration/runtime-config');
 const { getDefaultContentWritingProfile } = require('../../../services/content-writing/writing-profile');
-const { createBlogPostingApplication } = require('./application');
+const { createBlogPostingApplication, normalizeHashtagTokens } = require('./application');
+
+test('Blog Posting Application keeps each hashtag as one whitespace-free token', () => {
+    assert.deepEqual(
+        normalizeHashtagTokens(['#블로그 자동화', '  나노\u00a0바나나 3 ', '#AI, #콘텐츠 전략']),
+        ['블로그자동화', '나노바나나3', 'AI', '콘텐츠전략']
+    );
+    assert.deepEqual(normalizeHashtagTokens('#블로그 자동화 #생성형 AI'), ['블로그자동화', '생성형AI']);
+});
 
 function createApplication({ writing, config = CONFIG, ...dependencies } = {}) {
     return createBlogPostingApplication({

@@ -28,6 +28,8 @@ test('search and discovery prompts share the output and image contracts', () => 
         assert.match(prompt, /"title"/);
         assert.match(prompt, /"keywords"/);
         assert.match(prompt, /"hashtags"/);
+        assert.match(prompt, /서로 다른 표현을 최소 10개, 가능하면 10~12개/);
+        assert.match(prompt, /띄어쓰기 없이 하나의 태그/);
         assert.match(prompt, /"content"/);
         assert.match(prompt, /\[\[IMAGE_N/);
         assert.match(prompt, /4:3 AR/);

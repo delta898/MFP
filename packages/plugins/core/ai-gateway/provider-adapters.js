@@ -198,7 +198,7 @@ function buildTextRequest(route, modelId, messages, options = {}) {
             stream: false
         };
         if (system) body.system = system;
-        if (options.temperature !== undefined && !/^gpt-6\.2-/.test(modelId)) body.temperature = options.temperature;
+        if (options.temperature !== undefined && !/^gpt-6\.2-/.test(modelId) && route.transport !== 'kie_gemini_chat') body.temperature = options.temperature;
         return { method: 'POST', path: '/claude/v1/messages', body };
     }
     if (route.transport === 'gemini_generate_content') {
@@ -256,10 +256,12 @@ function buildTextRequest(route, modelId, messages, options = {}) {
     if (options.maxOutputTokens) {
         body[route.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = options.maxOutputTokens;
     }
-    if (options.temperature !== undefined && !(route.provider === 'openai' && /^gpt-6\.2-/.test(modelId))) body.temperature = options.temperature;
+    if (options.temperature !== undefined && !(route.provider === 'openai' && /^gpt-6\.2-/.test(modelId)) && route.transport !== 'kie_gemini_chat') body.temperature = options.temperature;
     if (options.reasoningEffort && route.provider === 'openai') body.reasoning_effort = options.reasoningEffort;
     if (options.responseFormat === 'json') body.response_format = { type: 'json_object' };
-    const path = route.provider === 'direct'
+    const path = route.transport === 'kie_gemini_chat'
+        ? `/${encodeURIComponent(modelId)}/v1/chat/completions`
+        : route.provider === 'direct'
         ? '/chat/completions'
         : route.provider === 'kie'
         ? `/${encodeURIComponent(modelId)}/v1/chat/completions`
@@ -353,6 +355,8 @@ function buildKieImageRequest(modelId, prompt, options = {}) {
         input.nsfw_checker = true;
     } else if (modelId === 'nano-banana-2' || modelId === 'nano-banana-pro') {
         Object.assign(input, { image_input: [], resolution: size, output_format: 'png' });
+    } else if (modelId === 'nano-banana-3') {
+        Object.assign(input, { image_input: [], resolution: size, background: 'auto' });
     } else if (modelId === 'nano-banana-2-lite') {
         Object.assign(input, { image_input: [], resolution: String(options.size || '1K').toUpperCase(), output_format: 'png' });
     } else if (modelId === 'seedream/5-pro-text-to-image') {
@@ -363,6 +367,10 @@ function buildKieImageRequest(modelId, prompt, options = {}) {
         input.resolution = size;
     } else if (modelId === 'gpt-image-2-5-sunburst-text-to-image' || modelId === 'gpt-image-2-5-flare-text-to-image') {
         Object.assign(input, { resolution: size, background: 'opaque' });
+    } else if (modelId === 'gpt-image-2-6/sunburst-text-to-image' || modelId === 'gpt-image-2-6/flare-text-to-image') {
+        input.resolution = size;
+    } else if (modelId === 'seedream/5-5-text-to-image') {
+        Object.assign(input, { size, output_format: 'png' });
     } else {
         // Catalog records determine which model IDs are available. The route
         // owns only the shared KIE task protocol; new catalog entries use its

@@ -32,6 +32,13 @@ const TRANSPORTS = Object.freeze({
         base_url: KIE_BASE_URL,
         verification_scope: 'provider'
     }),
+    kie_gemini_chat: Object.freeze({
+        id: 'kie_gemini_chat',
+        providers: Object.freeze(['kie']),
+        kinds: Object.freeze(['text']),
+        base_url: KIE_BASE_URL,
+        verification_scope: 'provider'
+    }),
     kie_claude_messages: Object.freeze({
         id: 'kie_claude_messages',
         providers: Object.freeze(['kie']),

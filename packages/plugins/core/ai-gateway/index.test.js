@@ -204,14 +204,14 @@ test('KIE Kimi and DeepSeek use non-streaming OpenAI Responses requests', async 
         requests.push(input);
         return { status: 200, headers: {}, body: { output_text: 'Responses result', usage: { input_tokens: 5, output_tokens: 3 } } };
     } } });
-    for (const modelId of ['kimi-k3', 'deepseek-v4-1-flash']) {
+    for (const modelId of ['kimi-k3', 'kimi-k3-1-pro', 'deepseek-v4-1-flash']) {
         const result = await plugin.operations['text.generate'].execute({
             model: { provider: 'kie', modelId, transport: 'kie_openai_responses' },
             messages: [{ role: 'system', content: 'Write carefully.' }, { role: 'user', content: 'Draft a post.' }]
         });
         assert.equal(result.content, 'Responses result');
     }
-    assert.deepEqual(requests.map(({ path }) => path), ['/openai/v1/responses', '/openai/v1/responses']);
+    assert.deepEqual(requests.map(({ path }) => path), ['/openai/v1/responses', '/openai/v1/responses', '/openai/v1/responses']);
     assert.deepEqual(requests[0].body, {
         model: 'kimi-k3', stream: false,
         input: [
@@ -219,6 +219,7 @@ test('KIE Kimi and DeepSeek use non-streaming OpenAI Responses requests', async 
             { role: 'user', content: [{ type: 'input_text', text: 'Draft a post.' }] }
         ]
     });
+    assert.equal(requests[1].body.model, 'kimi-k3-1-pro');
 });
 
 test('KIE Grok Responses requests use input_text messages and normalize the completed response', async () => {
@@ -272,6 +273,10 @@ test('KIE image adapters send each new model documented input fields', async () 
         ['qwen2-1/text-to-image', { prompt: 'scene', aspect_ratio: '4:3', resolution: '2K', background: 'opaque', output_format: 'png', enhance_prompt: true }],
         ['qwen3/text-to-image', { prompt: 'scene', resolution: '2K', image_size: '4:3', output_format: 'png', prompt_extend: true, nsfw_checker: false }],
         ['grok-imagine-image-2-0/text-to-image', { prompt: 'scene', aspect_ratio: '4:3' }],
+        ['nano-banana-3', { prompt: 'scene', aspect_ratio: '4:3', image_input: [], resolution: '2K', background: 'auto' }],
+        ['gpt-image-2-6/sunburst-text-to-image', { prompt: 'scene', aspect_ratio: '4:3', resolution: '2K' }],
+        ['gpt-image-2-6/flare-text-to-image', { prompt: 'scene', aspect_ratio: '4:3', resolution: '2K' }],
+        ['seedream/5-5-text-to-image', { prompt: 'scene', aspect_ratio: '4:3', size: '2K', output_format: 'png' }],
         ['wan/2-7-image', { prompt: 'scene', aspect_ratio: '4:3', n: 1, enable_sequential: false, resolution: '2K', thinking_mode: false, watermark: false }],
         ['z-image', { prompt: 'scene', aspect_ratio: '4:3', nsfw_checker: true }]
     ];
@@ -296,6 +301,31 @@ test('KIE Claude Messages route does not fall through to the first KIE text tran
     });
     assert.equal(request.path, '/claude/v1/messages');
     assert.equal(request.body.max_tokens, 4096);
+});
+
+test('KIE Gemini 4 family uses documented OpenAI-compatible chat routes', async () => {
+    let request;
+    const plugin = createPlugin({ transport: { async request(input) {
+        request = input;
+        return { status: 200, body: { choices: [{ message: { content: 'ok' } }] } };
+    } } });
+    await plugin.operations['text.generate'].execute({
+        model: { provider: 'kie', modelId: 'gemini-4-neon-openai', transport: 'kie_gemini_chat' },
+        messages: [{ role: 'user', content: 'hello' }], options: { temperature: 0.4 }
+    });
+    assert.equal(request.path, '/gemini-4-neon-openai/v1/chat/completions');
+    assert.equal(request.body.model, 'gemini-4-neon-openai');
+    assert.equal('temperature' in request.body, false);
+    for (const modelId of ['gemini-4-carbon-openai', 'gemini-4-hydrogen-openai']) {
+        const response = await plugin.operations['text.generate'].execute({
+            model: { provider: 'kie', modelId, transport: 'kie_gemini_chat' },
+            messages: [{ role: 'user', content: 'hello' }], options: { temperature: 0.4 }
+        });
+        assert.equal(response.content, 'ok');
+        assert.equal(request.path, `/${modelId}/v1/chat/completions`);
+        assert.equal(request.body.model, modelId);
+        assert.equal('temperature' in request.body, false);
+    }
 });
 
 test('direct compatible text and image operations use bounded OpenAI-compatible paths', async () => {
