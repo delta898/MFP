@@ -105,7 +105,7 @@ test('blog prompt contract contains immutable output and safety rules without pr
     assert.match(contract, /\[우선순위\]/);
     assert.match(contract, /각 H2의 첫 문장/);
     assert.match(contract, /25~40자/);
-    assert.match(contract, /본문에 실제로 있는 표현 5~8개/);
+    assert.match(contract, /본문에 실제로 있는 서로 다른 표현을 최소 10개, 가능하면 10~12개/);
     assert.doesNotMatch(contract, /성별, 연령, 국적/);
     assert.match(contract, /이미지 영역 수와 배치는 별도로 전달되는 이미지 계획/);
     assert.match(contract, /본문 문단 바로 뒤에 이미지 블록.*빈 줄을 넣지 말고, 문단 다음 줄에서 이미지 블록을 시작/);
