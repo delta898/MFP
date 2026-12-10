@@ -3,7 +3,7 @@
 - Branch: `codex/blog-tags-ai-model-catalog`
 - Base/parent branch: `dev`
 - Start date: 2026-12-09
-- Status: In progress
+- Status: Ready for integration to `dev`
 
 ## User need and scope
 
@@ -47,5 +47,6 @@ Improve Blog Beta blog hashtags so generated posts contain at least 10 tags and 
 ## Verification and handoff
 
 - Focused Blog Posting and prompt tests pass (10 tests); AI Gateway catalog, transport, and provider adapter tests pass (52 tests); Supabase inventory contract tests pass (14 tests); syntax and `git diff --check` pass.
+- 2026-12-10: Fixed a full-suite contract test that still expected 5–8 hashtags. Full unit run completed with 2,637 passing, 0 failing, and 1 existing skipped test; six loopback-listener cases were excluded because the sandbox returned `listen EPERM` (two Trends API cases, three Astro preview cases, and one Axios local-fixture case). The standard `npm run test:unit` pretest could not complete `npm audit` because `registry.npmjs.org` failed DNS resolution; the approved unit runner was executed directly. Focused AI Gateway (52), Settings UI contract (15), and writing-profile prompt tests (4) pass.
 - Remaining: Development already reflects the Google catalog update per user; because the operator script was expanded afterward, verify the KIE catalog additions separately rather than rerunning it. Apply the Production script only after Development confirmation. User acceptance: generate a Blog Beta post and confirm at least 10 distinct hashtags with no spaces inside a tag.
 - Catalog SQL is prepared for operator review only; no remote catalog has been changed.
