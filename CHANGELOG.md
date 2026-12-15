@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to the Naver Auto Blog publishing tool will be documented in this file.
 
-## [0.7.4-dev1] - 2026-12-15
+## [0.7.4] - 2026-12-15
 
 ### Added
 - **블로그 태그를 더 풍부하게 생성**: 블로그 글에 태그를 최소 10개 포함하고, 태그 안에 공백이 들어가지 않도록 개선했습니다.
