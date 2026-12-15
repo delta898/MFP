@@ -485,6 +485,12 @@ function createManuscriptDraftService(options = {}) {
             draftId: manifest.id,
             revision: manifest.revision,
             contentVersion,
+            generatedKeywords: manifest.source_kind === 'ai' && Array.isArray(manifest.source_metadata?.generatedKeywords)
+                ? manifest.source_metadata.generatedKeywords.map((keyword) => String(keyword || '').trim()).filter(Boolean).slice(0, 5)
+                : [],
+            generationInputKeywords: manifest.source_kind === 'ai' && Array.isArray(manifest.source_metadata?.generationInputKeywords)
+                ? manifest.source_metadata.generationInputKeywords.map((keyword) => String(keyword || '').trim()).filter(Boolean)
+                : [],
             publishedTargets: getPublishedTargets(manifest, contentVersion),
             sourceKind: manifest.source_kind,
             relatedPosts: manifest.related_posts || defaultRelatedPostsState(manifest.settings?.targets, readContentsMarkdown(locations)),

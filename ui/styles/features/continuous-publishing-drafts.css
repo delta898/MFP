@@ -51,14 +51,18 @@
   top: calc(var(--mobile-topbar-block-size, 0px) - var(--main-content-inset-block-start, 0px));
   z-index: 15;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: flex-start;
   gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
   margin: 0 0 12px;
   padding: 8px var(--ui-space-3);
   border-bottom: 1px solid var(--ui-border-default);
   background: var(--ui-canvas);
 }
+
+.manuscript-editor-sticky-rail::-webkit-scrollbar { display: none; }
 
 .manuscript-editor-sticky-rail > .manuscript-editor-mode {
   display: flex;
@@ -75,48 +79,45 @@
 }
 
 .manuscript-editor-counts {
-  position: relative;
-  flex: 0 0 auto;
-  margin-inline-start: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  margin-inline-start: 0;
   color: var(--ui-text-secondary);
   font-size: var(--ui-type-caption-size);
   font-variant-numeric: tabular-nums;
 }
 
-.manuscript-editor-counts summary {
+.manuscript-editor-counts-summary {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
   gap: 8px;
   min-height: 34px;
-  list-style: none;
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
-  cursor: help;
 }
 
-.manuscript-editor-counts summary::-webkit-details-marker { display: none; }
-.manuscript-editor-counts summary span + span::before { content: '·'; margin-right: 8px; color: var(--ui-text-muted); }
-
-.manuscript-editor-counts-popover {
-  position: absolute;
-  z-index: 25;
-  top: calc(100% + 6px);
-  left: 0;
-  display: none;
-  width: max-content;
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 10px 12px;
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface);
-  color: var(--ui-text-primary);
-  box-shadow: var(--ui-shadow-md);
-  line-height: 1.5;
-  white-space: normal;
+.manuscript-editor-counts-summary > span:not([hidden]) + span:not([hidden])::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--ui-text-muted);
 }
 
-.manuscript-editor-counts.has-keywords:hover .manuscript-editor-counts-popover,
-.manuscript-editor-counts.has-keywords:focus-within .manuscript-editor-counts-popover,
-.manuscript-editor-counts[open] .manuscript-editor-counts-popover { display: block; }
+.manuscript-editor-counts-summary > span:not([data-count-keywords]) { flex: 0 0 auto; }
+
+.manuscript-editor-counts-summary [data-count-keywords] {
+  display: block;
+  flex: 1 1 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manuscript-editor-counts-summary [data-count-keywords][hidden] { display: none; }
 
 .manuscript-editor-mode button,
 .manuscript-editor-toolbar button {
@@ -168,9 +169,8 @@
 }
 
 .manuscript-editor-toolbar {
-  flex-wrap: wrap;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   margin: 0;
 }
 
@@ -181,6 +181,8 @@
   font-size: var(--ui-type-caption-size);
   font-weight: var(--ui-weight-semibold);
   line-height: 1;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .manuscript-editor-toolbar button[data-tooltip]::after {
@@ -567,13 +569,11 @@
 @media (max-width: 700px) {
   .manuscript-editor-canvas { min-height: 320px; padding: 14px; }
   .manuscript-editor-canvas .ProseMirror { min-height: 280px; }
-  .manuscript-editor-sticky-rail { align-items: flex-start; flex-wrap: wrap; }
-  .manuscript-editor-toolbar { order: 0; flex-basis: 100%; }
-  .manuscript-editor-counts { order: 1; margin-inline-start: 0; }
-  .manuscript-editor-sticky-rail > .manuscript-editor-mode { margin-left: auto; }
-  .manuscript-editor-sticky-rail > .manuscript-editor-mode { order: 2; }
-  .manuscript-editor-toolbar { gap: 6px; }
-  .manuscript-editor-toolbar button { padding-inline: 7px; }
+  .manuscript-editor-sticky-rail { gap: 6px; }
+  .manuscript-editor-toolbar { gap: 4px; }
+  .manuscript-editor-toolbar button { min-width: 30px; min-height: 30px; padding-inline: 5px; }
+  .manuscript-editor-counts-summary { gap: 5px; }
+  .manuscript-editor-sticky-rail > .manuscript-editor-mode button { padding-inline: 7px; }
 }
 
 .blog-next-draft-actions {

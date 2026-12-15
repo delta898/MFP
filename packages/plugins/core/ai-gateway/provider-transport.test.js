@@ -28,6 +28,19 @@ test('GPT 6.2 chat requests omit unsupported sampling parameters', () => {
     assert.equal(request.body.max_completion_tokens, 1200);
 });
 
+test('GPT 6.3 Astra chat requests use the supported reasoning fields without temperature', () => {
+    const request = buildTextRequest(
+        { provider: 'openai', transport: 'openai_chat_completions' },
+        'gpt-6.3-astra',
+        [{ role: 'user', content: '안녕하세요' }],
+        { temperature: 0.7, reasoningEffort: 'high', maxOutputTokens: 1200 }
+    );
+    assert.equal(request.path, '/v1/chat/completions');
+    assert.equal(Object.hasOwn(request.body, 'temperature'), false);
+    assert.equal(request.body.reasoning_effort, 'high');
+    assert.equal(request.body.max_completion_tokens, 1200);
+});
+
 test('Gateway transport resolves the configured key internally and restricts provider routes', async () => {
     const calls = [];
     const transport = createProviderTransport({

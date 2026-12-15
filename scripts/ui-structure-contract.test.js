@@ -99,7 +99,7 @@ test('retired Settings surface is absent while legacy deep links still route to 
     assert.match(navigation, /if \(requestedView === 'settings'\)[\s\S]*navigateToSettingsNextTarget/);
 });
 
-test('new site hosting navigation exposes a compact accessible new badge', () => {
+test('site hosting navigation does not show a new badge', () => {
     const html = readComposedUiShell();
     const navigationCss = readUiFile(path.join(uiRoot, 'styles', 'layout', 'shell-navigation.css'));
 
@@ -111,8 +111,9 @@ test('new site hosting navigation exposes a compact accessible new badge', () =>
         html,
         /data-view="dashboard"[\s\S]*?<span class="nav-label">대시보드<\/span>/
     );
-    assert.match(html, /data-view="site-hosting"[\s\S]*?<span class="nav-label">사이트<\/span>\s*<span class="nav-new-badge" aria-label="새 기능">NEW<\/span>/);
-    assert.match(navigationCss, /\.nav-new-badge\s*\{/);
+    assert.match(html, /data-view="site-hosting"[\s\S]*?<span class="nav-label">사이트<\/span>/);
+    assert.doesNotMatch(html, /nav-new-badge|>NEW<\/span>/);
+    assert.doesNotMatch(navigationCss, /nav-new-badge/);
     assert.match(html, /id="blog-next-global-nav-status"[^>]*hidden[^>]*aria-hidden="true"/);
     assert.doesNotMatch(html, /id="recommendation-nav-badge"/);
 });

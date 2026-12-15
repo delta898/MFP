@@ -167,6 +167,7 @@ function createUiApiRuntime(deps = {}) {
     let topicRecommendationsRouteHandler = null;
     let recommendationCenterRouteHandler = null;
     let keywordDiscoveryRouteHandler = null;
+    let blogKeywordDiscoveryApplication = null;
     let keywordsRouteHandler = null;
     let productApiRouteHandler = null;
     let cloudflareConnectionRouteHandler = null;
@@ -422,13 +423,7 @@ function createUiApiRuntime(deps = {}) {
 
     function getKeywordDiscoveryRouteHandlerInstance() {
         if (!keywordDiscoveryRouteHandler) {
-            const service = createBlogKeywordDiscoveryApplication({
-                keywordResearchApplication,
-                knowledgeRegistry: topicRecommendationCapabilityRegistry?.knowledgeRegistry,
-                retrievalService: topicRecommendationRetrievalService,
-                eventStore: topicRecommendationEventStore,
-                smartUsageService: getSmartUsageServiceInstance()
-            });
+            const service = getBlogKeywordDiscoveryApplicationInstance();
             const controller = createKeywordDiscoveryController({
                 service,
                 sendSuccess,
@@ -437,6 +432,19 @@ function createUiApiRuntime(deps = {}) {
             keywordDiscoveryRouteHandler = createKeywordDiscoveryRouteHandler({ controller });
         }
         return keywordDiscoveryRouteHandler;
+    }
+
+    function getBlogKeywordDiscoveryApplicationInstance() {
+        if (!blogKeywordDiscoveryApplication) {
+            blogKeywordDiscoveryApplication = createBlogKeywordDiscoveryApplication({
+                keywordResearchApplication,
+                knowledgeRegistry: topicRecommendationCapabilityRegistry?.knowledgeRegistry,
+                retrievalService: topicRecommendationRetrievalService,
+                eventStore: topicRecommendationEventStore,
+                smartUsageService: getSmartUsageServiceInstance()
+            });
+        }
+        return blogKeywordDiscoveryApplication;
     }
 
     function createProductApiDeps() {
@@ -464,7 +472,12 @@ function createUiApiRuntime(deps = {}) {
             cheerio,
             TelegramService,
             SlackService,
-            eventStore: topicRecommendationEventStore
+            eventStore: topicRecommendationEventStore,
+            blogKeywordDiscoveryApplication: {
+                researchWritingKeywords(input) {
+                    return getBlogKeywordDiscoveryApplicationInstance().researchWritingKeywords(input);
+                }
+            }
         };
 
         const runtimeDeps = {

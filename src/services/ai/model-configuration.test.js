@@ -23,14 +23,14 @@ const modelSets = [
         ['gemini-3.1-pro-preview', 30], ['gemini-3.1-flash-lite', 40]
     ]],
     ['text', 'openai', 'openai_chat_completions', [
-        ['gpt-6.1-sol', 5], ['gpt-6.1-terra', 10], ['gpt-6-astra', 15], ['gpt-6-sol', 20], ['gpt-6-luna', 25],
+        ['gpt-6.3-astra', 1], ['gpt-6.1-sol', 5], ['gpt-6.1-terra', 10], ['gpt-6-astra', 15], ['gpt-6-sol', 20], ['gpt-6-luna', 25],
         ['gpt-5.6-sol', 30], ['gpt-5.6-terra', 35], ['gpt-5.6-luna', 40]
     ]],
     ['text', 'anthropic', 'anthropic_openai_compat', [
         ['claude-fable-5-1', 5], ['claude-opus-5', 10], ['claude-sonnet-5', 20], ['claude-haiku-4-5', 30]
     ]],
     ['text', 'kie', 'kie_responses', [
-        ['gpt-6-1-sol', 310], ['gpt-6-astra', 320], ['gpt-5-6-sol', 330], ['gpt-5-6-terra', 340], ['gpt-5-6-luna', 350], ['gemini-3.1-pro', 240]
+        ['gpt-6-3-astra', 295], ['gpt-6-1-sol', 310], ['gpt-6-astra', 320], ['gpt-5-6-sol', 330], ['gpt-5-6-terra', 340], ['gpt-5-6-luna', 350], ['gemini-3.1-pro', 240]
     ]],
     ['text', 'kie', 'kie_openai_chat', [
         ['gemini-4-argon-openai', 210], ['gemini-3-8-flash-openai', 220], ['gemini-3-6-flash-openai', 230]
@@ -71,7 +71,7 @@ function seedCatalog() {
                 : code === 'gemini-3.1-flash-lite' ? 'Gemini 3.1 Flash-Lite'
                 : code.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()),
         status: 'active', sort_order: sortOrder,
-        ...(code === 'gpt-6.1-sol' || code.startsWith('gpt-6-') ? { capabilities: { reasoning_efforts: ['low', 'medium', 'high', 'xhigh', 'max'] } } : {}),
+        ...(code === 'gpt-6.1-sol' || code.startsWith('gpt-6-') || /^gpt-6\./.test(code) ? { capabilities: { image_input: true, temperature: false, structured_output: true, reasoning_efforts: ['low', 'medium', 'high', 'xhigh', 'max'] } } : {}),
         ...(provider === 'anthropic' && code === 'claude-sonnet-5' ? { capabilities: { temperature: false } } : {}),
         ...(kind === 'image' && provider === 'kie' && !['grok-imagine-image-2-0/text-to-image', 'z-image'].includes(code)
             ? { capabilities: { image_size: ['1K', '2K'], aspect_ratio: true } }
@@ -153,6 +153,7 @@ test('provider and model order follows the Supabase snapshot sort order', () => 
     assert.deepEqual(
         catalog.text.filter((item) => item.provider === 'openai').map((item) => item.code),
         [
+            'gpt-6.3-astra',
             'gpt-6.1-sol',
             'gpt-6.1-terra',
             'gpt-6-astra',
@@ -194,6 +195,7 @@ test('provider and model order follows the Supabase snapshot sort order', () => 
             'gemini-3-8-flash-openai',
             'gemini-3-6-flash-openai',
             'gemini-3.1-pro',
+            'gpt-6-3-astra',
             'gpt-6-1-sol',
             'gpt-6-astra',
             'gpt-5-6-sol',
@@ -232,6 +234,8 @@ test('AI model catalog preserves trusted transport metadata from the validated s
         .find((item) => item.provider === provider && item.code === code);
 
     assert.equal(findModel('openai', 'gpt-6.1-sol').transport, 'openai_chat_completions');
+    assert.equal(findModel('openai', 'gpt-6.3-astra').transport, 'openai_chat_completions');
+    assert.deepEqual(findModel('openai', 'gpt-6.3-astra').capabilities.reasoning_efforts, ['low', 'medium', 'high', 'xhigh', 'max']);
     assert.deepEqual(findModel('openai', 'gpt-6.1-sol').capabilities.reasoning_efforts, [
         'low', 'medium', 'high', 'xhigh', 'max'
     ]);
@@ -251,6 +255,7 @@ test('AI model catalog preserves trusted transport metadata from the validated s
     assert.equal(findModel('openai', 'gpt-image-2.5-flare').transport, 'openai_images');
     assert.equal(findModel('openai', 'gpt-image-2').transport, 'openai_images');
     assert.equal(findModel('kie', 'gpt-5-6-sol').transport, 'kie_responses');
+    assert.equal(findModel('kie', 'gpt-6-3-astra').transport, 'kie_responses');
     assert.equal(findModel('kie', 'gpt-5-6-terra').provider, 'kie');
     assert.equal(findModel('kie', 'gpt-5-6-luna').base_url, 'https://api.kie.ai');
     assert.equal(findModel('kie', 'gemini-3-6-flash-openai').transport, 'kie_openai_chat');

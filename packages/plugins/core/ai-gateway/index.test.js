@@ -249,9 +249,30 @@ test('KIE Responses errors carried in HTTP 200 envelopes do not become empty res
         return { status: 200, headers: {}, body: { code: 402, msg: 'insufficient credits' } };
     } } });
     await assert.rejects(plugin.operations['text.generate'].execute({
-        model: { provider: 'kie', modelId: 'kimi-k3', transport: 'kie_openai_responses' },
+        model: { provider: 'kie', modelId: 'gpt-6-3-astra', transport: 'kie_responses' },
         messages: [{ role: 'user', content: 'Hello' }]
     }), (error) => error.code === 'AI_GATEWAY_PROVIDER_REJECTED_REQUEST' && error.status === 402);
+});
+
+test('KIE GPT 6.3 uses the documented Responses endpoint and request shape', async () => {
+    let request;
+    const plugin = createPlugin({ transport: { async request(input) {
+        request = input;
+        return { status: 200, headers: {}, body: {
+            output: [{ type: 'message', content: [{ type: 'output_text', text: 'GPT result' }] }]
+        } };
+    } } });
+    const result = await plugin.operations['text.generate'].execute({
+        model: { provider: 'kie', modelId: 'gpt-6-3-astra', transport: 'kie_responses' },
+        messages: [{ role: 'user', content: 'Hello GPT.' }],
+        options: { reasoningEffort: 'high', responseFormat: 'json' }
+    });
+    assert.equal(result.content, 'GPT result');
+    assert.equal(request.path, '/codex/v1/responses');
+    assert.deepEqual(request.body, {
+        model: 'gpt-6-3-astra', stream: false, input: 'user: Hello GPT.',
+        reasoning: { effort: 'high' }, text: { format: { type: 'json_object' } }
+    });
 });
 
 test('KIE image adapters send each new model documented input fields', async () => {

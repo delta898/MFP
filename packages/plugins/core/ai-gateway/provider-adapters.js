@@ -256,7 +256,7 @@ function buildTextRequest(route, modelId, messages, options = {}) {
     if (options.maxOutputTokens) {
         body[route.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = options.maxOutputTokens;
     }
-    if (options.temperature !== undefined && !(route.provider === 'openai' && /^gpt-6\.2-/.test(modelId)) && route.transport !== 'kie_gemini_chat') body.temperature = options.temperature;
+    if (options.temperature !== undefined && !(route.provider === 'openai' && /^gpt-6\.(?:2|3)-/.test(modelId)) && route.transport !== 'kie_gemini_chat') body.temperature = options.temperature;
     if (options.reasoningEffort && route.provider === 'openai') body.reasoning_effort = options.reasoningEffort;
     if (options.responseFormat === 'json') body.response_format = { type: 'json_object' };
     const path = route.transport === 'kie_gemini_chat'
@@ -291,7 +291,7 @@ async function generateText(input, context, transport) {
             ...request, timeoutMs: 120000, signal: context.signal
         });
         const body = assertResponse(response, route.provider);
-        if ((route.transport === 'kie_openai_responses' || route.transport === 'kie_grok_responses')
+        if (['kie_responses', 'kie_openai_responses', 'kie_grok_responses'].includes(route.transport)
             && body && typeof body === 'object'
             && ((body.code !== undefined && Number(body.code) !== 200 && body.msg)
                 || (body.error && typeof body.error === 'object'))) {

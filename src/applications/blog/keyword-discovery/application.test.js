@@ -1,6 +1,42 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createBlogKeywordDiscoveryApplication } = require('./application');
+const { createBlogKeywordDiscoveryApplication, tokenizeSubject } = require('./application');
+
+test('tokenizes a Korean writing subject without using the whole sentence as a search keyword', async () => {
+    assert.deepEqual(tokenizeSubject('설악산 신흥사 통일대불과 통일대법당'), ['통일대법당', '통일대불', '설악산']);
+    let analyzed = null;
+    const service = createBlogKeywordDiscoveryApplication({
+        knowledgeRegistry: { async fetchForRoute() { return []; } },
+        retrievalService: { async buildContextPacket() { return {}; } },
+        keywordResearchApplication: {
+            async analyze(input) {
+                analyzed = input;
+                const measured = (keyword, volume, opportunity = 1) => ({
+                    keyword,
+                    monthly_search_volume: { total: volume },
+                    estimated_weekly_search_volume: volume,
+                    weekly_new_blog_documents: { count: 1 },
+                    competition_strength: { level: '낮음' },
+                    opportunity: { estimated_weekly_searches_per_new_document: opportunity }
+                });
+                return {
+                    input_keywords: input.keywords.map((keyword) => measured(keyword, 10)),
+                    related_candidates: [
+                        measured('통일대불', 5000, 5),
+                        measured('부산 관광', 50000, 10),
+                        measured('신흥사 통일대불', 900, 4)
+                    ]
+                };
+            }
+        }
+    });
+
+    const candidates = await service.researchWritingKeywords({ subject: '설악산 신흥사 통일대불과 통일대법당' });
+    assert.deepEqual(analyzed.keywords, ['통일대법당', '통일대불', '설악산']);
+    assert.ok(!analyzed.keywords.includes('설악산 신흥사 통일대불과 통일대법당'));
+    assert.equal(candidates[0].keyword, '통일대불');
+    assert.equal(candidates.some((candidate) => candidate.keyword === '부산 관광'), false);
+});
 
 test('collects raw discovery seeds before querying the existing keyword research service', async () => {
     let received = null;

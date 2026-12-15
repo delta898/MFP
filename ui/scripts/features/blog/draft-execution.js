@@ -204,6 +204,9 @@ function setBlogNextAiGenerating(generating) {
   if (regenerateButton) setUiAiActionButton(regenerateButton, generating ? '원고 만드는 중…' : '원고 다시 만들기');
   if (typeof syncBlogNextExecutionStopButton === 'function') syncBlogNextExecutionStopButton();
   if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
+  if (typeof updateBlogNextManuscriptCounts === 'function') {
+    updateBlogNextManuscriptCounts('ai', document.getElementById('blog-next-ai-markdown')?.value || '');
+  }
   syncBlogNextDraftExecutionState();
 }
 

@@ -25,6 +25,7 @@ function blogNextDraftField(type, name) {
 function stripBlogNextMarkdownForCounts(markdown = '') {
   return String(markdown || '')
     .replace(/^\s*\[\[IMAGE(?:_\d+)?\b[\s\S]*?^\]\]\s*$/gm, '\n')
+    .replace(/(^|\n)[\t ]*#[^\s#]+(?:[\t ]+#[^\s#]+)*[\t ]*(?:\n)?$/u, '$1')
     .replace(/^\s*---\s*$\n[\s\S]*?^\s*---\s*$/m, '')
     .replace(/^\s*#\s+.*(?:\n|$)/m, '')
     .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/gm, '')
@@ -39,11 +40,11 @@ function stripBlogNextMarkdownForCounts(markdown = '') {
 }
 
 function countBlogNextKeywordOccurrences(text, keyword) {
-  const normalizedKeyword = String(keyword || '').trim();
+  const normalizedKeyword = String(keyword || '').replace(/\s+/gu, '').trim();
   if (!normalizedKeyword) return 0;
   let count = 0;
   let offset = 0;
-  const source = String(text || '').toLocaleLowerCase();
+  const source = String(text || '').replace(/\s+/gu, '').toLocaleLowerCase();
   const needle = normalizedKeyword.toLocaleLowerCase();
   while ((offset = source.indexOf(needle, offset)) !== -1) {
     count += 1;
@@ -55,6 +56,11 @@ function countBlogNextKeywordOccurrences(text, keyword) {
 function updateBlogNextManuscriptCounts(type, markdown = '') {
   const container = document.querySelector(`[data-manuscript-counts="${type}"]`);
   if (!container) return;
+  const titleCountElement = container.querySelector('[data-count-title]');
+  const bodyCountElement = container.querySelector('[data-count-body]');
+  const keywordArea = container.querySelector('[data-count-keywords]');
+  titleCountElement.hidden = false;
+  bodyCountElement.hidden = false;
   const source = String(markdown || '');
   const heading = source.match(/^\s*#\s+(.+?)\s*$/m)?.[1] || '';
   const previewTitle = blogNextDraftState[type]?.preview?.title || '';
@@ -62,21 +68,33 @@ function updateBlogNextManuscriptCounts(type, markdown = '') {
   const body = stripBlogNextMarkdownForCounts(source);
   const titleCount = Array.from(title).length;
   const bodyCount = Array.from(body).length;
-  const wordCount = body.trim() ? body.trim().split(/\s+/u).length : 0;
-  container.querySelector('[data-count-title]').textContent = `제목 ${titleCount}자`;
-  container.querySelector('[data-count-body]').textContent = `본문 ${bodyCount.toLocaleString()}자`;
-  container.querySelector('[data-count-words]').textContent = `${wordCount.toLocaleString()}어절`;
+  titleCountElement.textContent = `제목 ${titleCount}자`;
+  bodyCountElement.textContent = `본문 ${bodyCount.toLocaleString()}자`;
 
   const keywords = type === 'ai'
     ? String(getBlogNextSettingsElement('blog-next-keywords')?.value || '').split(/[,\n]/u).map(value => value.trim()).filter(Boolean)
     : [];
-  const keywordArea = container.querySelector('[data-count-keywords]');
-  if (keywords.length) {
-    keywordArea.textContent = `키워드별 본문 출현 횟수 · ${keywords.map(keyword => `${keyword} ${countBlogNextKeywordOccurrences(body, keyword)}회`).join(' · ')}`;
-    container.classList.add('has-keywords');
+  const generatedKeywords = type === 'ai' && Array.isArray(blogNextDraftState[type]?.preview?.generatedKeywords)
+    ? blogNextDraftState[type].preview.generatedKeywords.map(value => String(value || '').trim()).filter(Boolean)
+    : [];
+  const generationInputKeywords = type === 'ai' && Array.isArray(blogNextDraftState[type]?.preview?.generationInputKeywords)
+    ? blogNextDraftState[type].preview.generationInputKeywords.map(value => String(value || '').trim()).filter(Boolean)
+    : [];
+  const inputWasChanged = keywords.join('\n') !== generationInputKeywords.join('\n');
+  const displayedKeywords = inputWasChanged && keywords.length
+    ? keywords
+    : (generatedKeywords.length ? generatedKeywords : keywords);
+  if (blogNextDraftState[type]?.generating || !blogNextDraftState[type]?.preview || displayedKeywords.length === 0) {
+    keywordArea.textContent = '';
+    keywordArea.title = '';
+    keywordArea.hidden = true;
   } else {
-    keywordArea.textContent = '키워드 통계가 없습니다.';
-    container.classList.remove('has-keywords');
+    keywordArea.textContent = displayedKeywords.slice(0, 2).map((keyword) => (
+      `${keyword} (${countBlogNextKeywordOccurrences(body, keyword)}회)`
+    )).join(' · ');
+    keywordArea.title = keywordArea.textContent;
+    keywordArea.setAttribute('aria-label', keywordArea.textContent);
+    keywordArea.hidden = false;
   }
 }
 
@@ -563,6 +581,9 @@ function initBlogNextDraftInputs() {
   getBlogNextSettingsElement('blog-next-publish-image-action')?.addEventListener('click', focusBlogNextDraftImages);
   const aiMarkdown = document.getElementById('blog-next-ai-markdown');
   getBlogNextSettingsElement('blog-next-keywords')?.addEventListener('input', () => {
+    updateBlogNextManuscriptCounts('ai', aiMarkdown?.value || '');
+  });
+  getBlogNextSettingsElement('blog-next-subject')?.addEventListener('input', () => {
     updateBlogNextManuscriptCounts('ai', aiMarkdown?.value || '');
   });
   const aiEditorRoot = document.getElementById('blog-next-ai-editor');

@@ -16,8 +16,9 @@ test('Blog Beta manuscript workspaces expose live counts and keep all formatting
     assert.match(source, new RegExp(`data-manuscript-counts="${type}"`));
     assert.match(source, /data-count-title/);
     assert.match(source, /data-count-body/);
-    assert.match(source, /data-count-words/);
     assert.match(source, /data-count-keywords/);
+    assert.doesNotMatch(source, /data-count-words/);
+    assert.match(source, /manuscript-editor-counts-summary/);
   }
   for (const source of [ai]) {
     const toolbarIndex = source.indexOf('class="manuscript-editor-toolbar"');
@@ -30,10 +31,11 @@ test('Blog Beta manuscript workspaces expose live counts and keep all formatting
   assert.match(inputs, /function stripBlogNextMarkdownForCounts/);
   assert.ok(inputs.includes(".replace(/^\\s*\\[\\[IMAGE"));
   assert.match(inputs, /function countBlogNextKeywordOccurrences/);
+  assert.match(inputs, /preview\?\.generatedKeywords/);
+  assert.match(inputs, /displayedKeywords\.slice\(0, 2\)/);
   assert.match(inputs, /updateBlogNextManuscriptCounts\('ai'/);
   assert.doesNotMatch(inputs, /updateBlogNextManuscriptCounts\('(folder|paste)'/);
-  assert.match(css, /\.manuscript-editor-counts\.has-keywords:hover/);
-  assert.match(css, /\.manuscript-editor-counts\.has-keywords:focus-within/);
+  assert.match(css, /\.manuscript-editor-counts-summary\s*\{/);
   assert.match(css, /button\[data-tooltip\]:focus-visible::after/);
 });
 
@@ -41,7 +43,7 @@ test('count helpers exclude the article title and complete image metadata blocks
   const source = read('ui/scripts/features/blog/draft-inputs.js');
   const context = {};
   vm.runInNewContext(`${source}\nglobalThis.countHelpers = { strip: stripBlogNextMarkdownForCounts, keyword: countBlogNextKeywordOccurrences };`, context);
-  const body = context.countHelpers.strip('# 제목은 별도\n\n첫 문단 **키워드** 포함\n\n[[IMAGE_0\ntitle: 이미지 제목 키워드\nprompt: 키워드가 든 긴 프롬프트\n]]\n\n둘째 문단 키워드');
+  const body = context.countHelpers.strip('# 제목은 별도\n\n첫 문단 **키워드** 포함\n\n[[IMAGE_0\ntitle: 이미지 제목 키워드\nprompt: 키워드가 든 긴 프롬프트\n]]\n\n둘째 문단 키워드\n\n\n#키워드 #태그');
 
   assert.equal(body, '첫 문단 키워드 포함\n\n둘째 문단 키워드');
   assert.equal(context.countHelpers.keyword(body, '키워드'), 2);

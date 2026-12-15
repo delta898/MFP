@@ -212,10 +212,16 @@ test('creates one AI draft from generated Markdown and preserves generated origi
             markdownText: '# AI 원고\n\n[[IMAGE_0\ntitle: 생성 이미지\nprompt: 햇살 드는 작업실\n]]\n\n본문',
             images: [{ index: 0, buffer: PNG }],
             targets: ['wordpress'],
-            sourceLabel: 'AI 원고'
+            sourceLabel: 'AI 원고',
+            sourceMetadata: {
+                generationSource: 'configured-ai',
+                generatedKeywords: ['메인 키워드', '보조 키워드', '세 번째 키워드'],
+                generationInputKeywords: []
+            }
         });
         assert.equal(created.sourceKind, 'ai');
         assert.equal(created.source.type, 'generated_quick_post');
+        assert.deepEqual(created.generatedKeywords, ['메인 키워드', '보조 키워드', '세 번째 키워드']);
         assert.equal(created.images[0].assetOrigin, 'generated');
         const replaced = service.importLocalImage({
             draftId: created.draftId,
@@ -231,6 +237,7 @@ test('creates one AI draft from generated Markdown and preserves generated origi
             markdownText: restored.rawMarkdown.replace('# AI 원고', '# 수정한 AI 원고').replace('본문', '수정한 본문')
         });
         assert.equal(edited.title, '수정한 AI 원고');
+        assert.deepEqual(edited.generatedKeywords, ['메인 키워드', '보조 키워드', '세 번째 키워드']);
         assert.equal(edited.images[0].assetOrigin, 'generated');
         assert.equal(service.buildPublishPayload({ draftId: created.draftId, revision: edited.revision }).sourceKind, 'ai');
     } finally {

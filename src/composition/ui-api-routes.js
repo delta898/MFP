@@ -142,6 +142,7 @@ function createProductApiRouteHandler(deps = {}) {
         fs: deps.fs,
         path: deps.path,
         manuscriptDraftService: deps.manuscriptDraftService,
+        blogKeywordDiscoveryApplication: deps.blogKeywordDiscoveryApplication,
         blogWritingApplication: deps.blogWritingApplication,
         blogPublishingApplication: deps.blogPublishingApplication,
         axios: deps.axios,

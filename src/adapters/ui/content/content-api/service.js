@@ -39,6 +39,7 @@ function createNaverPublishProgressReporter({ lease, fallbackPostStatus, logger 
 function createContentApiService(deps = {}) {
     const {
         relatedPostsService,
+        blogKeywordDiscoveryApplication,
         fetchReferenceContent,
         referenceSearchGateway,
         findImageByPrefix,
@@ -394,6 +395,20 @@ function createContentApiService(deps = {}) {
             }
         });
         operation?.throwIfCanceled();
+        let keywordResearchCandidates = [];
+        if (keywords.length === 0 && subject && typeof blogKeywordDiscoveryApplication?.researchWritingKeywords === 'function') {
+            try {
+                keywordResearchCandidates = await blogKeywordDiscoveryApplication.researchWritingKeywords({ subject });
+                operation?.throwIfCanceled();
+                if (keywordResearchCandidates.length > 0) {
+                    Logger?.info?.(`[Blog Beta][Keyword] 자동 검색 키워드 후보 ${keywordResearchCandidates.length}개를 원고 생성에 전달합니다.`);
+                }
+            } catch (error) {
+                operation?.throwIfCanceled();
+                Logger?.warn?.(`[Blog Beta][Keyword] 검색 지표 후보를 확인하지 못해 AI 자동 선정을 사용합니다: ${error?.message || 'keyword research unavailable'}`);
+                keywordResearchCandidates = [];
+            }
+        }
         const imageCount = imageMode === 'none' ? 0 : requestBody.imageCount ?? requestBody.image_count;
         const resolvedPrompt = buildBlogGenerationPrompt({
             profile: CONFIG.CONTENT_WRITING_PROFILE,
@@ -405,6 +420,7 @@ function createContentApiService(deps = {}) {
                 subject,
                 title,
                 keywords,
+                keyword_research_candidates: keywordResearchCandidates,
                 instruction: requestBody.instruction || '',
                 image_mode: imageMode,
                 image_generate: generatesBlogImages(imageMode),
@@ -441,6 +457,16 @@ function createContentApiService(deps = {}) {
             catch (error) { throw createApiError(502, 'BLOG_PLUGIN_GENERATION_INVALID', `AI 원고 응답을 해석하지 못했습니다: ${error.message}`); }
             const generatedTitle = title || String(generated.title || generated.subject || subject || '').trim();
             const generatedContent = String(generated.content || '').trim();
+            const generatedKeywords = Array.isArray(generated.keywords)
+                ? generated.keywords.map((keyword) => String(keyword || '').trim()).filter(Boolean).slice(0, 5)
+                : [];
+            const researchedKeyword = keywordResearchCandidates.find((candidate) => (
+                String(candidate.keyword || '').replace(/\s+/g, '').toLocaleLowerCase('ko-KR')
+                === String(generatedKeywords[0] || '').replace(/\s+/g, '').toLocaleLowerCase('ko-KR')
+            ));
+            if (keywordResearchCandidates.length > 0 && !researchedKeyword) {
+                Logger?.warn?.('[Blog Beta][Keyword] 생성 모델이 검색 지표 후보를 그대로 선택하지 않아 AI 선정 키워드를 유지합니다.');
+            }
             if (!generatedTitle || !generatedContent) {
                 throw createApiError(502, 'BLOG_PLUGIN_GENERATION_INCOMPLETE', 'AI가 제목이나 본문을 충분히 생성하지 못했습니다. 입력을 보완한 뒤 다시 시도해 주세요.');
             }
@@ -507,7 +533,11 @@ function createContentApiService(deps = {}) {
                 markdownText,
                 images,
                 sourceLabel: generatedTitle,
-                sourceMetadata: { generationSource: 'configured-ai' }
+                sourceMetadata: {
+                    generationSource: 'configured-ai',
+                    generatedKeywords,
+                    generationInputKeywords: keywords.map((keyword) => String(keyword || '').trim()).filter(Boolean)
+                }
             });
             Logger?.info?.(`[Blog Beta][AI] 원고 저장 완료 (draft ${String(draft?.draftId || '').slice(0, 8)}, targets=${targets.join(',')}, images=${images.length}/${resolvedPrompt.image_plan.count})`);
             return refreshManuscriptRelatedPosts(draft, await resolveRelatedPostsEnabled(), { force: true });
