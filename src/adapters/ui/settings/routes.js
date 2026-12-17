@@ -49,6 +49,11 @@ function createSettingsRouteHandler(deps = {}) {
             return true;
         }
 
+        if (pathname === '/api/v1/settings/codex') {
+            await controller.handleCodex(ctx);
+            return true;
+        }
+
         if (pathname === '/api/v1/settings/optional-services') {
             await controller.handleOptionalServices(ctx);
             return true;

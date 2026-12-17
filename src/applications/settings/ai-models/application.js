@@ -52,6 +52,7 @@ function createSettingsAiModelsApplication(deps = {}) {
         config = {},
         configRepository,
         aiGateway,
+        codexRuntime,
         getModelCatalog,
         buildMajorSettings,
         modelConfig,
@@ -88,9 +89,29 @@ function createSettingsAiModelsApplication(deps = {}) {
             path: config.CONFIG_SOURCE_PATH || configRepository.resolvePath(),
             sourceType: config.CONFIG_SOURCE_TYPE
         }));
+        let codex = { installed: false, connected: false, loginPending: false };
+        let codexModels = [];
+        if (codexRuntime) {
+            const [accountStatus, versionStatus, modelResult] = await Promise.allSettled([
+                codexRuntime.getStatus(), codexRuntime.getVersionStatus(), codexRuntime.getModels(true)
+            ]);
+            if (accountStatus.status === 'fulfilled') codex = accountStatus.value;
+            if (versionStatus.status === 'fulfilled') codex = { ...codex, ...versionStatus.value };
+            if (modelResult.status === 'fulfilled') codexModels = modelResult.value;
+        }
+        const catalog = gatewayCatalog || getModelCatalog();
+        const aiPresets = { ...catalog, text: [...catalog.text], image: [...catalog.image], providers: { ...(catalog.providers || {}) } };
+        if (codexRuntime) {
+            aiPresets.text = [...aiPresets.text.filter((item) => item.provider !== 'openai-codex'), ...codexModels];
+            aiPresets.image = [...aiPresets.image.filter((item) => item.provider !== 'openai-codex'), ...codexModels];
+            aiPresets.providers = { ...(aiPresets.providers || {}),
+                text: [...(aiPresets.providers?.text || []).filter((item) => (item.id || item) !== 'openai-codex'), { id: 'openai-codex', name: 'OpenAI (Codex)' }],
+                image: [...(aiPresets.providers?.image || []).filter((item) => (item.id || item) !== 'openai-codex'), { id: 'openai-codex', name: 'OpenAI (Codex)' }] };
+        }
         return {
             fields: settings.fields,
-            aiPresets: gatewayCatalog || getModelCatalog(),
+            aiPresets,
+            codex,
             aiProviderProfiles: redactAiProviderProfiles(config.AI_MODEL_PROFILES, normalizeStoredModelProfiles, getModelCatalog),
             verification: {
                 text: { ...verification.get('text', config.TEXT_MODEL_CONFIG), history: verification.history('text') },
@@ -113,7 +134,9 @@ function createSettingsAiModelsApplication(deps = {}) {
         );
         const selectedKind = normalized.scope === 'image' ? 'image' : (normalized.scope === 'chat' ? 'chat' : 'text');
         const candidate = buildModelSelectionFromFields(selectedKind, { ...fields, [selectedApiKey]: '' }, catalog);
-        if (!String(normalized.fields[selectedApiKey] || '').trim()) {
+        if (candidate.provider === 'openai-codex') {
+            fields[selectedApiKey] = '';
+        } else if (!String(normalized.fields[selectedApiKey] || '').trim()) {
             const activeCandidate = buildModelSelectionFromFields(selectedKind, current, catalog);
             fields[selectedApiKey] = String(
                 storedProfiles?.[normalized.scope]?.[candidate.provider]?.api_key
@@ -167,6 +190,14 @@ function createSettingsAiModelsApplication(deps = {}) {
         const selectedModel = scope === 'image' ? config.IMAGE_MODEL_CONFIG
             : (scope === 'chat' ? config.CHAT_MODEL_CONFIG : config.TEXT_MODEL_CONFIG);
         try {
+            if (selectedModel?.provider === 'openai-codex') {
+                if (!codexRuntime) throw Object.assign(new Error('Codex CLI runtime is unavailable.'), { code: 'CODEX_CLI_NOT_FOUND' });
+                const [status, models] = await Promise.all([codexRuntime.getStatus(), codexRuntime.getModels()]);
+                if (!status.connected) throw Object.assign(new Error('ChatGPT 계정을 먼저 연결해 주세요.'), { code: 'CODEX_LOGIN_REQUIRED' });
+                if (!models.some((model) => model.code === selectedModel.code)) throw Object.assign(new Error('선택한 모델을 Codex CLI에서 찾을 수 없습니다.'), { code: 'CODEX_MODEL_UNAVAILABLE' });
+                try { verification.record(scope, selectedModel, { success: true, connected: true }); } catch (_) { }
+                return { connected: true, display_name: selectedModel?.name || selectedModel?.code || 'OpenAI (Codex)' };
+            }
             const result = await aiGateway.verifyModelConnection({ kind, modelConfig: selectedModel });
             try {
                 const effectiveScope = scope === 'chat' && config.CHAT_MODEL_SOURCE !== 'dedicated' ? 'text' : scope;
@@ -178,11 +209,26 @@ function createSettingsAiModelsApplication(deps = {}) {
                 const effectiveScope = scope === 'chat' && config.CHAT_MODEL_SOURCE !== 'dedicated' ? 'text' : scope;
                 verification.record(effectiveScope, selectedModel, { success: false, connected: false, message: error.message });
             } catch (_) { }
-            throw createSettingsAiModelError('AI_MODEL_CONNECTION_CHECK_FAILED', describeConnectionFailure(error));
+            const message = error?.code === 'CODEX_LOGIN_REQUIRED'
+                ? 'ChatGPT 계정을 먼저 연결해 주세요.'
+                : (error?.code === 'CODEX_MODEL_UNAVAILABLE'
+                    ? '선택한 모델을 Codex CLI에서 찾을 수 없습니다. 모델을 다시 선택해 주세요.'
+                    : describeConnectionFailure(error));
+            throw createSettingsAiModelError('AI_MODEL_CONNECTION_CHECK_FAILED', message);
         }
     }
 
-    return Object.freeze({ getSettings, saveRole, testRole });
+    return Object.freeze({ getSettings, saveRole, testRole,
+        async getCodexStatus() {
+            if (!codexRuntime) return { installed: false, connected: false, loginPending: false, versionStatus: 'not_installed' };
+            const [accountStatus, versionStatus] = await Promise.allSettled([codexRuntime.getStatus(), codexRuntime.getVersionStatus()]);
+            return {
+                ...(accountStatus.status === 'fulfilled' ? accountStatus.value : { installed: false, connected: false, loginPending: false }),
+                ...(versionStatus.status === 'fulfilled' ? versionStatus.value : { versionStatus: 'check_unavailable', currentVersion: '', latestVersion: '' })
+            };
+        },
+        startCodexLogin: () => codexRuntime?.startLogin?.(),
+        logoutCodex: () => codexRuntime?.logout?.() });
 }
 
 module.exports = {

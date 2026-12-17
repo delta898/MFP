@@ -8,6 +8,7 @@ const GEMINI_IMAGE_ASPECT_RATIOS = Object.freeze([
 const ROUTES = Object.freeze([
     { kind: 'text', provider: 'google', transport: 'gemini_generate_content', jsonMode: true },
     { kind: 'text', provider: 'openai', transport: 'openai_chat_completions', jsonMode: true },
+    { kind: 'text', provider: 'openai-codex', transport: 'codex_cli', jsonMode: false },
     { kind: 'text', provider: 'direct', transport: 'openai_chat_completions', jsonMode: false },
     { kind: 'text', provider: 'anthropic', transport: 'anthropic_openai_compat', jsonMode: false },
     { kind: 'text', provider: 'kie', transport: 'kie_responses', jsonMode: false },
@@ -26,6 +27,7 @@ const ROUTES = Object.freeze([
         aspectRatios: Object.freeze(['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16']),
         limits: Object.freeze({ defaultCount: 1, maxCount: 4, maxImageBytes: 10485760 })
     },
+    { kind: 'image', provider: 'openai-codex', transport: 'codex_cli', limits: Object.freeze({ defaultCount: 1, maxCount: 1, maxImageBytes: 10485760 }) },
     {
         kind: 'image', provider: 'direct', transport: 'openai_images',
         limits: Object.freeze({ defaultCount: 1, maxCount: 4, maxImageBytes: 10485760 })

@@ -15,7 +15,7 @@ function resolveModels(kind, catalog, support, configuredModels = []) {
     if (!['text', 'image'].includes(kind)) throw new TypeError('AI model kind must be text or image.');
     const models = [
         ...(Array.isArray(catalog?.[kind]) ? catalog[kind] : []),
-        ...(Array.isArray(configuredModels) ? configuredModels.filter((model) => model?.provider === 'direct') : [])
+        ...(Array.isArray(configuredModels) ? configuredModels.filter((model) => ['direct', 'openai-codex'].includes(model?.provider)) : [])
     ];
     return models;
 }
@@ -47,9 +47,9 @@ function createAiGenerationService(options = {}) {
     const getConfiguredModels = (kind) => {
         const configured = typeof options.getConfiguredModels === 'function' ? options.getConfiguredModels(kind) : [];
         return (Array.isArray(configured) ? configured : [])
-            .filter((model) => model?.provider === 'direct' && model.code && model.transport)
+            .filter((model) => ['direct', 'openai-codex'].includes(model?.provider) && model.code && model.transport)
             .map((model) => ({
-                provider: 'direct',
+                provider: model.provider,
                 code: String(model.code),
                 name: String(model.name || model.code),
                 transport: String(model.transport),

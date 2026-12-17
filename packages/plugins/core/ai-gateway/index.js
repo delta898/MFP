@@ -10,6 +10,8 @@ function createPlugin(options = {}) {
         getProviderProfile: options.getProviderProfile,
         ...(options.fetch ? { fetch: options.fetch } : {}),
         ...(options.lookup ? { lookup: options.lookup } : {}),
+        ...(options.runCodex ? { runCodex: options.runCodex } : {}),
+        ...(options.verifyCodex ? { verifyCodex: options.verifyCodex } : {}),
         ...(options.maxDownloadBytes ? { maxDownloadBytes: options.maxDownloadBytes } : {})
     });
     return Object.freeze({ operations: createGatewayOperations({ ...options, transport }) });

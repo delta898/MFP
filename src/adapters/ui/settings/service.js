@@ -169,6 +169,7 @@ function createSettingsService(deps = {}) {
         axios,
         writingProfileApplication,
         aiGateway = null,
+        codexRuntime = null,
         connectionVerification,
         modelConfiguration
     } = deps;
@@ -322,6 +323,7 @@ function createSettingsService(deps = {}) {
         config: CONFIG || {},
         configRepository: settingsConfigRepository,
         aiGateway,
+        codexRuntime,
         getModelCatalog: getAiModelCatalog,
         buildMajorSettings,
         modelConfig: modelConfiguration,
@@ -424,6 +426,10 @@ function createSettingsService(deps = {}) {
         async getAiRoleSettings() {
             return aiModelsApplication.getSettings();
         },
+
+        async getCodexStatus() { return aiModelsApplication.getCodexStatus(); },
+        async startCodexLogin() { return aiModelsApplication.startCodexLogin(); },
+        async logoutCodex() { return aiModelsApplication.logoutCodex(); },
 
         async getOptionalServiceSettings() {
             const [optionalSettings, distributionSettings] = await Promise.all([

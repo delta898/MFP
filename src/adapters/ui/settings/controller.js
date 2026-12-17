@@ -142,6 +142,19 @@ function createSettingsController(deps = {}) {
             return sendMethodNotAllowed(sendError, res, requestId);
         },
 
+        async handleCodex({ requestId, method, requestBody, res }) {
+            try {
+                if (method === 'GET') return sendSuccess(res, requestId, await service.getCodexStatus());
+                if (method !== 'POST') return sendMethodNotAllowed(sendError, res, requestId);
+                const action = String(requestBody?.action || 'login');
+                if (action === 'login') return sendSuccess(res, requestId, await service.startCodexLogin());
+                if (action === 'logout') return sendSuccess(res, requestId, await service.logoutCodex());
+                return toErrorResponse(res, requestId, 'CODEX_ACTION_INVALID', 'Codex 계정 작업을 확인해 주세요.', new Error('Invalid action'));
+            } catch (e) {
+                return toErrorResponse(res, requestId, 'CODEX_ACCOUNT_FAILED', 'Codex 계정 연결을 처리하지 못했습니다.', e);
+            }
+        },
+
         async handleOptionalServices({ requestId, method, requestBody, res }) {
             try {
                 if (method === 'GET') return sendSuccess(res, requestId, await service.getOptionalServiceSettings());

@@ -233,6 +233,50 @@
 
 .settings-next-ai-fields label[hidden] { display: none; }
 
+.settings-next-ai-codex-connect {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  flex-wrap: wrap;
+}
+
+.settings-next-ai-codex-connect[hidden] { display: none; }
+
+.settings-next-ai-codex-version {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  flex-wrap: wrap;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-caption-size);
+}
+
+.settings-next-ai-codex-version p { margin: 0; }
+.settings-next-ai-codex-version code { user-select: all; }
+
+.settings-next-ai-codex-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.settings-next-ai-codex-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-space-2);
+}
+
+@media (max-width: 560px) {
+  .settings-next-ai-codex-controls {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
+
 .settings-next-ai-choice-card {
   --ui-settings-card-heading-body-gap: var(--ui-space-4);
 }

@@ -135,7 +135,8 @@ function createModelConfigurationService(metadata = {}) {
 
         if (provider !== 'direct') {
             const code = trimString(fields[`${prefix}_PRESET_CODE`] || fallbackPreset?.code);
-            const preset = findPresetByCode(presetList, code, provider) || findPresetByCode(presetList, code);
+            const preset = findPresetByCode(presetList, code, provider)
+                || (provider === 'openai-codex' ? null : findPresetByCode(presetList, code));
             return normalizeModelSelection({
                 name: preset?.name || trimString(fields[`${prefix}_NAME`]),
                 code: preset?.code || code,
@@ -211,8 +212,8 @@ function createModelConfigurationService(metadata = {}) {
         const catalog = presets || getAiModelCatalog();
         const allPresets = [...catalog.text, ...catalog.image];
         const knownPreset = findPresetByCode(allPresets, code, provider)
-            || findModelDefinition('text', provider, code)
-            || findModelDefinition('image', provider, code);
+            || (provider === 'openai-codex' ? null : findModelDefinition('text', provider, code))
+            || (provider === 'openai-codex' ? null : findModelDefinition('image', provider, code));
         if (knownPreset) {
             return {
                 provider: knownPreset.provider,
@@ -240,6 +241,7 @@ function createModelConfigurationService(metadata = {}) {
         const kind = role === 'image' ? 'image' : 'text';
         return new Set([
             'direct',
+            'openai-codex',
             ...(Array.isArray(catalog.providers?.[kind])
                 ? catalog.providers[kind].map((item) => normalizeProvider(item?.id))
                 : []),

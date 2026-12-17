@@ -5,6 +5,7 @@ const settingsNextAiState = {
   profiles: { text: {}, image: {}, chat: {} },
   drafts: { text: {}, image: {}, chat: {} },
   verification: { text: null, image: null, chat: null },
+  codex: { installed: false, connected: false, loginPending: false },
   verifiedSnapshot: {},
   busy: new Set()
 };
@@ -120,14 +121,22 @@ function settingsNextAiProviders(role) {
   const type = role === 'chat' ? 'text' : role;
   const configured = Array.isArray(settingsNextAiState.presets?.providers?.[type])
     ? settingsNextAiState.presets.providers[type] : [];
-  return [...new Set([...configured.map((item) => String(item?.id || item || '').trim()), ...settingsNextAiCatalog(role).map((item) => String(item?.provider || '').trim()), 'direct'])].filter(Boolean);
+  const savedCodex = settingsNextAiValue(role, 'PROVIDER') === 'openai-codex' || Boolean(settingsNextAiProfile(role, 'openai-codex'));
+  const providers = [...new Set([...configured.map((item) => String(item?.id || item || '').trim()), ...settingsNextAiCatalog(role).map((item) => String(item?.provider || '').trim()), ...(savedCodex ? ['openai-codex'] : []), 'direct'])].filter(Boolean);
+  const openAiIndex = providers.indexOf('openai');
+  const codexIndex = providers.indexOf('openai-codex');
+  if (openAiIndex >= 0 && codexIndex >= 0 && codexIndex !== openAiIndex + 1) {
+    providers.splice(codexIndex, 1);
+    providers.splice(openAiIndex + 1, 0, 'openai-codex');
+  }
+  return providers;
 }
 
 function settingsNextAiProviderLabel(role, provider) {
   const type = role === 'chat' ? 'text' : role;
   const configured = Array.isArray(settingsNextAiState.presets?.providers?.[type]) ? settingsNextAiState.presets.providers[type] : [];
   const item = configured.find((candidate) => String(candidate?.id || candidate || '') === provider);
-  return String(item?.name || item?.display_name || ({ google: 'Google', openai: 'OpenAI', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' }[provider]) || provider);
+  return String(item?.name || item?.display_name || ({ google: 'Google', openai: 'OpenAI', 'openai-codex': 'OpenAI (Codex)', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' }[provider]) || provider);
 }
 
 function settingsNextAiModelLabel(role, provider, code, directName = '') {
@@ -200,7 +209,11 @@ function settingsNextAiFieldMarkup(role) {
     <label class="ui-settings-field" data-ai-preset-wrap>모델<span class="ui-select-shell"><select data-ai-field="presetCode"></select></span><small aria-hidden="true">&nbsp;</small></label>
     <label class="ui-settings-field" data-ai-name-wrap hidden>모델 이름<input data-ai-field="name" type="text" placeholder="예: gpt-4.1-mini"><small>직접 입력 모델의 이름 또는 코드를 입력하세요.</small></label>
     <label class="ui-settings-field" data-ai-base-wrap>Base URL<input data-ai-field="baseUrl" type="url" placeholder="https://api.example.com/v1"><small data-ai-summary></small></label>
-    <label class="ui-settings-field">API Key<span class="settings-next-secret-input"><input id="settings-next-ai-${role}-api-key" data-ai-field="apiKey" type="password" autocomplete="new-password" placeholder="선택한 AI 모델의 API Key"><button class="settings-next-icon-button" type="button" data-settings-next-secret-toggle="settings-next-ai-${role}-api-key" aria-label="새 API Key 표시" aria-pressed="false" title="API Key 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span><small data-ai-key-hint></small></label>`;
+    <label class="ui-settings-field" data-ai-key-wrap>API Key<span class="settings-next-secret-input"><input id="settings-next-ai-${role}-api-key" data-ai-field="apiKey" type="password" autocomplete="new-password" placeholder="선택한 AI 모델의 API Key"><button class="settings-next-icon-button" type="button" data-settings-next-secret-toggle="settings-next-ai-${role}-api-key" aria-label="새 API Key 표시" aria-pressed="false" title="API Key 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span><small data-ai-key-hint></small></label>
+    <div class="settings-next-ai-codex-connect" data-codex-connection hidden>
+      <div class="settings-next-ai-codex-version"><p data-codex-version role="status" aria-live="polite"></p><code data-codex-update-command hidden></code><a href="https://learn.chatgpt.com/docs/cli" target="_blank" rel="noopener noreferrer" data-codex-install-guide hidden>Codex CLI 설치·업데이트 안내 ↗</a><button type="button" class="ui-text-action" data-codex-copy-upgrade hidden>업데이트 명령 복사</button></div>
+      <div class="settings-next-ai-codex-controls"><div class="settings-next-ai-codex-actions"><button type="button" class="secondary" data-codex-action="login">ChatGPT 계정 연결</button><button type="button" class="secondary" data-codex-action="logout" hidden>연결 해제</button></div><button class="primary" type="submit" data-settings-next-ai-action="${role}">모델 저장</button></div>
+    </div>`;
 }
 
 function settingsNextAiGetField(role, name) {
@@ -220,6 +233,7 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   provider.value = providers.includes(providerValue) ? providerValue : providers[0];
   provider.dataset.activeProvider = provider.value;
   const direct = provider.value === 'direct';
+  const codex = provider.value === 'openai-codex';
   const profile = settingsNextAiProfile(role, provider.value);
   const draft = options.restore ? settingsNextAiDraft(role, provider.value) : null;
   const selection = draft || profile || null;
@@ -235,11 +249,19 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   baseUrl.value = selection?.base_url || settingsNextAiValue(role, 'BASE_URL');
   root.querySelector('[data-ai-preset-wrap]').hidden = direct;
   root.querySelector('[data-ai-name-wrap]').hidden = !direct;
+  root.querySelector('[data-ai-base-wrap]').hidden = codex;
+  root.querySelector('[data-ai-key-wrap]').hidden = codex;
+  root.querySelector('[data-codex-connection]').hidden = !codex;
+  const codexSubmitButton = root.querySelector('[data-codex-connection] [data-settings-next-ai-action]');
+  const footer = document.querySelector(`#settings-next-ai-${role}-form .ui-settings-card-footer`);
+  const footerSubmitButton = footer?.querySelector(`[data-settings-next-ai-action="${role}"]`);
+  if (codex && footerSubmitButton && codexSubmitButton) footerSubmitButton.remove();
+  else if (!codex && !footerSubmitButton && codexSubmitButton && footer) footer.append(codexSubmitButton);
   preset.disabled = direct;
   name.disabled = !direct;
   if (!direct) {
     const model = models.find((item) => item.code === preset.value) || models[0];
-    baseUrl.value = provider.value === 'google'
+    baseUrl.value = codex ? '' : provider.value === 'google'
       ? 'https://generativelanguage.googleapis.com/v1beta'
       : String(model?.base_url || '');
     baseUrl.readOnly = true;
@@ -250,6 +272,69 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
     root.querySelector('[data-ai-summary]').textContent = 'OpenAI-compatible Base URL을 입력하세요.';
   }
   settingsNextAiSetApiKeyPresentation(role, provider.value);
+  settingsNextAiRenderAction(role, provider.value);
+  settingsNextAiRenderCodexStatus(root);
+}
+
+function settingsNextAiRenderAction(role, provider = settingsNextAiGetField(role, 'provider')?.value) {
+  const button = document.querySelector(`[data-settings-next-ai-action="${role}"]`);
+  if (button) button.textContent = provider === 'openai-codex' ? '모델 저장' : '연결 확인';
+}
+
+function settingsNextAiRenderCodexStatus(root = document) {
+  root.querySelectorAll('[data-codex-connection]').forEach((panel) => {
+    const login = panel.querySelector('[data-codex-action="login"]');
+    const logout = panel.querySelector('[data-codex-action="logout"]');
+    const state = settingsNextAiState.codex;
+    const version = panel.querySelector('[data-codex-version]');
+    const command = panel.querySelector('[data-codex-update-command]');
+    const installGuide = panel.querySelector('[data-codex-install-guide]');
+    const copyUpgrade = panel.querySelector('[data-codex-copy-upgrade]');
+    if (version) {
+      version.textContent = state.versionStatus === 'not_installed'
+        ? `Codex CLI를 찾을 수 없습니다${state.latestVersion ? ` · 설치 가능 버전 ${state.latestVersion}` : ''}. 설치 후 설정을 새로고침하세요.`
+        : state.versionStatus === 'update_available'
+          ? `Codex CLI 업데이트가 있습니다 · ${state.currentVersion} → ${state.latestVersion}`
+          : state.versionStatus === 'up_to_date'
+            ? `Codex CLI 최신 버전입니다 · ${state.currentVersion}`
+            : `Codex CLI 최신 버전을 확인할 수 없습니다${state.currentVersion ? ` · 설치 버전 ${state.currentVersion}` : ''}`;
+    }
+    if (command) {
+      command.textContent = state.upgradeCommand || '';
+      command.hidden = state.versionStatus !== 'update_available' || !state.upgradeCommand;
+    }
+    if (installGuide) installGuide.hidden = state.versionStatus === 'up_to_date';
+    if (copyUpgrade) copyUpgrade.hidden = state.versionStatus !== 'update_available' || !state.upgradeCommand;
+    if (login) { login.hidden = state.connected; login.disabled = !state.installed || state.loginPending; login.textContent = state.loginPending ? '로그인 대기 중...' : 'ChatGPT 계정 연결'; }
+    if (logout) logout.hidden = !state.connected;
+  });
+}
+
+async function settingsNextAiRefreshCodexStatus() {
+  settingsNextAiState.codex = await fetchJson('/api/v1/settings/codex');
+  settingsNextAiRenderCodexStatus();
+  settingsNextAiRenderStatuses();
+}
+
+async function settingsNextAiCodexAction(action, button) {
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
+  try {
+    settingsNextAiState.codex = { ...settingsNextAiState.codex, ...(await postJson('/api/v1/settings/codex', { action })) };
+    settingsNextAiRenderCodexStatus();
+    if (action === 'login') {
+      for (let attempt = 0; attempt < 60 && !settingsNextAiState.codex.connected; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await settingsNextAiRefreshCodexStatus();
+      }
+    }
+  } catch (error) {
+    const role = button?.closest('[data-settings-next-ai-fields]')?.dataset.settingsNextAiFields || 'text';
+    setUiSettingsCardFeedback(`settings-next-ai-${role}-feedback`, error.message || 'Codex 계정 연결에 실패했습니다.', 'danger');
+  } finally {
+    if (button) button.disabled = false;
+    settingsNextAiRenderCodexStatus();
+  }
 }
 
 function settingsNextAiReadRole(role) {
@@ -313,9 +398,11 @@ function settingsNextAiHasSelectedModel(values) {
 }
 
 function settingsNextAiReadiness(values, role, verified) {
-  if (verified) return { readiness: '연결됨', status: '연결됨', tone: 'success' };
   const selected = settingsNextAiHasSelectedModel(values);
-  const configured = selected && (values.provider === 'direct' || settingsNextAiHasConfiguredKey(role, values.provider));
+  if (values.provider === 'openai-codex' && selected && !settingsNextAiState.codex.connected) return { readiness: 'ChatGPT 계정 연결 필요', status: '계정 연결 필요', tone: 'warning' };
+  if (values.provider === 'openai-codex' && selected && settingsNextAiState.codex.connected) return { readiness: 'ChatGPT 계정 연결됨', status: '계정 연결됨', tone: 'success' };
+  if (verified) return { readiness: '연결됨', status: '연결됨', tone: 'success' };
+  const configured = selected && (values.provider === 'direct' || values.provider === 'openai-codex' || settingsNextAiHasConfiguredKey(role, values.provider));
   if (configured) return { readiness: '연결 확인 필요', status: '확인 필요', tone: 'warning' };
   if (selected) return { readiness: 'API Key 필요', status: 'API Key 필요', tone: 'danger' };
   return { readiness: '모델 설정 필요', status: '미설정', tone: 'neutral' };
@@ -356,10 +443,20 @@ async function settingsNextAiSubmit(role, event) {
   settingsNextAiState.busy.add(role);
   document.getElementById(`settings-next-ai-${role}-form`)?.setAttribute('aria-busy', 'true');
   const button = document.querySelector(`[data-settings-next-ai-action="${role}"]`);
-  if (button) { button.disabled = true; button.textContent = '연결 확인 중...'; }
+  const codex = selected.provider === 'openai-codex';
+  if (button) { button.disabled = true; button.textContent = codex ? '저장 중...' : '연결 확인 중...'; }
   settingsNextAiSetFeedback(role, '');
   try {
     await settingsNextPersistAiRoleValues(role, values);
+    if (codex) {
+      settingsNextAiState.verification[role] = null;
+      const message = settingsNextAiState.codex.connected
+        ? '모델 선택을 저장했습니다.'
+        : '모델 선택을 저장했습니다. 사용하려면 ChatGPT 계정을 연결하세요.';
+      settingsNextAiSetFeedback(role, message, 'success');
+      settingsNextClearScopeDirty(`ai-${role}`);
+      return;
+    }
     const result = await postJson('/api/v1/settings/ai-roles/test', { scope: role });
     settingsNextAiState.verification[role] = Boolean(result);
     if (result) settingsNextAiCaptureVerifiedSnapshot(selectedRole, selected);
@@ -371,7 +468,7 @@ async function settingsNextAiSubmit(role, event) {
   } finally {
     settingsNextAiState.busy.delete(role);
     document.getElementById(`settings-next-ai-${role}-form`)?.setAttribute('aria-busy', 'false');
-    if (button) { button.disabled = false; button.textContent = '연결 확인'; }
+    if (button) { button.disabled = false; settingsNextAiRenderAction(role); }
     settingsNextAiRenderStatuses();
   }
 }
@@ -380,6 +477,7 @@ function loadSettingsNextAi(data = {}) {
   settingsNextAiState.fields = { ...(data?.fields || {}) };
   settingsNextAiState.presets = data?.aiPresets || settingsNextAiState.presets;
   settingsNextAiState.profiles = data?.aiProviderProfiles || settingsNextAiState.profiles;
+  settingsNextAiState.codex = data?.codex || settingsNextAiState.codex;
   const serverVerification = data?.verification || {};
   ['text', 'image', 'chat'].forEach((role) => {
     if (serverVerification[role]?.trusted === true) settingsNextAiState.verification[role] = true;
@@ -423,6 +521,21 @@ function initSettingsNextAi() {
     root.addEventListener('input', invalidate);
     root.addEventListener('change', invalidate);
   });
+  document.querySelectorAll('[data-settings-next-ai-fields]').forEach((root) => root.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-codex-action]');
+    if (button) void settingsNextAiCodexAction(button.dataset.codexAction, button);
+    const copyButton = event.target.closest('[data-codex-copy-upgrade]');
+    if (copyButton) {
+      const command = copyButton.closest('[data-codex-connection]')?.querySelector('[data-codex-update-command]')?.textContent || '';
+      if (command && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(command).then(() => {
+          const label = copyButton.textContent;
+          copyButton.textContent = '복사했습니다';
+          setTimeout(() => { copyButton.textContent = label; }, 1600);
+        }).catch(() => { copyButton.textContent = '명령을 직접 복사해 주세요'; });
+      }
+    }
+  }));
   document.querySelectorAll('input[name="settings-next-ai-chat-source"]').forEach((input) => input.addEventListener('change', () => {
     settingsNextMarkScopeDirty('ai-chat');
     settingsNextAiInvalidateVerification('chat');

@@ -120,6 +120,16 @@ function createProviderTransport(options = {}) {
     if (typeof fetchImpl !== 'function') throw new TypeError('AI transport requires fetch().');
     const maxDownloadBytes = Number.isInteger(options.maxDownloadBytes) ? options.maxDownloadBytes : 10 * 1024 * 1024;
 
+    async function generateCodex(input = {}) {
+        if (typeof options.runCodex !== 'function') throw Object.assign(new Error('Codex CLI runtime is unavailable.'), { code: 'CODEX_CLI_NOT_FOUND' });
+        return options.runCodex(input);
+    }
+
+    async function verifyCodex(input = {}) {
+        if (typeof options.verifyCodex !== 'function') throw Object.assign(new Error('Codex CLI runtime is unavailable.'), { code: 'CODEX_CLI_NOT_FOUND' });
+        return options.verifyCodex(input);
+    }
+
     async function request(input = {}) {
         const provider = String(input.provider || '').trim().toLowerCase();
         const kind = String(input.kind || '').trim();
@@ -256,7 +266,7 @@ function createProviderTransport(options = {}) {
         return { bytes, mimeType };
     }
 
-    return Object.freeze({ request, inspectModel, downloadUrl });
+    return Object.freeze({ request, inspectModel, downloadUrl, generateCodex, verifyCodex });
 }
 
 async function readBoundedImageBody(response, maxBytes) {

@@ -338,7 +338,7 @@ const blogBetaComposition = createBlogBetaRuntimeComposition({
     path,
     getAiModelCatalog
 });
-const { corePluginRuntime, blogWritingSystem, shoppingGenerationApplication, relatedPostsService, fetchReferenceContent, referenceSearchGateway, blogPostingApplication, blogPublishingApplication, aiGenerationSystem } = blogBetaComposition;
+const { corePluginRuntime, blogWritingSystem, shoppingGenerationApplication, relatedPostsService, fetchReferenceContent, referenceSearchGateway, blogPostingApplication, blogPublishingApplication, aiGenerationSystem, codexRuntime } = blogBetaComposition;
 ShoppingManager.relatedPostsService = relatedPostsService;
 const keywordResearchApplication = createBlogKeywordResearchRuntime({
     CONFIG,
@@ -1107,6 +1107,7 @@ const uiApiRouteRuntime = createUiApiRuntime({
     blogWritingApplication: blogWritingSystem.application,
     aiGenerationService: aiGenerationSystem.service,
     aiGateway: aiGenerationSystem.gateway,
+    codexRuntime,
     modelConfiguration,
     connectionVerification,
     blogPublishingApplication,

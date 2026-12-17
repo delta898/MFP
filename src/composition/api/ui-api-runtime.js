@@ -143,6 +143,7 @@ function createUiApiRuntime(deps = {}) {
         blogWritingApplication,
         aiGenerationService,
         aiGateway,
+        codexRuntime,
         connectionVerification,
         blogPublishingApplication,
         normalizeListenHost,
@@ -290,6 +291,7 @@ function createUiApiRuntime(deps = {}) {
                 blogWritingApplication,
                 aiGenerationService,
                 aiGateway,
+                codexRuntime,
                 connectionVerification,
                 modelConfiguration
             });

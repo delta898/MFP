@@ -28,6 +28,7 @@ const { createNaverBlogPostFeed } = require('../adapters/web/related-posts/naver
 const { createWordPressPostFeed } = require('../adapters/web/related-posts/wordpress-post-feed');
 const { runWithHeartbeat } = require('../utilities/async/run-with-heartbeat');
 const { convertToMobileNaverBlogUrl } = require('../utilities/text/naver-blog-url');
+const { createCodexCliRuntime } = require('../host/codex/cli-runtime');
 
 function createBlogBetaRuntimeComposition(options = {}) {
     const { CONFIG, Logger, getAiModelCatalog } = options;
@@ -50,6 +51,9 @@ function createBlogBetaRuntimeComposition(options = {}) {
         fetchWordPressCandidates: createWordPressPostFeed({ logger: Logger, axios: options.axios, withHeartbeat })
     });
     const corePluginRuntime = options.corePluginRuntime || createCorePluginRuntime();
+    const codexRuntime = options.codexRuntime || createCodexCliRuntime({
+        fs, path, userDataDir: process.env.BLOG_GENIUS_USER_DATA || CONFIG.PATHS?.userDataDir || CONFIG.CONFIG_DIR
+    });
     const catalogPort = createSupabaseModelCatalogPort({
         config: CONFIG,
         ...(options.fetchCatalog ? { fetchCatalog: options.fetchCatalog } : {}),
@@ -94,6 +98,8 @@ function createBlogBetaRuntimeComposition(options = {}) {
             },
             ...(options.fetch ? { fetch: options.fetch } : {}),
             ...(options.lookup ? { lookup: options.lookup } : {}),
+            runCodex: (request) => codexRuntime.generate(request),
+            verifyCodex: ({ modelId }) => codexRuntime.verifyModel(modelId),
             catalog: catalogService
         },
         'wordpress-publisher': {
@@ -116,21 +122,22 @@ function createBlogBetaRuntimeComposition(options = {}) {
             const role = kind === 'image' ? CONFIG.IMAGE_MODEL_CONFIG : CONFIG.TEXT_MODEL_CONFIG;
             const candidates = [
                 ...Object.values(profiles),
-                ...(role?.provider === 'direct' ? [role] : []),
-                ...(kind === 'text' && CONFIG.CHAT_MODEL_CONFIG?.provider === 'direct' ? [CONFIG.CHAT_MODEL_CONFIG] : [])
+                ...(['direct', 'openai-codex'].includes(role?.provider) ? [role] : []),
+                ...(kind === 'text' && ['direct', 'openai-codex'].includes(CONFIG.CHAT_MODEL_CONFIG?.provider) ? [CONFIG.CHAT_MODEL_CONFIG] : [])
             ];
             const seen = new Set();
             return candidates.filter((profile) => {
-                if (profile?.provider !== 'direct' || !String(profile.code || '').trim() || !String(profile.base_url || '').trim()) return false;
+                if (!['direct', 'openai-codex'].includes(profile?.provider) || !String(profile.code || '').trim()) return false;
+                if (profile.provider === 'direct' && !String(profile.base_url || '').trim()) return false;
                 const identity = `${profile.provider}:${String(profile.code).trim()}`;
                 if (seen.has(identity)) return false;
                 seen.add(identity);
                 return true;
             }).map((profile) => ({
-                provider: 'direct',
+                provider: profile.provider,
                 code: String(profile.code).trim(),
                 name: String(profile.name || profile.code).trim(),
-                transport: inferTransport(kind, 'direct'),
+                transport: inferTransport(kind, profile.provider),
                 capabilities: {}
             }));
         },
@@ -197,7 +204,8 @@ function createBlogBetaRuntimeComposition(options = {}) {
         fetchReferenceContent,
         referenceSearchGateway,
         blogPostingApplication,
-        blogPublishingApplication
+        blogPublishingApplication,
+        codexRuntime
     });
 }
 

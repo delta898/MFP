@@ -26,14 +26,18 @@ function buildSetupReadiness({ CONFIG = {}, googleOauth = {}, naverConnected = f
         .trim()
         .toLowerCase();
     const textModelIdentity = CONFIG.TEXT_MODEL || CONFIG.TEXT_MODEL_NAME || CONFIG.TEXT_MODEL_CONFIG?.code;
-    const textModelConfigured = textModelProvider === 'direct'
+    const textModelConfigured = textModelProvider === 'openai-codex'
+        ? hasUsableConfigValue(textModelIdentity)
+        : textModelProvider === 'direct'
         ? hasUsableConfigValue(textModelIdentity)
             && hasUsableConfigValue(CONFIG.TEXT_MODEL_BASE_URL || CONFIG.TEXT_MODEL_CONFIG?.base_url)
         : hasUsableConfigValue(textModelIdentity) && hasUsableConfigValue(CONFIG.TEXT_MODEL_API_KEY);
     const imageModel = CONFIG.IMAGE_MODEL_CONFIG || {};
     const imageModelProvider = String(CONFIG.IMAGE_MODEL_PROVIDER || imageModel.provider || '').trim().toLowerCase();
     const imageModelIdentity = CONFIG.IMAGE_MODEL || CONFIG.IMAGE_MODEL_NAME || imageModel.code;
-    const imageModelConfigured = imageModelProvider === 'direct'
+    const imageModelConfigured = imageModelProvider === 'openai-codex'
+        ? hasUsableConfigValue(imageModelIdentity)
+        : imageModelProvider === 'direct'
         ? hasUsableConfigValue(imageModelIdentity)
             && hasUsableConfigValue(CONFIG.IMAGE_MODEL_BASE_URL || imageModel.base_url)
         : hasUsableConfigValue(imageModelIdentity)

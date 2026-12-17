@@ -78,6 +78,15 @@ function normalizeProviderError(error, provider) {
     if (error?.code === 'AI_GATEWAY_CREDENTIALS_MISSING') {
         return new AiGatewayError('AI_GATEWAY_CREDENTIALS_MISSING', 'No credential is configured for the selected provider.');
     }
+    if (provider === 'openai-codex' && error?.code === 'CODEX_LOGIN_REQUIRED') {
+        return new AiGatewayError('AI_GATEWAY_AUTHENTICATION_FAILED', 'ChatGPT 계정을 Codex 설정에서 연결해 주세요.');
+    }
+    if (provider === 'openai-codex' && error?.code === 'CODEX_CLI_NOT_FOUND') {
+        return new AiGatewayError('AI_GATEWAY_PROVIDER_UNAVAILABLE', 'Codex CLI를 찾을 수 없습니다. 설치 후 앱을 다시 시작해 주세요.');
+    }
+    if (provider === 'openai-codex' && error?.code === 'CODEX_MODEL_UNAVAILABLE') {
+        return new AiGatewayError('AI_GATEWAY_UNSUPPORTED_ROUTE', '선택한 모델을 Codex CLI에서 찾을 수 없습니다. 설정에서 모델을 다시 선택해 주세요.');
+    }
     if (error?.code === 'AI_GATEWAY_CANCELED' || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') {
         return canceled('may_continue');
     }
@@ -285,6 +294,12 @@ async function generateText(input, context, transport) {
     if (!route) throw new AiGatewayError('AI_GATEWAY_UNSUPPORTED_ROUTE', 'The selected text model is not supported by this Gateway.');
     try {
         throwIfAborted(context.signal);
+        if (route.transport === 'codex_cli') {
+            const result = await transport.generateCodex({ kind: 'text', modelId: input.model.modelId, messages: input.messages, signal: context.signal });
+            const content = String(result?.content || '').trim();
+            if (!content) throw new AiGatewayError('AI_GATEWAY_EMPTY_RESPONSE', 'The AI provider returned no text.');
+            return { content, model: { provider: route.provider, modelId: input.model.modelId } };
+        }
         const request = buildTextRequest(route, input.model.modelId, input.messages, input.options);
         const response = await transport.request({
             provider: route.provider, kind: 'text', modelId: input.model.modelId,
@@ -564,6 +579,9 @@ async function generateImage(input, context, transport, settings) {
         let images;
         if (route.transport === 'kie_market_image_jobs') {
             images = await generateKieImage(input, context, transport, route, settings);
+        } else if (route.transport === 'codex_cli') {
+            const result = await transport.generateCodex({ kind: 'image', modelId: input.model.modelId, prompt: input.input.prompt, options: input.options || {}, signal: context.signal });
+            images = Array.isArray(result?.images) ? result.images : [];
         } else if (route.transport === 'gemini_generate_content') {
             const body = {
                 contents: [{ parts: [{ text: input.input.prompt }] }],
@@ -667,6 +685,15 @@ async function verifyModel(input, context, transport, now) {
     }
     const startedAt = now();
     try {
+        if (provider === 'openai-codex') {
+            await transport.verifyCodex({ modelId });
+            return {
+                success: true, check_type: 'metadata', generation_performed: false,
+                kind, provider, model: modelId,
+                transport: String(model.transport || route.transport),
+                latency_ms: Math.max(0, now() - startedAt)
+            };
+        }
         const response = await transport.inspectModel({
             kind, provider, modelId,
             transport: route.transport,
