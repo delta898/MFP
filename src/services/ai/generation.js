@@ -1,5 +1,7 @@
 'use strict';
 
+const { shouldInvalidateAiModelVerification } = require('../connection-verification/ai-model-failure-policy');
+
 const EMPTY_SUPPORT = Object.freeze({ routes: Object.freeze([]) });
 const UNSUPPORTED_ROUTE_CODE = 'AI_GATEWAY_UNSUPPORTED_ROUTE';
 
@@ -44,6 +46,7 @@ function createAiGenerationService(options = {}) {
     const getSupport = () => gateway.describeSupport() || EMPTY_SUPPORT;
     const getCatalog = () => options.getModelCatalog() || {};
     const logger = options.logger;
+    const onAiModelCredentialFailure = options.onAiModelCredentialFailure;
     const getConfiguredModels = (kind) => {
         const configured = typeof options.getConfiguredModels === 'function' ? options.getConfiguredModels(kind) : [];
         return (Array.isArray(configured) ? configured : [])
@@ -83,6 +86,15 @@ function createAiGenerationService(options = {}) {
         ].join(', ');
         try { logger?.warn?.(`[AI Gateway] ${kind}.generate 실패 (${detail})`); } catch (_error) {
             // Logging must not replace the upstream generation error.
+        }
+    }
+
+    async function invalidateVerificationAfterDefinitiveFailure(kind, model, error) {
+        if (typeof onAiModelCredentialFailure !== 'function' || !shouldInvalidateAiModelVerification(error)) return;
+        try {
+            await onAiModelCredentialFailure({ kind, provider: model.provider, modelId: model.modelId });
+        } catch (_error) {
+            // Verification persistence must never replace the generation error.
         }
     }
 
@@ -170,6 +182,7 @@ function createAiGenerationService(options = {}) {
                 return await gateway.generateText({ model, messages, ...(Object.keys(optionsForRequest).length ? { options: optionsForRequest } : {}) }, executionContext);
             } catch (error) {
                 logGenerationFailure('text', model, error, startedAt);
+                await invalidateVerificationAfterDefinitiveFailure('text', model, error);
                 throw error;
             }
         },
@@ -181,6 +194,7 @@ function createAiGenerationService(options = {}) {
                 return await gateway.generateImage({ model, prompt: request.prompt.trim(), options: request.options || {} }, executionContext);
             } catch (error) {
                 logGenerationFailure('image', model, error, startedAt);
+                await invalidateVerificationAfterDefinitiveFailure('image', model, error);
                 throw error;
             }
         }

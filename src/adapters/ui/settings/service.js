@@ -21,6 +21,7 @@ function describeAiModelConnectionFailure(error) {
 }
 
 const { isSnsAiMode } = require('../../../services/sns/ai-policy');
+const { shouldInvalidateAiModelVerification } = require('../../../services/connection-verification/ai-model-failure-policy');
 const {
     createSettingsAiModelsApplication,
     normalizeAiRoleSettings: normalizeAiRoleSettingsForApplication,
@@ -1203,9 +1204,11 @@ function createSettingsService(deps = {}) {
                         : `${modelConfig.name || modelConfig.code} API Key와 모델 정보를 확인했습니다.`
                 };
             } catch (error) {
-                try {
-                    recordAiRoleVerification(kind, modelConfig, { success: false, connected: false, message: error.message });
-                } catch (_) { }
+                if (shouldInvalidateAiModelVerification(error)) {
+                    try {
+                        recordAiRoleVerification(kind, modelConfig, { success: false, connected: false, message: '인증, 권한 또는 잔액 확인에 실패했습니다.' });
+                    } catch (_) { }
+                }
                 throw createApiError(
                     400,
                     'AI_MODEL_CONNECTION_CHECK_FAILED',

@@ -330,6 +330,7 @@ function createUiApiRuntime(deps = {}) {
         if (!cardNewsRouteHandler) {
             const service = createCardNewsService({
                 CONFIG,
+                codexRuntime,
                 License,
                 fs,
                 path,

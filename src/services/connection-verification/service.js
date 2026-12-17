@@ -35,6 +35,17 @@ function createConnectionVerificationService({ repository, aiTransport } = {}) {
         return record && isVerificationTrusted('ai-role', record) ? record : null;
     }
 
+    function recordAiModelVerification(scope, modelConfig = {}, result = {}) {
+        const signature = createAiModelSignature(scope, modelConfig);
+        if (!signature) return null;
+        return repository.record('ai-role', signature, result, {
+            scope: String(scope || '').trim(),
+            provider: String(modelConfig?.provider || '').trim(),
+            code: String(modelConfig?.code || '').trim(),
+            base_url: String(modelConfig?.base_url || '').trim()
+        });
+    }
+
     return Object.freeze({
         createSignature: createConnectionSignature,
         isTrusted: isVerificationTrusted,
@@ -42,7 +53,8 @@ function createConnectionVerificationService({ repository, aiTransport } = {}) {
         record: repository.record,
         list: repository.list,
         createAiModelSignature,
-        getTrustedAiModelVerification
+        getTrustedAiModelVerification,
+        recordAiModelVerification
     });
 }
 

@@ -336,7 +336,25 @@ const blogBetaComposition = createBlogBetaRuntimeComposition({
     License,
     fs,
     path,
-    getAiModelCatalog
+    getAiModelCatalog,
+    onAiModelCredentialFailure: ({ kind, provider, modelId }) => {
+        const roleConfig = kind === 'image' ? CONFIG.IMAGE_MODEL_CONFIG : CONFIG.TEXT_MODEL_CONFIG;
+        const profile = CONFIG.AI_MODEL_PROFILES?.[kind]?.[provider];
+        const active = roleConfig?.provider === provider ? roleConfig : null;
+        const candidate = profile && (provider === 'openai-codex' || profile.api_key || profile.base_url)
+            ? profile
+            : active && (provider === 'openai-codex' || active.api_key || active.base_url) ? active : null;
+        if (!candidate || typeof connectionVerification?.recordAiModelVerification !== 'function') return;
+        connectionVerification.recordAiModelVerification(kind, {
+            ...candidate,
+            provider,
+            code: modelId
+        }, {
+            success: false,
+            connected: false,
+            message: '인증, 권한 또는 잔액 확인에 실패했습니다.'
+        });
+    }
 });
 const { corePluginRuntime, blogWritingSystem, shoppingGenerationApplication, relatedPostsService, fetchReferenceContent, referenceSearchGateway, blogPostingApplication, blogPublishingApplication, aiGenerationSystem, codexRuntime } = blogBetaComposition;
 ShoppingManager.relatedPostsService = relatedPostsService;

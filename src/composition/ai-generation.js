@@ -27,6 +27,7 @@ function createAiGenerationSystem(options = {}) {
         gateway,
         getModelCatalog: options.getModelCatalog,
         getConfiguredModels: options.getConfiguredModels,
+        onAiModelCredentialFailure: options.onAiModelCredentialFailure,
         logger: options.logger
     });
     return Object.freeze({ corePluginRegistry, corePluginRuntime, pluginHost: corePluginRuntime.host, gateway, service });

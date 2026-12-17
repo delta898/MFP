@@ -1,5 +1,7 @@
 'use strict';
 
+const { shouldInvalidateAiModelVerification } = require('../../../services/connection-verification/ai-model-failure-policy');
+
 function createSettingsAiModelError(code, message) {
     return Object.assign(new Error(message), { code });
 }
@@ -205,16 +207,19 @@ function createSettingsAiModelsApplication(deps = {}) {
             } catch (_) { }
             return { ...result, display_name: selectedModel?.name || selectedModel?.code || 'AI 모델' };
         } catch (error) {
-            try {
-                const effectiveScope = scope === 'chat' && config.CHAT_MODEL_SOURCE !== 'dedicated' ? 'text' : scope;
-                verification.record(effectiveScope, selectedModel, { success: false, connected: false, message: error.message });
-            } catch (_) { }
+            const invalidated = shouldInvalidateAiModelVerification(error);
+            if (invalidated) {
+                try {
+                    const effectiveScope = scope === 'chat' && config.CHAT_MODEL_SOURCE !== 'dedicated' ? 'text' : scope;
+                    verification.record(effectiveScope, selectedModel, { success: false, connected: false, message: '인증, 권한 또는 잔액 확인에 실패했습니다.' });
+                } catch (_) { }
+            }
             const message = error?.code === 'CODEX_LOGIN_REQUIRED'
                 ? 'ChatGPT 계정을 먼저 연결해 주세요.'
                 : (error?.code === 'CODEX_MODEL_UNAVAILABLE'
                     ? '선택한 모델을 Codex CLI에서 찾을 수 없습니다. 모델을 다시 선택해 주세요.'
                     : describeConnectionFailure(error));
-            throw createSettingsAiModelError('AI_MODEL_CONNECTION_CHECK_FAILED', message);
+            throw createSettingsAiModelError(invalidated ? 'AI_MODEL_CREDENTIAL_INVALID' : 'AI_MODEL_CONNECTION_CHECK_FAILED', message);
         }
     }
 

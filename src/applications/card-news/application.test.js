@@ -462,7 +462,7 @@ test('delegates AI image work and local image import through the card-news bound
     assert.equal(imported.generation.input.card_index, 2);
 });
 
-test('lists only configured, verified image profiles without exposing credentials', () => {
+test('lists only configured, verified image profiles without exposing credentials', async () => {
     const { service } = createHarness({
         CONFIG: {
             IMAGE_MODEL_CONFIG: { provider: 'google', code: 'image-model', name: 'Default image', api_key: 'test-key' },
@@ -474,7 +474,7 @@ test('lists only configured, verified image profiles without exposing credential
         },
         isImageModelVerified: (model) => model.provider !== 'kie'
     });
-    const result = service.listImageModels();
+    const result = await service.listImageModels();
     assert.deepEqual(result.providers.map(({ provider }) => provider), ['google']);
     assert.ok(result.providers[0].models.length > 1);
     assert.ok(result.providers[0].models.some(({ code }) => code === 'gemini-3.1-flash-image'));
@@ -482,7 +482,7 @@ test('lists only configured, verified image profiles without exposing credential
     assert.equal(JSON.stringify(result).includes('kie-key'), false);
 });
 
-test('lists a Google image provider verified with its fixed endpoint when the saved profile omits Base URL', () => {
+test('lists a Google image provider verified with its fixed endpoint when the saved profile omits Base URL', async () => {
     const filePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'card-news-model-verification-')), 'connection_verification.json');
     configureConnectionVerificationState({ fs, path, filePath });
     resetConnectionVerificationState({ filePath });
@@ -512,7 +512,7 @@ test('lists a Google image provider verified with its fixed endpoint when the sa
         isImageModelVerified: (model) => Boolean(connectionVerification.getTrustedAiModelVerification('image', model))
     });
 
-    assert.deepEqual(service.listImageModels().providers.map(({ provider }) => provider), ['google']);
+    assert.deepEqual((await service.listImageModels()).providers.map(({ provider }) => provider), ['google']);
 });
 
 test('uses the explicitly selected verified model for subsequent Card News image generation', async () => {
@@ -554,7 +554,7 @@ test('lists the selected provider image catalog and passes only the selected mod
             getGeneration() { return { id: 'generation-1', title: '제목' }; }
         }
     });
-    const listing = service.listImageModels();
+    const listing = await service.listImageModels();
     assert.ok(listing.providers.find((item) => item.provider === 'openai').models.length >= 2);
     await service.generateImages({
         generation_id: 'generation-1',
@@ -565,7 +565,7 @@ test('lists the selected provider image catalog and passes only the selected mod
     assert.equal(received.imageModelConfig.api_key, undefined);
 });
 
-test('lists a verified keyless direct image model only when the Gateway advertises its configured route', () => {
+test('lists a verified keyless direct image model only when the Gateway advertises its configured route', async () => {
     const direct = {
         provider: 'direct', code: 'local-image-v1', name: 'Local Image',
         base_url: 'http://127.0.0.1:1234/v1', api_key: ''
@@ -575,7 +575,7 @@ test('lists a verified keyless direct image model only when the Gateway advertis
         getSupportedImageModels: () => [{ provider: 'direct', code: 'local-image-v1' }],
         isImageModelVerified: (profile) => profile.provider === 'direct'
     });
-    const listing = service.listImageModels();
+    const listing = await service.listImageModels();
     assert.deepEqual(listing.providers.map(({ provider, name }) => ({ provider, name })), [
         { provider: 'direct', name: '직접 입력' }
     ]);
@@ -586,14 +586,14 @@ test('lists a verified keyless direct image model only when the Gateway advertis
     assert.equal(JSON.stringify(listing).includes('api_key'), false);
 });
 
-test('does not list a configured direct image model when the Gateway has no matching route', () => {
+test('does not list a configured direct image model when the Gateway has no matching route', async () => {
     const direct = { provider: 'direct', code: 'local-image-v1', base_url: 'http://127.0.0.1:1234/v1' };
     const { service } = createHarness({
         CONFIG: { IMAGE_MODEL_CONFIG: direct, AI_MODEL_PROFILES: { image: { direct } } },
         getSupportedImageModels: () => [],
         isImageModelVerified: () => true
     });
-    assert.deepEqual(service.listImageModels().providers, []);
+    assert.deepEqual((await service.listImageModels()).providers, []);
 });
 
 test('rejects an explicit Card News model selection when its connection is not verified', async () => {

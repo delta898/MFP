@@ -93,7 +93,7 @@ test('reset without an explicit isolated file never deletes persisted verificati
     assert.equal(store.getWordPressVerification(CONFIG).status, 'connected');
 });
 
-test('generic kinds persist with trust windows', () => {
+test('AI model verification remains trusted until its record is invalidated', () => {
     const filePath = tempFile();
     const store = freshModule();
     store.configureConnectionVerificationState({ fs, path, filePath });
@@ -106,7 +106,7 @@ test('generic kinds persist with trust windows', () => {
     assert.equal(isVerificationTrusted('ai-role', read), true);
     assert.equal(isVerificationTrusted('ai-role', { ...read, status: 'failed' }), false);
     const aged = { ...read, checked_at: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString() };
-    assert.equal(isVerificationTrusted('ai-role', aged), false);
+    assert.equal(isVerificationTrusted('ai-role', aged), true);
     assert.equal(isVerificationTrusted('unknown-kind', read), false);
     assert.equal(store.readConnectionVerification('ai-role', 'nope'), null);
 });

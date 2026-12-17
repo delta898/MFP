@@ -444,6 +444,7 @@ async function settingsNextAiSubmit(role, event) {
   document.getElementById(`settings-next-ai-${role}-form`)?.setAttribute('aria-busy', 'true');
   const button = document.querySelector(`[data-settings-next-ai-action="${role}"]`);
   const codex = selected.provider === 'openai-codex';
+  const wasVerified = settingsNextAiState.verification[role] === true;
   if (button) { button.disabled = true; button.textContent = codex ? '저장 중...' : '연결 확인 중...'; }
   settingsNextAiSetFeedback(role, '');
   try {
@@ -463,7 +464,16 @@ async function settingsNextAiSubmit(role, event) {
     settingsNextAiSetFeedback(role, '');
     settingsNextClearScopeDirty(`ai-${role}`);
   } catch (error) {
-    settingsNextAiState.verification[role] = false;
+    if (error.code === 'AI_MODEL_CREDENTIAL_INVALID') {
+      settingsNextAiState.verification[role] = false;
+      delete settingsNextAiState.verifiedSnapshot[settingsNextAiSnapshotKey(role, selected.provider)];
+      if (role === 'text' && (document.querySelector('input[name="settings-next-ai-chat-source"]:checked')?.value || 'writing') === 'writing') {
+        settingsNextAiState.verification.chat = false;
+        delete settingsNextAiState.verifiedSnapshot[settingsNextAiSnapshotKey('chat', selected.provider)];
+      }
+    } else {
+      settingsNextAiState.verification[role] = wasVerified ? true : null;
+    }
     settingsNextAiSetFeedback(role, error.message || '연결을 확인하지 못했습니다.', 'danger');
   } finally {
     settingsNextAiState.busy.delete(role);

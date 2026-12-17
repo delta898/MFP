@@ -138,6 +138,7 @@ function createCardNewsService(deps = {}) {
     const {
         CONFIG = {},
         License,
+        codexRuntime,
         fs,
         path,
         logger,
@@ -173,7 +174,7 @@ function createCardNewsService(deps = {}) {
         throw new TypeError('Card News Application requires the project repository.');
     }
 
-    function getSelectableImageProviders() {
+    async function getSelectableImageProviders() {
         const profiles = resolveStoredModelProfiles({
             ai_settings: { MODEL_PROFILES: CONFIG.AI_MODEL_PROFILES || {} }
         }, { imageSelection: CONFIG.IMAGE_MODEL_CONFIG || {} }).image;
@@ -181,7 +182,7 @@ function createCardNewsService(deps = {}) {
         const supportedModels = typeof deps.getSupportedImageModels === 'function'
             ? deps.getSupportedImageModels()
             : null;
-        return Object.values(profiles)
+        const providers = Object.values(profiles)
             .map((stored) => resolveAiModelConfig({ ai_settings: { IMAGE_MODEL: stored } }, 'image'))
             .filter((profile) => hasSelectableImageCredentials(profile) && isConfiguredAiModel(profile) && isImageModelVerified(profile))
             .map((profile) => {
@@ -208,11 +209,42 @@ function createCardNewsService(deps = {}) {
                     }))
                 };
             }).filter(Boolean);
+        if (codexRuntime) {
+            try {
+                const status = await codexRuntime.getStatus();
+                if (status?.connected) {
+                    const models = await codexRuntime.getModels();
+                    if (models.length) providers.push({
+                        provider: 'openai-codex',
+                        name: catalog.providers?.image?.find((item) => item.id === 'openai-codex')?.name || 'OpenAI (Codex)',
+                        models: models.map((model) => ({
+                            provider: 'openai-codex',
+                            code: String(model.code || ''),
+                            name: String(model.name || model.code || ''),
+                            identity: imageModelIdentity({ provider: 'openai-codex', code: model.code })
+                        }))
+                    });
+                }
+            } catch (error) {
+                logger?.warn?.(`[CardNews] Codex image model discovery failed (code=${String(error?.code || 'CODEX_MODEL_LIST_FAILED')})`);
+            }
+        }
+        return providers;
     }
 
-    function resolveImageModelSelection(selection) {
+    async function resolveCodexImageModelSelection(code) {
+        if (!codexRuntime) throw createApiError('CARD_NEWS_IMAGE_MODEL_UNAVAILABLE', 'Codex CLI를 사용할 수 없습니다. 설정에서 Codex 연결 상태를 확인해 주세요.');
+        const [status, models] = await Promise.all([codexRuntime.getStatus(), codexRuntime.getModels()]);
+        if (!status?.connected || !models.some((model) => model.code === code)) {
+            throw createApiError('CARD_NEWS_IMAGE_MODEL_UNAVAILABLE', 'Codex 계정 연결 또는 모델 목록을 확인해 주세요.');
+        }
+        return { provider: 'openai-codex', code, transport: 'codex_cli' };
+    }
+
+    async function resolveImageModelSelection(selection) {
         if (!selection || typeof selection !== 'object') {
             const current = CONFIG.IMAGE_MODEL_CONFIG || {};
+            if (current.provider === 'openai-codex') return resolveCodexImageModelSelection(String(current.code || '').trim());
             if (!isConfiguredAiModel(current)) {
                 throw createApiError('CARD_NEWS_IMAGE_MODEL_UNAVAILABLE', '선택한 이미지 모델을 찾을 수 없습니다. 기본 이미지 모델 또는 다른 연결된 모델을 선택해 주세요.');
             }
@@ -224,6 +256,7 @@ function createCardNewsService(deps = {}) {
         }
         const provider = String(selection.provider || '').trim().toLowerCase();
         const code = String(selection.code || '').trim();
+        if (provider === 'openai-codex') return resolveCodexImageModelSelection(code);
         const profiles = resolveStoredModelProfiles({
             ai_settings: { MODEL_PROFILES: CONFIG.AI_MODEL_PROFILES || {} }
         }, { imageSelection: CONFIG.IMAGE_MODEL_CONFIG || {} }).image;
@@ -419,7 +452,7 @@ function createCardNewsService(deps = {}) {
             throw createApiError('CARD_NEWS_TEXT_MODEL_REQUIRED', '설정에서 글쓰기 AI를 먼저 연결해 주세요.');
         }
         const imageModelConfig = normalizeImageMode(input.image_mode) === 'generate'
-            ? resolveImageModelSelection(input.image_model_selection)
+            ? await resolveImageModelSelection(input.image_model_selection)
             : {};
         try {
             let project;
@@ -452,7 +485,7 @@ function createCardNewsService(deps = {}) {
         }
     }
 
-    function startCompositionOperation(input = {}) {
+    async function startCompositionOperation(input = {}) {
         if (!generationService?.generate) {
             throw createApiError('CARD_NEWS_GENERATION_UNAVAILABLE', '카드뉴스 생성 기능이 준비되지 않았습니다.', 500);
         }
@@ -460,7 +493,7 @@ function createCardNewsService(deps = {}) {
             throw createApiError('CARD_NEWS_TEXT_MODEL_REQUIRED', '설정에서 글쓰기 AI를 먼저 연결해 주세요.');
         }
         const imageModelConfig = normalizeImageMode(input.image_mode) === 'generate'
-            ? resolveImageModelSelection(input.image_model_selection)
+            ? await resolveImageModelSelection(input.image_model_selection)
             : {};
         return generationOperationManager.start({
             source: 'card_news_composition_generation',
@@ -481,7 +514,7 @@ function createCardNewsService(deps = {}) {
         if (!generationService?.generateImages) {
             throw createApiError('CARD_NEWS_IMAGE_GENERATION_UNAVAILABLE', '카드 이미지 생성 기능이 준비되지 않았습니다.', 500);
         }
-        const imageModelConfig = resolveImageModelSelection(input.image_model_selection);
+        const imageModelConfig = await resolveImageModelSelection(input.image_model_selection);
         try {
             const generation = await generationService.generateImages({ ...input, imageModelConfig });
             await ledgerSync.recordGenerationProgress(generation);
@@ -492,11 +525,11 @@ function createCardNewsService(deps = {}) {
         }
     }
 
-    function startImageOperation(input = {}) {
+    async function startImageOperation(input = {}) {
         if (!generationService?.generateImages) {
             throw createApiError('CARD_NEWS_IMAGE_GENERATION_UNAVAILABLE', '카드 이미지 생성 기능이 준비되지 않았습니다.', 500);
         }
-        const imageModelConfig = resolveImageModelSelection(input.image_model_selection);
+        const imageModelConfig = await resolveImageModelSelection(input.image_model_selection);
         const generation = generationService.getGeneration?.(input.generation_id);
         return generationOperationManager.start({
             source: 'card_news_image_generation',
@@ -658,7 +691,7 @@ function createCardNewsService(deps = {}) {
     }
 
     return {
-        listImageModels() {
+        async listImageModels() {
             const globalModel = CONFIG.IMAGE_MODEL_CONFIG || {};
             return {
                 default: {
@@ -667,7 +700,7 @@ function createCardNewsService(deps = {}) {
                     name: String(globalModel.name || globalModel.code || ''),
                     configured: isConfiguredAiModel(globalModel)
                 },
-                providers: getSelectableImageProviders()
+                providers: await getSelectableImageProviders()
             };
         },
         listSources,

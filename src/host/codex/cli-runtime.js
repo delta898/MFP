@@ -135,6 +135,10 @@ function createCodexCliRuntime(options = {}) {
         return models;
     }
 
+    function getCachedModels() {
+        return modelCache.models;
+    }
+
     async function getStatus() {
         const executable = findExecutable();
         if (!executable) return { installed: false, connected: false, loginPending: false };
@@ -297,7 +301,7 @@ function createCodexCliRuntime(options = {}) {
         }
     }
 
-    return Object.freeze({ findExecutable, getModels, getStatus, getVersionStatus, startLogin, logout, verifyModel, generate, codexHome });
+    return Object.freeze({ findExecutable, getModels, getCachedModels, getStatus, getVersionStatus, startLogin, logout, verifyModel, generate, codexHome });
 }
 
 module.exports = { createCodexCliRuntime, CODEX_PROVIDER };

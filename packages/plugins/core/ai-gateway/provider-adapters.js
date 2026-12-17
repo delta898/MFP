@@ -714,6 +714,9 @@ async function verifyModel(input, context, transport, now) {
             if (raw === null || raw === undefined || String(raw).trim() === '' || !Number.isFinite(creditBalance)) {
                 throw connectionCheckError('KIE.ai 잔여 크레딧 응답을 확인하지 못했습니다.');
             }
+            if (creditBalance <= 0) {
+                throw connectionCheckError('KIE.ai 잔여 크레딧이 없습니다.', 402);
+            }
             checkType = 'account_credit';
         } else if (provider === 'direct') {
             const models = Array.isArray(body?.data) ? body.data

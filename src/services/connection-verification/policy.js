@@ -22,20 +22,22 @@ function createWordPressSignature(config = {}) {
     return createConnectionSignature(values);
 }
 
-// UI trust windows only affect the displayed verification snapshot. Operations
-// still verify credentials when they execute.
+// Connection age does not invalidate successful AI model verification. It is
+// invalidated by a definitive credential/permission/credit failure or when
+// the signed configuration identity changes. Other connection types retain
+// their display trust windows.
 const CONNECTION_TRUST_TTL_MS = Object.freeze({
     sheets: 24 * 60 * 60 * 1000,
-    'ai-role': 7 * 24 * 60 * 60 * 1000,
     buffer: 24 * 60 * 60 * 1000
 });
 
 function isVerificationTrusted(kind, state, nowMs = Date.now()) {
     if (!state || state.status !== 'connected') return false;
-    const ttl = CONNECTION_TRUST_TTL_MS[String(kind || '').trim()];
-    if (!Number.isFinite(ttl)) return false;
     const checkedAtMs = new Date(state.checked_at || '').getTime();
     if (!Number.isFinite(checkedAtMs)) return false;
+    if (String(kind || '').trim() === 'ai-role') return true;
+    const ttl = CONNECTION_TRUST_TTL_MS[String(kind || '').trim()];
+    if (!Number.isFinite(ttl)) return false;
     return (nowMs - checkedAtMs) < ttl;
 }
 
