@@ -21,8 +21,8 @@ function renderBlogNextDraftImages(type, preview = {}) {
   const stopConfirming = operation?.confirmingStop === true;
   const stopRequested = operation?.state === 'cancel_requested';
   const ownsDraft = Boolean(preview.draftId);
-  const imageAiBlocked = typeof isUiCapabilityUnavailable === 'function'
-    && isUiCapabilityUnavailable('ai.image');
+  const imageAiBlocked = !getBlogNextAiModelSelection('image') && typeof isUiCapabilityUnavailable === 'function'
+    && !getBlogNextAiModelSelection('image') && isUiCapabilityUnavailable('ai.image');
   const visibleItems = ownsDraft ? imageItems : imageItems.filter(image => !image.exists);
   const bulkAvailable = ownsDraft && imageItems.some((image) => !image.excluded && !image.exists && image.prompt);
   const bulkAction = bulkAvailable || operation?.action === 'generate-missing'
@@ -147,7 +147,7 @@ function bindBlogNextManuscriptImageActions(type, container) {
 }
 
 function syncBlogNextImageAiReadiness() {
-  const blocked = typeof isUiCapabilityUnavailable === 'function'
+  const blocked = !getBlogNextAiModelSelection('image') && typeof isUiCapabilityUnavailable === 'function'
     && isUiCapabilityUnavailable('ai.image');
   document.querySelectorAll('[data-manuscript-image-ai-readiness]').forEach((notice) => {
     notice.hidden = !blocked;
@@ -205,7 +205,7 @@ function bindBlogNextManuscriptBodyImageFallback(body) {
 async function generateMissingBlogNextManuscriptImages(type) {
   const state = blogNextDraftState[type];
   if (!state.draftId || state.imageWorking || state.publishing) return;
-  if (typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.image')) {
+  if (!getBlogNextAiModelSelection('image') && typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.image')) {
     syncBlogNextImageAiReadiness();
     return;
   }
@@ -254,7 +254,7 @@ function handleBlogNextManuscriptImageStop(type) {
 async function startBlogNextManuscriptImageOperation(type, action, slotId) {
   const state = blogNextDraftState[type];
   if (!state.draftId || state.imageWorking || state.publishing) return null;
-  if (typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.image')) {
+  if (!getBlogNextAiModelSelection('image') && typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.image')) {
     syncBlogNextImageAiReadiness();
     return null;
   }
@@ -268,7 +268,8 @@ async function startBlogNextManuscriptImageOperation(type, action, slotId) {
   let pollFailures = 0;
   try {
     const started = await postJson('/api/v1/blog/manuscript-drafts/image-operations', {
-      action, draftId: state.draftId, revision: state.revision, slotId
+      action, draftId: state.draftId, revision: state.revision, slotId,
+      ...(getBlogNextAiModelSelection('image') ? { image_model_selection: getBlogNextAiModelSelection('image') } : {})
     });
     if (state.imageOperation !== operation) return null;
     operation.operationId = started.operationId;
@@ -401,7 +402,7 @@ async function runBlogNextManuscriptImageAction(type, action, slotId) {
     return;
   }
   if (action === 'generate' && typeof ensureUiCapabilityReady === 'function'
-    && !await ensureUiCapabilityReady('ai.image')) {
+    && !getBlogNextAiModelSelection('image') && !await ensureUiCapabilityReady('ai.image')) {
     syncBlogNextImageAiReadiness();
     return;
   }

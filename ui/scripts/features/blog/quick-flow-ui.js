@@ -1,3 +1,127 @@
+const BLOG_NEXT_AI_MODEL_SELECTION_STORAGE_KEY = 'blog-next-ai-model-selection-v1';
+const blogNextAiModelOptions = { text: [], image: [] };
+let blogNextAiModelOptionsLoading = false;
+let blogNextAiModelDismissalBound = false;
+
+function bindBlogNextAiModelControlDismissal() {
+  if (blogNextAiModelDismissalBound) return;
+  blogNextAiModelDismissalBound = true;
+  document.addEventListener('pointerdown', (event) => {
+    document.querySelectorAll('.blog-next-ai-model-control[open]').forEach((control) => {
+      if (!control.contains(event.target)) control.open = false;
+    });
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const openControls = [...document.querySelectorAll('.blog-next-ai-model-control[open]')];
+    if (!openControls.length) return;
+    const focused = openControls.find((control) => control.contains(document.activeElement));
+    openControls.forEach((control) => { control.open = false; });
+    focused?.querySelector('summary')?.focus();
+    event.preventDefault();
+  });
+}
+
+function blogNextAiModelValue(model = {}) {
+  return `${encodeURIComponent(String(model.provider || ''))}|${encodeURIComponent(String(model.code || ''))}`;
+}
+
+function getBlogNextAiModelSelection(kind) {
+  const providerSelect = document.getElementById(`blog-next-${kind}-provider`);
+  const modelSelect = document.getElementById(`blog-next-${kind}-model`);
+  const value = String(modelSelect?.value || '');
+  const selected = (blogNextAiModelOptions[kind] || []).find((model) => blogNextAiModelValue(model) === value);
+  return selected && selected.provider === providerSelect?.value ? { provider: selected.provider, code: selected.code } : null;
+}
+
+function persistBlogNextAiModelSelections() {
+  try {
+    localStorage.setItem(BLOG_NEXT_AI_MODEL_SELECTION_STORAGE_KEY, JSON.stringify({
+      text: getBlogNextAiModelSelection('text'), image: getBlogNextAiModelSelection('image')
+    }));
+  } catch (_) { /* Local storage may be unavailable. */ }
+  for (const kind of ['text', 'image']) {
+    const summary = document.querySelector(`[data-blog-ai-model-summary="${kind}"]`);
+    const selected = getBlogNextAiModelSelection(kind);
+    const model = selected && blogNextAiModelOptions[kind].find((item) => item.provider === selected.provider && item.code === selected.code);
+    if (summary) summary.textContent = model ? `${model.provider_name || model.provider} · ${model.name || model.code}` : '연결된 모델 없음';
+  }
+}
+
+async function initBlogNextAiModelSelection() {
+  if (blogNextAiModelOptionsLoading || blogNextAiModelOptions.text.length || blogNextAiModelOptions.image.length) return;
+  const controls = Object.fromEntries(['text', 'image'].map((kind) => [kind, {
+    provider: document.getElementById(`blog-next-${kind}-provider`),
+    model: document.getElementById(`blog-next-${kind}-model`)
+  }]));
+  if (Object.values(controls).some(({ provider, model }) => !provider || !model)) return;
+  bindBlogNextAiModelControlDismissal();
+  blogNextAiModelOptionsLoading = true;
+  try {
+    const data = await fetchJson('/api/v1/blog/ai-models');
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(BLOG_NEXT_AI_MODEL_SELECTION_STORAGE_KEY) || '{}'); } catch (_) { /* Restore defaults for malformed local data. */ }
+    for (const kind of ['text', 'image']) {
+      const { provider: providerSelect, model: modelSelect } = controls[kind];
+      const options = Array.isArray(data?.[kind]?.options) ? data[kind].options : [];
+      blogNextAiModelOptions[kind] = options.filter((item) => item?.provider && item?.code);
+      providerSelect.replaceChildren();
+      modelSelect.replaceChildren();
+      if (!blogNextAiModelOptions[kind].length) {
+        providerSelect.add(new Option('연결된 공급자 없음', ''));
+        modelSelect.add(new Option('연결된 모델 없음', ''));
+        providerSelect.disabled = true;
+        modelSelect.disabled = true;
+        continue;
+      }
+      const providers = [...new Set(blogNextAiModelOptions[kind].map((model) => model.provider))];
+      providers.forEach((providerId) => {
+        const providerName = blogNextAiModelOptions[kind].find((model) => model.provider === providerId)?.provider_name
+          || ({ 'openai-codex': 'OpenAI (Codex)', openai: 'OpenAI', google: 'Google', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' })[providerId]
+          || providerId;
+        providerSelect.add(new Option(providerName, providerId));
+      });
+      const preferred = saved?.[kind] || data?.[kind]?.default;
+      const preferredOption = preferred && blogNextAiModelOptions[kind].find((item) => item.provider === preferred.provider && item.code === preferred.code);
+      providerSelect.value = preferredOption?.provider || data?.[kind]?.default?.provider || providers[0];
+      const populateModels = (preferredCode = '') => {
+        const models = blogNextAiModelOptions[kind].filter((item) => item.provider === providerSelect.value);
+        modelSelect.replaceChildren();
+        models.forEach((item) => modelSelect.add(new Option(item.name || item.code, blogNextAiModelValue(item))));
+        const selected = models.find((item) => item.code === preferredCode) || models.find((item) => item.provider === data?.[kind]?.default?.provider && item.code === data?.[kind]?.default?.code) || models[0];
+        modelSelect.value = selected ? blogNextAiModelValue(selected) : '';
+        modelSelect.disabled = models.length === 0;
+      };
+      populateModels(preferredOption?.code || '');
+      providerSelect.disabled = false;
+      providerSelect.addEventListener('change', () => {
+        populateModels();
+        persistBlogNextAiModelSelections();
+        if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
+        if (typeof syncBlogNextImageAiReadiness === 'function') syncBlogNextImageAiReadiness();
+      });
+      modelSelect.addEventListener('change', () => {
+        persistBlogNextAiModelSelections();
+        if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
+        if (typeof syncBlogNextImageAiReadiness === 'function') syncBlogNextImageAiReadiness();
+      });
+    }
+    persistBlogNextAiModelSelections();
+  } catch (error) {
+    Object.values(controls).flatMap(({ provider, model }) => [provider, model]).forEach((select) => {
+      select.replaceChildren();
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = '모델 목록을 불러오지 못했습니다';
+      select.append(option);
+      select.disabled = true;
+    });
+    console.warn('[Blog AI model options]', error.message);
+  } finally {
+    blogNextAiModelOptionsLoading = false;
+  }
+}
+
 function readBlogNextSelectedText(id, fallback = '') {
   const select = getBlogNextSettingsElement(id);
   return String(select?.selectedOptions?.[0]?.textContent || fallback).trim();
@@ -179,8 +303,9 @@ function syncBlogNextTopicActionAvailability() {
   const editorEnqueue = document.getElementById('blog-next-editor-enqueue');
   const publish = document.getElementById('blog-next-publish-now');
   const regenerate = document.getElementById('blog-next-regenerate-draft');
-  const aiBlocked = typeof isAiTextBlocked === 'function' && isAiTextBlocked();
+  const aiBlocked = !getBlogNextAiModelSelection('text') && typeof isAiTextBlocked === 'function' && isAiTextBlocked();
   const imageAiBlocked = getBlogNextSettingsElement('blog-next-image-mode')?.value === 'generate'
+    && !getBlogNextAiModelSelection('image')
     && typeof isUiCapabilityUnavailable === 'function'
     && isUiCapabilityUnavailable('ai.image');
   const sheetBlocked = typeof isUiCapabilityUnavailable === 'function'
@@ -209,6 +334,7 @@ function syncBlogNextAiImageReadinessNotice() {
   const notice = document.getElementById('blog-next-ai-image-readiness');
   if (!notice) return;
   const blocked = getBlogNextSettingsElement('blog-next-image-mode')?.value === 'generate'
+    && !getBlogNextAiModelSelection('image')
     && typeof isUiCapabilityUnavailable === 'function'
     && isUiCapabilityUnavailable('ai.image');
   notice.hidden = !blocked;
@@ -224,9 +350,10 @@ function syncBlogNextAiImageReadinessNotice() {
 function syncBlogNextAiReadinessNotice() {
   const notice = document.getElementById('blog-next-ai-readiness');
   if (!notice) return;
-  const blocked = typeof isUiCapabilityUnavailable === 'function'
-    ? isUiCapabilityUnavailable('ai.text')
-    : (typeof isAiTextBlocked === 'function' && isAiTextBlocked());
+  const blocked = !getBlogNextAiModelSelection('text')
+    && (typeof isUiCapabilityUnavailable === 'function'
+      ? isUiCapabilityUnavailable('ai.text')
+      : (typeof isAiTextBlocked === 'function' && isAiTextBlocked()));
   notice.hidden = !blocked;
   const settingsBtn = document.getElementById('blog-next-ai-settings-btn');
   if (settingsBtn && !settingsBtn.dataset.bound) {

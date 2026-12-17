@@ -441,7 +441,7 @@ async function generateBlogNextAiDraft(origin = 'create') {
   setBlogNextTopicResult('');
   setBlogNextDraftValidation('ai');
   if (typeof ensureUiCapabilityReady === 'function') {
-    const aiReady = await ensureUiCapabilityReady('ai.text');
+    const aiReady = getBlogNextAiModelSelection('text') || await ensureUiCapabilityReady('ai.text');
     if (!aiReady) {
       if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
       setBlogNextTopicResult('원고를 만들려면 AI 글쓰기 모델을 먼저 설정해 주세요.', 'error');
@@ -449,7 +449,7 @@ async function generateBlogNextAiDraft(origin = 'create') {
       return;
     }
     if (getBlogNextSettingsElement('blog-next-image-mode')?.value === 'generate'
-      && !await ensureUiCapabilityReady('ai.image')) {
+      && !getBlogNextAiModelSelection('image') && !await ensureUiCapabilityReady('ai.image')) {
       if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
       setBlogNextTopicResult('이미지를 생성하려면 AI 이미지 모델을 먼저 설정해 주세요.', 'error');
       document.getElementById('blog-next-ai-image-settings-btn')?.focus();

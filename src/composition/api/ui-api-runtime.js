@@ -6,6 +6,7 @@ const { createManuscriptDraftService } = require('../../applications/blog/manusc
 const { createCorePluginsRouteHandler } = require('../../adapters/ui/plugins/core-plugins.routes');
 const { createWidgetPluginsRouteHandler } = require('../../adapters/ui/widget-plugins.routes');
 const { createSettingsWritingProfileRuntime } = require('../settings-writing-profile');
+const { createSelectableAiModelsService } = require('../../services/ai/selectable-models');
 
 function createUiApiRuntime(deps = {}) {
     const {
@@ -159,6 +160,13 @@ function createUiApiRuntime(deps = {}) {
         sendSuccess,
         sendError
     } = deps;
+
+    const selectableAiModels = deps.selectableAiModels || createSelectableAiModelsService({
+        CONFIG,
+        modelConfiguration,
+        connectionVerification,
+        codexRuntime
+    });
 
     let blogAutoRouteHandler = null;
     let settingsRouteHandler = null;
@@ -331,6 +339,7 @@ function createUiApiRuntime(deps = {}) {
             const service = createCardNewsService({
                 CONFIG,
                 codexRuntime,
+                selectableAiModels,
                 License,
                 fs,
                 path,
@@ -464,6 +473,10 @@ function createUiApiRuntime(deps = {}) {
             blogWritingApplication,
             aiGenerationService,
             blogPublishingApplication,
+            modelConfiguration,
+            connectionVerification,
+            codexRuntime,
+            selectableAiModels,
             getSiteHostingSiteService: getSiteHostingSiteServiceInstance,
             BrowserLauncher,
             fs,

@@ -122,7 +122,7 @@ function createBlogBetaRuntimeComposition(options = {}) {
             const role = kind === 'image' ? CONFIG.IMAGE_MODEL_CONFIG : CONFIG.TEXT_MODEL_CONFIG;
             const candidates = [
                 ...Object.values(profiles),
-                ...(kind === 'image' ? (codexRuntime.getCachedModels?.() || []) : []),
+                ...(codexRuntime.getCachedModels?.() || []),
                 ...(['direct', 'openai-codex'].includes(role?.provider) ? [role] : []),
                 ...(kind === 'text' && ['direct', 'openai-codex'].includes(CONFIG.CHAT_MODEL_CONFIG?.provider) ? [CONFIG.CHAT_MODEL_CONFIG] : [])
             ];

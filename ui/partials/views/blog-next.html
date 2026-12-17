@@ -70,6 +70,22 @@
                     </span>
                   </span>
                   <span class="blog-next-ai-action-buttons">
+                    <details class="blog-next-ai-model-control" data-blog-ai-model-select="text">
+                      <summary><span>Text Model</span><strong data-blog-ai-model-summary="text">모델 불러오는 중…</strong></summary>
+                      <div class="blog-next-ai-model-fields">
+                        <label><span>공급자</span><span class="ui-select-shell"><select id="blog-next-text-provider" aria-label="Text Model 공급자" disabled><option value="">불러오는 중…</option></select></span></label>
+                        <label><span>모델</span><span class="ui-select-shell"><select id="blog-next-text-model" aria-label="Text Model 모델" disabled><option value="">모델 불러오는 중…</option></select></span></label>
+                        <small data-blog-ai-model-note="text">글 작성과 보조 작업에 적용됩니다.</small>
+                      </div>
+                    </details>
+                    <details class="blog-next-ai-model-control" data-blog-ai-model-select="image">
+                      <summary><span>Image Model</span><strong data-blog-ai-model-summary="image">모델 불러오는 중…</strong></summary>
+                      <div class="blog-next-ai-model-fields">
+                        <label><span>공급자</span><span class="ui-select-shell"><select id="blog-next-image-provider" aria-label="Image Model 공급자" disabled><option value="">불러오는 중…</option></select></span></label>
+                        <label><span>모델</span><span class="ui-select-shell"><select id="blog-next-image-model" aria-label="Image Model 모델" disabled><option value="">모델 불러오는 중…</option></select></span></label>
+                        <small data-blog-ai-model-note="image">블로그 이미지 생성에 적용됩니다.</small>
+                      </div>
+                    </details>
                     <button class="secondary" id="blog-next-save-topic" type="button"
                       aria-describedby="blog-next-queue-action-hint blog-next-sheet-readiness" disabled>글감 보관</button>
                     <span class="blog-next-ai-generate-action" data-blog-next-ai-generate-action>

@@ -215,7 +215,7 @@ function createContentController(deps = {}) {
         async manuscriptDraftAiOperationStart({ requestId, method, requestBody, res }) {
             if (method !== 'POST') return sendMethodNotAllowed(sendError, res, requestId);
             try {
-                return sendSuccess(res, requestId, service.startAiManuscriptDraftOperation(requestBody || {}), 202);
+                return sendSuccess(res, requestId, await service.startAiManuscriptDraftOperation(requestBody || {}), 202);
             } catch (e) {
                 return toErrorResponse(res, requestId, 'MANUSCRIPT_AI_GENERATE_FAILED', 'AI 원고 생성을 시작하지 못했습니다.', e);
             }
@@ -365,6 +365,15 @@ function createContentController(deps = {}) {
                 return sendSuccess(res, requestId, await service.getBlogTopics({ searchParams }));
             } catch (e) {
                 return toErrorResponse(res, requestId, 'BLOG_TOPICS_READ_FAILED', '토픽 목록 조회에 실패했습니다.', e);
+            }
+        },
+
+        async blogAiModels({ requestId, method, res }) {
+            if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
+            try {
+                return sendSuccess(res, requestId, await service.getBlogAiModelOptions());
+            } catch (e) {
+                return toErrorResponse(res, requestId, 'BLOG_AI_MODELS_READ_FAILED', '사용 가능한 AI 모델을 불러오지 못했습니다.', e);
             }
         },
 

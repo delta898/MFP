@@ -78,6 +78,7 @@ function activateBlogNextInputMode(modeName) {
 }
 
 function initBlogNextShell() {
+  if (typeof initBlogNextAiModelSelection === 'function') void initBlogNextAiModelSelection();
   if (typeof initBlogNextTrendPosting === 'function') initBlogNextTrendPosting();
   if (typeof initBlogNextSmartComment === 'function') initBlogNextSmartComment();
   if (!blogNextShellBound) {

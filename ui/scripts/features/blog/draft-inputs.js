@@ -151,6 +151,8 @@ async function buildBlogNextDraftPayload() {
   return {
     ...input,
     ...settings,
+    ...(getBlogNextAiModelSelection('text') ? { text_model_selection: getBlogNextAiModelSelection('text') } : {}),
+    ...(getBlogNextAiModelSelection('image') ? { image_model_selection: getBlogNextAiModelSelection('image') } : {}),
     ...(blogNextDraftState.ai.draftId ? { markdownText: document.getElementById('blog-next-ai-markdown')?.value || '' } : {}),
     imageMode: input.imageMode,
     targets: settings.targets,
@@ -388,11 +390,12 @@ async function generateBlogNextManuscriptImagePrompt(type, values) {
   state.promptGenerating = true;
   if (typeof syncBlogNextDraftExecutionState === 'function') syncBlogNextDraftExecutionState();
   try {
-    if (typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.text')) throw new Error('AI 글쓰기 모델 설정이 필요합니다.');
+    if (!getBlogNextAiModelSelection('text') && typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.text')) throw new Error('AI 글쓰기 모델 설정이 필요합니다.');
     if (!await flushBlogNextAiDraftBeforeImageGeneration()) throw new Error('변경한 원고를 저장하지 못해 생성을 시작하지 않았습니다.');
     if (!state.draftId) throw new Error('원고 작업공간을 준비하지 못했습니다.');
     return await postJson(`/api/v1/blog/manuscript-drafts/${encodeURIComponent(state.draftId)}/image-slots/${encodeURIComponent(values.slotId)}/prompt`, {
-      title: values.title, prompt: values.prompt, instruction: values.instruction
+      title: values.title, prompt: values.prompt, instruction: values.instruction,
+      ...(getBlogNextAiModelSelection('text') ? { text_model_selection: getBlogNextAiModelSelection('text') } : {})
     });
   } finally {
     state.promptGenerating = false;

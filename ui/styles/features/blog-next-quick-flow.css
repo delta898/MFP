@@ -101,8 +101,122 @@
   display: inline-flex;
   flex: 0 0 auto;
   flex-wrap: nowrap;
+  align-items: end;
   justify-content: flex-end;
   gap: var(--ui-action-group-gap);
+}
+
+.blog-next-ai-model-control {
+  position: relative;
+  width: min(360px, 100%);
+  min-width: 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-caption-size);
+}
+
+.blog-next-ai-model-control > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  min-height: 42px;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  cursor: pointer;
+  list-style: none;
+}
+
+.blog-next-ai-model-control > summary::-webkit-details-marker { display: none; }
+.blog-next-ai-model-control > summary::after {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  content: '';
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  color: var(--ui-text-secondary);
+  transform: translateY(-2px) rotate(45deg);
+}
+.blog-next-ai-model-control[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.blog-next-ai-model-control > summary > span { flex: 0 0 auto; color: var(--ui-text-muted); }
+.blog-next-ai-model-control > summary > strong {
+  overflow: hidden;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-type-caption-size);
+  font-weight: var(--ui-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blog-next-ai-model-fields {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + var(--ui-space-2));
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(115px, 0.8fr) minmax(150px, 1.2fr);
+  align-items: end;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  width: min(360px, calc(100vw - 48px));
+  margin: 0;
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-lg);
+}
+
+.blog-next-ai-model-fields label {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
+}
+
+.blog-next-ai-model-fields label > span:first-child {
+  color: var(--ui-text-muted);
+  font-size: var(--ui-type-caption-size);
+  font-weight: var(--ui-weight-medium);
+}
+
+.blog-next-ai-model-fields .ui-select-shell { min-width: 0; }
+.blog-next-ai-model-fields select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 calc(var(--ui-space-4) + 18px) 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: var(--ui-type-body-size);
+}
+
+.blog-next-ai-model-fields small {
+  grid-column: 1 / -1;
+  color: var(--ui-text-muted);
+  line-height: var(--ui-line-height-body);
+}
+
+.blog-next-ai-model-control[open] { z-index: 21; }
+.blog-next-ai-model-control[open] .blog-next-ai-model-fields { z-index: 22; }
+
+/* Match the compact provider/model disclosure used by Card News. */
+.blog-next-ai-model-control > summary:focus-visible {
+  outline: none;
+  border-color: var(--ui-border-focus);
+  box-shadow: var(--ui-focus-ring);
+}
+
+.blog-next-ai-model-control[data-state="error"] .blog-next-ai-model-fields small {
+  color: var(--ui-status-warning-text, var(--ui-action-primary));
+}
+
+@media (max-width: 460px) {
+  .blog-next-ai-model-fields { grid-template-columns: 1fr; }
+  .blog-next-ai-model-fields small { grid-column: auto; }
 }
 
 .blog-next-ai-generate-action {

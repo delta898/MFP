@@ -876,7 +876,11 @@ function createManuscriptDraftService(options = {}) {
         Logger?.info?.(`🎨 [ManuscriptDraft] ${slot.id} AI 이미지 생성 중 (draft=${input.draftId})`);
         throwIfCanceled(input.signal);
         let buffer;
-        const generated = await generateAiImage(slot.prompt, { signal: input.signal, onProgress: input.onProgress });
+        const generated = await generateAiImage(slot.prompt, {
+            signal: input.signal,
+            onProgress: input.onProgress,
+            ...(input.modelSelection ? { modelSelection: input.modelSelection } : {})
+        });
         throwIfCanceled(input.signal);
         if (!generated || typeof generated.dataBase64 !== 'string') throw new Error('AI Gateway returned invalid image data.');
         buffer = Buffer.from(generated.dataBase64, 'base64');

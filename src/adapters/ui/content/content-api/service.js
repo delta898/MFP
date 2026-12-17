@@ -78,6 +78,10 @@ function createContentApiService(deps = {}) {
         executeQuickPublish,
         blogWritingApplication,
         blogPublishingApplication,
+        modelConfiguration,
+        connectionVerification,
+        codexRuntime,
+        selectableAiModels,
         executeQuickPreviewPublish,
         getQuickPreviewImagePayload,
         executeLocalMarkdownPublish,
@@ -103,6 +107,84 @@ function createContentApiService(deps = {}) {
     const aiGenerationOperations = deps.aiGenerationOperations
         || createAiGenerationOperationManager({ coordinator: blogNextExecutionCoordinator, createError: createApiError });
     let manuscriptDraftService = deps.manuscriptDraftService || null;
+
+    function restoreModelVerificationEndpoint(kind, model = {}) {
+        const provider = String(model.provider || '').trim().toLowerCase();
+        const current = kind === 'image' ? CONFIG?.IMAGE_MODEL_CONFIG : CONFIG?.TEXT_MODEL_CONFIG;
+        const activeMatch = current?.provider === provider && current?.code === model.code;
+        const configuredBaseUrl = activeMatch ? current.base_url : '';
+        const defaultBaseUrl = modelConfiguration?.getProviderDefaultBaseUrl?.(provider) || '';
+        return {
+            ...model,
+            base_url: String(model.base_url || configuredBaseUrl || defaultBaseUrl).trim()
+        };
+    }
+
+    async function getBlogAiModelOptions() {
+        const result = {};
+        const catalog = modelConfiguration?.getAiModelCatalog?.() || {};
+        const providerNames = catalog.providers || {};
+        for (const kind of ['text', 'image']) {
+            const options = await selectableAiModels?.listModels?.(kind, { expandProviderCatalog: true }) || [];
+            const names = Array.isArray(providerNames?.[kind]) ? providerNames[kind] : [];
+            const providerOrder = [...names.map((provider) => provider.id), 'openai-codex'];
+            const namedOptions = options.map((item) => ({
+                ...item,
+                provider_name: item.provider === 'openai-codex'
+                    ? 'OpenAI (Codex)'
+                    : (names.find((provider) => provider.id === item.provider)?.name || item.provider)
+            })).sort((left, right) => {
+                const leftIndex = providerOrder.indexOf(left.provider);
+                const rightIndex = providerOrder.indexOf(right.provider);
+                return (leftIndex < 0 ? providerOrder.length : leftIndex) - (rightIndex < 0 ? providerOrder.length : rightIndex);
+            });
+            const current = kind === 'text' ? CONFIG?.TEXT_MODEL_CONFIG : CONFIG?.IMAGE_MODEL_CONFIG;
+            const selected = namedOptions.find((item) => item.provider === current?.provider && item.code === current?.code);
+            result[kind] = { options: namedOptions, default: selected ? { provider: selected.provider, code: selected.code } : null };
+        }
+        return result;
+    }
+
+    async function resolveBlogAiModel(kind, selection) {
+        const current = kind === 'text' ? CONFIG?.TEXT_MODEL_CONFIG : CONFIG?.IMAGE_MODEL_CONFIG;
+        if (!selection || typeof selection !== 'object') return current || {};
+        const provider = String(selection.provider || '').trim().toLowerCase();
+        const code = String(selection.code || selection.modelId || '').trim();
+        if (!provider || !code) throw createApiError(400, 'BLOG_AI_MODEL_SELECTION_INVALID', `${kind === 'text' ? 'Text' : 'Image'} Model 선택을 확인해 주세요.`);
+        if (provider === 'openai-codex') {
+            if (!codexRuntime) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', 'Codex CLI를 사용할 수 없습니다. 설정에서 연결 상태를 확인해 주세요.');
+            const [status, models] = await Promise.all([codexRuntime.getStatus(), codexRuntime.getModels()]);
+            if (!status?.connected || !models.some((model) => String(model.code) === code)) {
+                throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', '선택한 Codex 모델을 사용할 수 없습니다. 설정에서 연결 상태를 확인해 주세요.');
+            }
+            return { provider, code, name: models.find((model) => String(model.code) === code)?.name || code, transport: 'codex_cli' };
+        }
+        const storedProfile = modelConfiguration?.resolveStoredModelProfiles?.({
+            ai_settings: { MODEL_PROFILES: CONFIG?.AI_MODEL_PROFILES || {} }
+        }, {
+            textSelection: CONFIG?.TEXT_MODEL_CONFIG || {},
+            imageSelection: CONFIG?.IMAGE_MODEL_CONFIG || {}
+        })?.[kind]?.[provider];
+        const profile = storedProfile ? restoreModelVerificationEndpoint(kind, storedProfile) : null;
+        if (!profile || String(profile.code || '') !== code) {
+            const definition = modelConfiguration?.getAiModelCatalog?.()?.[kind]?.find((item) => item.provider === provider && item.code === code);
+            if (!profile || !definition) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', '선택한 모델 설정이 변경되었습니다. 모델 목록을 새로고침해 주세요.');
+            const configured = provider === 'direct'
+                ? Boolean(String(profile.base_url || '').trim())
+                : Boolean(String(profile.api_key || '').trim());
+            if (!configured || !connectionVerification?.getTrustedAiModelVerification?.(kind, profile)) {
+                throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', '선택한 모델의 연결 확인이 필요합니다. 설정에서 AI 연결을 확인해 주세요.');
+            }
+            return { ...profile, ...definition, api_key: profile.api_key, base_url: profile.base_url };
+        }
+        const configured = provider === 'direct'
+            ? Boolean(String(profile.base_url || '').trim())
+            : Boolean(String(profile.api_key || '').trim());
+        if (!configured || !connectionVerification?.getTrustedAiModelVerification?.(kind, profile)) {
+            throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', '선택한 모델의 연결 확인이 필요합니다. 설정에서 AI 연결을 확인해 주세요.');
+        }
+        return profile;
+    }
     function getManuscriptDraftService() {
         if (!manuscriptDraftService) {
             manuscriptDraftService = createManuscriptDraftService({
@@ -114,7 +196,8 @@ function createContentApiService(deps = {}) {
                 generateAiImage: typeof blogWritingApplication?.generateImage === 'function'
                     ? (prompt, context = {}) => blogWritingApplication.generateImage(prompt, {}, {
                         signal: context.signal,
-                        reportProgress: context.onProgress
+                        reportProgress: context.onProgress,
+                        ...(context.modelSelection ? { modelSelection: context.modelSelection } : {})
                     })
                     : null,
                 relatedPosts: {
@@ -344,10 +427,10 @@ function createContentApiService(deps = {}) {
                 ? requestBody.imageGeneration : undefined,
             fallback: 'prompt_only'
         });
-        if (aiReadiness.configured !== true) {
+        if (aiReadiness.configured !== true && !requestBody.text_model_selection) {
             throw createApiError(400, 'AI_TEXT_MODEL_REQUIRED', 'AI 설정에서 글쓰기 모델을 먼저 설정해 주세요.');
         }
-        if (generatesBlogImages(imageMode) && aiReadiness.image_configured !== true) {
+        if (generatesBlogImages(imageMode) && aiReadiness.image_configured !== true && !requestBody.image_model_selection) {
             throw createApiError(400, 'AI_IMAGE_MODEL_REQUIRED', 'AI 설정에서 이미지 모델을 먼저 설정해 주세요.');
         }
         return imageMode;
@@ -497,6 +580,10 @@ function createContentApiService(deps = {}) {
                             aspectRatio: '4:3', size: '1K', count: 1
                         }, {
                             signal: operation?.signal,
+                            modelSelection: {
+                                provider: selectedImageModel.provider,
+                                modelId: selectedImageModel.code || selectedImageModel.name
+                            },
                             reportProgress: (event) => {
                                 operation?.setProgress({
                                     current: index + 1,
@@ -898,13 +985,21 @@ function createContentApiService(deps = {}) {
             return refreshManuscriptRelatedPosts(created, await resolveRelatedPostsEnabled(), { force: true });
         },
 
+        async getBlogAiModelOptions() {
+            return getBlogAiModelOptions();
+        },
+
         async createAiManuscriptDraft(requestBody = {}) {
             const imageMode = validateAiManuscriptRequest(requestBody);
+            const textModelConfig = await resolveBlogAiModel('text', requestBody.text_model_selection);
+            const imageModelConfig = generatesBlogImages(imageMode)
+                ? await resolveBlogAiModel('image', requestBody.image_model_selection)
+                : CONFIG.IMAGE_MODEL_CONFIG || {};
             return runBlogNextExecution({
                 source: 'manuscript_generation',
                 subject: String(requestBody.subject || requestBody.title || '바로 생성 원고').trim(),
                 message: 'AI로 원고를 만들고 있습니다.'
-            }, () => generateAiManuscriptDraft(requestBody, imageMode));
+            }, (operation) => generateAiManuscriptDraft(requestBody, imageMode, operation, textModelConfig, imageModelConfig));
         },
 
         async createAiManuscriptDraftForQueue(requestBody = {}) {
@@ -913,14 +1008,16 @@ function createContentApiService(deps = {}) {
             return generateAiManuscriptDraft(requestBody, imageMode);
         },
 
-        startAiManuscriptDraftOperation(requestBody = {}) {
+        async startAiManuscriptDraftOperation(requestBody = {}) {
             const imageMode = validateAiManuscriptRequest(requestBody);
-            const selectedTextModel = CONFIG.TEXT_MODEL_CONFIG || {};
+            const selectedTextModel = await resolveBlogAiModel('text', requestBody.text_model_selection);
             const textModelConfig = { ...selectedTextModel };
             if (selectedTextModel.capabilities && typeof selectedTextModel.capabilities === 'object') {
                 textModelConfig.capabilities = { ...selectedTextModel.capabilities };
             }
-            const selectedImageModel = CONFIG.IMAGE_MODEL_CONFIG || {};
+            const selectedImageModel = generatesBlogImages(imageMode)
+                ? await resolveBlogAiModel('image', requestBody.image_model_selection)
+                : CONFIG.IMAGE_MODEL_CONFIG || {};
             const imageModelConfig = { ...selectedImageModel };
             if (selectedImageModel.capabilities && typeof selectedImageModel.capabilities === 'object') {
                 imageModelConfig.capabilities = { ...selectedImageModel.capabilities };
@@ -949,19 +1046,21 @@ function createContentApiService(deps = {}) {
             return aiGenerationOperations.cancel(operationId);
         },
 
-        startManuscriptDraftImageOperation(requestBody = {}) {
+        async startManuscriptDraftImageOperation(requestBody = {}) {
             assertManuscriptMutationAvailable();
             const action = String(requestBody.action || '').trim();
             if (!['generate', 'generate-missing'].includes(action)) {
                 throw createApiError(400, 'MANUSCRIPT_IMAGE_OPERATION_INVALID', '지원하지 않는 이미지 작업입니다.');
             }
-            if (buildSetupReadiness({ CONFIG }).ai.image_configured !== true) {
+            if (buildSetupReadiness({ CONFIG }).ai.image_configured !== true && !requestBody.image_model_selection) {
                 throw createApiError(400, 'AI_IMAGE_MODEL_REQUIRED', 'AI 설정에서 이미지 모델을 먼저 설정해 주세요.');
             }
-            const selectedImageModel = CONFIG.IMAGE_MODEL_CONFIG || {};
+            const selectedImageModel = await resolveBlogAiModel('image', requestBody.image_model_selection);
             const remoteJobPossible = String(selectedImageModel.transport || '') === 'kie_market_image_jobs';
             const draftId = String(requestBody.draftId || '').trim();
-            const operationInput = { ...requestBody, draftId };
+            const operationInput = { ...requestBody, draftId, imageModelSelection: {
+                provider: selectedImageModel.provider, modelId: selectedImageModel.code
+            } };
             return aiGenerationOperations.start({
                 source: 'manuscript_image_generation',
                 failureCode: 'MANUSCRIPT_AI_GENERATE_FAILED',
@@ -973,6 +1072,7 @@ function createContentApiService(deps = {}) {
                 if (action === 'generate-missing') {
                     return getManuscriptDraftService().generateMissingImages({
                         ...operationInput,
+                        modelSelection: operationInput.imageModelSelection,
                         signal: operation.signal,
                         onProgress: (progress) => operation.setProgress(progress)
                     });
@@ -980,6 +1080,7 @@ function createContentApiService(deps = {}) {
                 operation.setProgress({ current: 1, total: 1, slotId: String(operationInput.slotId || ''), phase: 'generating' });
                 const result = await getManuscriptDraftService().generateImage({
                     ...operationInput,
+                    modelSelection: operationInput.imageModelSelection,
                     signal: operation.signal,
                     onProgress: (event) => operation.setProgress({
                         current: 1, total: 1, slotId: String(operationInput.slotId || ''), phase: event.phase,
@@ -1032,14 +1133,18 @@ function createContentApiService(deps = {}) {
 
         async generateManuscriptDraftImage(requestBody = {}) {
             assertManuscriptMutationAvailable();
-            if (buildSetupReadiness({ CONFIG }).ai.image_configured !== true) {
+            if (buildSetupReadiness({ CONFIG }).ai.image_configured !== true && !requestBody.image_model_selection) {
                 throw createApiError(400, 'AI_IMAGE_MODEL_REQUIRED', 'AI 설정에서 이미지 모델을 먼저 설정해 주세요.');
             }
-            return getManuscriptDraftService().generateImage(requestBody);
+            const model = await resolveBlogAiModel('image', requestBody.image_model_selection);
+            return getManuscriptDraftService().generateImage({
+                ...requestBody,
+                modelSelection: { provider: model.provider, modelId: model.code }
+            });
         },
 
         async generateManuscriptImagePrompt(requestBody = {}) {
-            if (buildSetupReadiness({ CONFIG }).ai.configured !== true) {
+            if (buildSetupReadiness({ CONFIG }).ai.configured !== true && !requestBody.text_model_selection) {
                 throw createApiError(400, 'AI_TEXT_MODEL_REQUIRED', 'AI 설정에서 글쓰기 모델을 먼저 설정해 주세요.');
             }
             const draft = getManuscriptDraftService().getDraft(requestBody.draftId);
@@ -1068,11 +1173,11 @@ function createContentApiService(deps = {}) {
             if (typeof blogWritingApplication?.generateText !== 'function') {
                 throw createApiError(503, 'AI_GATEWAY_UNAVAILABLE', 'AI Gateway Plugin을 사용할 수 없어 이미지 프롬프트를 만들지 않았습니다.');
             }
-            const textModel = CONFIG?.TEXT_MODEL_CONFIG || {};
+            const textModel = await resolveBlogAiModel('text', requestBody.text_model_selection);
             const raw = await blogWritingApplication.generateText(prompt, {
                 modelSelection: {
                     provider: textModel.provider,
-                    modelId: textModel.modelId || textModel.code || textModel.name
+                    modelId: textModel.code || textModel.modelId || textModel.name
                 },
                 generationOptions: { maxOutputTokens: 900, temperature: 0.4 }
             });

@@ -3,7 +3,7 @@
 - Branch: `codex/card-news-codex-images`
 - Start date: 2026-12-17
 - Base/parent branch: `codex/openai-codex-generation`
-- Status: Implementation complete; automated tests and user acceptance remain pending
+- Status: Card News and verification work committed; Blog Beta model-selection follow-up in progress
 
 ## User need and goal
 
@@ -55,3 +55,11 @@ AI model verification records do not expire by age. A changed signed provider/mo
 - User approved removing the seven-day AI verification trust window. Definitive-failure invalidation is implemented centrally in shared AI Generation so failures from any feature can clear the matching record; transient failures preserve prior success. Manual Settings verification failures follow the same rule.
 - KIE's account-credit verification now treats a zero or negative balance as a definitive billing failure (HTTP-style status 402 internally), so a no-credit account is not marked valid at initial check.
 - Final static verification passed for the changed JavaScript modules and test syntax, plus `git diff --check`. No automated tests were run; they were not requested. All changes remain uncommitted on this feature branch.
+
+## Follow-up: Blog Beta model selection
+
+- User approved separate Text Model and Image Model selectors beside the Blog Beta topic save/generate actions. Options come from configured and verified Settings → AI profiles, plus current Codex CLI models when the shared account is connected.
+- Persist only provider/model identity in browser local storage. Resolve each selection against Host-owned configuration on the server; never send credentials to the browser or accept arbitrary model IDs.
+- Apply the selected Text Model to manuscript and image-prompt text generation, and the Image Model to manuscript and later image generation/editing operations. Do not change Settings → AI defaults.
+- Static syntax checks passed for the changed server/UI JavaScript modules and `git diff --check` passed. Automated tests and browser smoke were not run. User visual acceptance remains outstanding.
+- Follow-up diagnosis: Blog Beta's route adapter omitted the new `selectableAiModels` service, so its endpoint returned an empty list while Card News used the shared service. The adapter now forwards it. Blog Beta expands the verified provider catalog like Card News and presents Text/Image model choices as compact disclosure controls with provider and model selectors inside. Provider order follows Settings → AI, with no empty “select provider” item. Only provider/model identity is persisted locally. Verification and UI acceptance are pending.

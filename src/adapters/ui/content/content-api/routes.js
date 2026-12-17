@@ -80,6 +80,7 @@ function createContentRouteHandler(deps = {}) {
         if (pathname === '/api/v1/shopping/quick-publish') return controller.shoppingQuickPublish(ctx);
         if (pathname === '/api/v1/shopping/preview') return controller.shoppingPreview(ctx);
         if (pathname === '/api/v1/blog/topics') return controller.blogTopics(ctx);
+        if (pathname === '/api/v1/blog/ai-models') return controller.blogAiModels(ctx);
         if (pathname === '/api/v1/shopping/items') return controller.shoppingItems(ctx);
         if (pathname === '/api/v1/blog/action') return controller.blogAction(ctx);
         if (pathname === '/api/v1/shopping/action') return controller.shoppingAction(ctx);

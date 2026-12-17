@@ -139,6 +139,7 @@ function createCardNewsService(deps = {}) {
         CONFIG = {},
         License,
         codexRuntime,
+        selectableAiModels,
         fs,
         path,
         logger,
@@ -175,6 +176,33 @@ function createCardNewsService(deps = {}) {
     }
 
     async function getSelectableImageProviders() {
+        if (typeof selectableAiModels?.listModels === 'function') {
+            const catalog = getAiModelCatalog();
+            const supportedModels = typeof deps.getSupportedImageModels === 'function'
+                ? deps.getSupportedImageModels()
+                : null;
+            const available = await selectableAiModels.listModels('image', {
+                expandProviderCatalog: true,
+                supportedModels
+            });
+            const groups = new Map();
+            for (const model of available) {
+                const provider = String(model.provider || '');
+                if (!groups.has(provider)) groups.set(provider, []);
+                groups.get(provider).push({
+                    provider,
+                    code: String(model.code || ''),
+                    name: String(model.name || model.code || ''),
+                    identity: imageModelIdentity(model)
+                });
+            }
+            return [...groups.entries()].map(([provider, models]) => ({
+                provider,
+                name: catalog.providers?.image?.find((item) => item.id === provider)?.name
+                    || (provider === 'openai-codex' ? 'OpenAI (Codex)' : (provider === 'direct' ? '직접 입력' : provider)),
+                models
+            }));
+        }
         const profiles = resolveStoredModelProfiles({
             ai_settings: { MODEL_PROFILES: CONFIG.AI_MODEL_PROFILES || {} }
         }, { imageSelection: CONFIG.IMAGE_MODEL_CONFIG || {} }).image;
