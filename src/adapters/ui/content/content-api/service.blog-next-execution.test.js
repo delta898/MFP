@@ -482,7 +482,11 @@ test('direct AI manuscript generation stays local until the user publishes and i
     assert.equal(calls.filter(([kind]) => kind === 'image').length, 1);
     const draft = calls.find(([kind]) => kind === 'draft')[1];
     assert.deepEqual(draft.targets, ['wordpress']);
-    assert.deepEqual(draft.sourceMetadata, { generationSource: 'configured-ai' });
+    assert.deepEqual(draft.sourceMetadata, {
+        generationSource: 'configured-ai',
+        generatedKeywords: [],
+        generationInputKeywords: []
+    });
     assert.equal(draft.images.length, 1);
     assertTerminalStatus(coordinator, {
         state: 'completed', source: 'manuscript_generation', subject: '주제', resultStatus: '작업 완료'
