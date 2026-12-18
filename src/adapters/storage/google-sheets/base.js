@@ -13,6 +13,18 @@ module.exports = {
     _sheetCache: {}, // { key: { data: any, expiry: number } }
     _headerCache: {}, // { key: { map: any, timestamp: number } }
 
+    formatAxiosError: function (error) {
+        const status = error?.response?.status;
+        const data = error?.response?.data;
+        const apiMessage = data?.error?.message
+            || data?.error_description
+            || (typeof data === 'string' ? data : '');
+        const message = String(error?.message || '요청 실패');
+        return status
+            ? (apiMessage ? `status=${status} ${apiMessage}` : `status=${status} ${message}`)
+            : (apiMessage || message);
+    },
+
     /**
      * 🛡️ 간단한 시간 기반 캐시 래퍼 (5초 TTL)
      */
