@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { buildBlogTitleRules } = require('../writing/blog-title-prompt');
 const {
     normalizeTitleMode,
     normalizeTitleKeywords,
@@ -34,12 +35,13 @@ test('buildTitlePrompt constructs structured prompt with guidelines', () => {
     assert.ok(prompt.includes('검색 의도형'));
     assert.ok(prompt.includes('상황 공감형'));
     assert.ok(prompt.includes('구체 범위형'));
-    assert.match(prompt, /정직한 호기심 간극/);
-    assert.match(prompt, /검색 중심: 핵심 키워드와 대상·범위/);
-    assert.match(prompt, /제목에서 만든 질문과 약속.*실제 회수/);
+    assert.ok(prompt.includes(buildBlogTitleRules('search')));
+    assert.match(prompt, /본문이 없으므로 주제와 키워드에서 확인되는 범위/);
+    assert.match(prompt, /같은 문장의 어순이나 어미만 바꾸지/);
+    assert.match(prompt, /노출이나 클릭 성과를 예측하지/);
 });
 
-test('title modes keep their distinct curiosity-gap emphasis', () => {
+test('title recommendations select the shared feed rules or the balanced default', () => {
     const discoveryPrompt = buildTitlePrompt({
         keyword: '제주 일주일 살기',
         subject: '제주에서 맞은 둘째 날 아침',
@@ -50,10 +52,9 @@ test('title modes keep their distinct curiosity-gap emphasis', () => {
         subject: '제주에서 맞은 둘째 날 아침'
     });
 
-    assert.match(discoveryPrompt, /발견 중심: 구체적인 상황·변화·공감 문제/);
-    assert.match(discoveryPrompt, /열린 고리/);
-    assert.match(discoveryPrompt, /`이것`/);
-    assert.match(balancedPrompt, /균형 중심: 핵심 키워드와 대상 단서/);
+    assert.ok(discoveryPrompt.includes(buildBlogTitleRules('discovery')));
+    assert.doesNotMatch(discoveryPrompt, /균형 중심에서는|검색 중심에서는/);
+    assert.match(balancedPrompt, /균형 중심에서는 메인 키워드를 앞부분에 한 번/);
 });
 
 test('buildTitlePrompt keeps one primary keyword and treats other selected keywords as optional context', () => {
@@ -62,9 +63,22 @@ test('buildTitlePrompt keeps one primary keyword and treats other selected keywo
         subject: '아이폰17 출시일과 스펙 변화'
     });
 
-    assert.match(prompt, /핵심 키워드: 아이폰17/);
-    assert.match(prompt, /함께 고려할 키워드: 애플 신제품, 아이폰 루머/);
-    assert.match(prompt, /억지로 모두 넣지 말고/);
+    assert.match(prompt, /메인 키워드: 아이폰17/);
+    assert.match(prompt, /서브 키워드: 애플 신제품, 아이폰 루머/);
+    assert.match(prompt, /서브 키워드는 대상을 식별하거나 범위를 좁힐 때만 하나까지/);
+});
+
+test('a single suggestion can use supplied facts without a preselected keyword', () => {
+    const prompt = buildTitlePrompt({
+        subject: '다시 찾은 청초수물회',
+        content: '15년 전에는 단층 식당이었다.',
+        count: 1
+    });
+    assert.match(prompt, /주제에서 중심 표현을 고르세요/);
+    assert.match(prompt, /본문으로 뒷받침할 수 있는 제목/);
+    assert.match(prompt, /15년 전에는 단층 식당이었다/);
+    assert.match(prompt, /주제에 맞는 1개를 골라 역할별로 하나씩/);
+    assert.doesNotMatch(prompt, /본문이 없으므로/);
 });
 
 test('parseTitleResponse parses JSON response with roles and tradeoffs', () => {

@@ -69,6 +69,8 @@ test('blog generation composer keeps contract, strategy, profile and post input 
     assert.equal(result.projection.kind, 'blog');
     assert.match(result.prompt, /순수 JSON 문자열만 출력/);
     assert.match(result.prompt, /전략: 발견 중심 \(피드\)/);
+    assert.match(result.prompt, /Requested Final Title: 오래 운영할 도구를 고르는 기준/);
+    assert.doesNotMatch(result.prompt, /\[제목 작성 기준\]|25~40자|서로 다른 관점의 제목/);
     assert.match(result.prompt, /문어체/);
     assert.match(result.prompt, /평어/);
     assert.match(result.prompt, /약 2,200~2,800자/);
@@ -189,6 +191,8 @@ test('blog composer uses the profile strategy when the post has no override', ()
 
     assert.equal(result.strategy, 'discovery');
     assert.match(result.prompt, /전략: 발견 중심 \(피드\)/);
+    assert.match(result.prompt, /발견 중심에서는 실제 장면이나 변화/);
+    assert.match(result.post_input_prompt, /제목 하나만 title에 담으세요/);
 });
 
 test('stale reference analysis is preserved in profile but excluded from generation', () => {
@@ -205,6 +209,40 @@ test('stale reference analysis is preserved in profile but excluded from generat
     assert.equal(result.projection.channel.style_references.fingerprint, null);
     assert.doesNotMatch(result.prompt, /\[분석된 참고 글의 세부 특징\]/);
     assert.doesNotMatch(result.prompt, /짧은 문단과 쉬운 어휘/);
+});
+
+test('manual keywords retain their roles even when research or the title suggests a different main keyword', () => {
+    const input = {
+        title: '15년 만에 다시 찾은 청초수물회',
+        keywords: [' ', ' 속초맛집 ', '청초수물회', '해전물회'],
+        keyword_research_candidates: [{ keyword: '속초여행' }]
+    };
+    const prompt = buildBlogPostInputPrompt(input);
+    assert.match(prompt, /Requested Final Title: 15년 만에 다시 찾은 청초수물회/);
+    assert.match(prompt, /Keywords \(메인\): 속초맛집\n- Keywords \(서브, 입력 순서\): 청초수물회, 해전물회\n/);
+    assert.doesNotMatch(prompt, /속초여행|검색 지표가 확인된 키워드 후보/);
+
+    const single = buildBlogPostInputPrompt({ ...input, keywords: ['속초맛집'] });
+    assert.match(single, /Keywords \(메인\): 속초맛집/);
+    assert.doesNotMatch(single, /서브|속초여행/);
+});
+
+test('empty keyword input keeps automatic selection with or without research data', () => {
+    const result = buildBlogGenerationPrompt({
+        profile: getDefaultContentWritingProfile(),
+        strategy: 'discovery',
+        config: promptConfig,
+        promptPaths: BlogPromptPaths,
+        post: {
+            subject: '속초에서 먹은 물회',
+            keywords: [' '],
+            keyword_research_candidates: [{ keyword: '속초 물회', monthly_search_volume: 300 }]
+        }
+    });
+    assert.match(result.post_input_prompt, /Keywords: \(입력 없음\)/);
+    assert.match(result.post_input_prompt, /"keyword":"속초 물회","monthly_search_volume":300/);
+    assert.match(result.prompt, /Keywords가 비어 있을 때만.*후보 하나의 keyword를 그대로.*후보도 없으면 주제와 자료/);
+    assert.doesNotMatch(buildBlogPostInputPrompt({}), /검색 지표가 확인된 키워드 후보|Keywords \(메인\)/);
 });
 
 test('post input prompt labels factual references separately and does not mutate a profile', () => {

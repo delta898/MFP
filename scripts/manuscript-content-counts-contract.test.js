@@ -49,3 +49,34 @@ test('count helpers exclude the article title and complete image metadata blocks
   assert.equal(context.countHelpers.keyword(body, '키워드'), 2);
   assert.equal(context.countHelpers.keyword(body, ' 키워드 '), 2);
 });
+
+test('Blog Beta counts follow the current input order and fall back to generated keywords only for empty input', () => {
+  const field = { value: '속초맛집, 청초수물회' };
+  const keywords = { setAttribute(name, value) { this[name] = value; } };
+  const container = { querySelector: (selector) => selector === '[data-count-keywords]' ? keywords : {} };
+  const context = {
+    document: { querySelector: () => container },
+    getBlogNextSettingsElement: () => field
+  };
+  const source = read('ui/scripts/features/blog/draft-inputs.js');
+  vm.runInNewContext(`${source}\nglobalThis.state = blogNextDraftState.ai;`, context);
+  context.state.preview = {
+    generationInputKeywords: ['속초맛집', '청초수물회'],
+    generatedKeywords: ['청초수물회', '속초맛집', '물회']
+  };
+  const markdown = '# 속초맛집 청초수물회\n\n## 속초 맛집\n청초수물회에서 먹은 물회. 청초수물회에 또 갔다.\n\n#속초맛집 #청초수물회';
+  const update = () => context.updateBlogNextManuscriptCounts('ai', markdown);
+  update();
+  assert.equal(keywords.textContent, '속초맛집 (1회) · 청초수물회 (2회)');
+  assert.equal(keywords['aria-label'], keywords.textContent);
+
+  field.value = '청초호';
+  update();
+  assert.equal(keywords.textContent, '청초호 (0회)');
+  field.value = '  ,  ';
+  update();
+  assert.equal(keywords.textContent, '청초수물회 (2회) · 속초맛집 (1회)');
+  context.state.generating = true;
+  update();
+  assert.equal(keywords.hidden, true);
+});

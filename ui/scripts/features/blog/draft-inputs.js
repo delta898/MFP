@@ -77,13 +77,7 @@ function updateBlogNextManuscriptCounts(type, markdown = '') {
   const generatedKeywords = type === 'ai' && Array.isArray(blogNextDraftState[type]?.preview?.generatedKeywords)
     ? blogNextDraftState[type].preview.generatedKeywords.map(value => String(value || '').trim()).filter(Boolean)
     : [];
-  const generationInputKeywords = type === 'ai' && Array.isArray(blogNextDraftState[type]?.preview?.generationInputKeywords)
-    ? blogNextDraftState[type].preview.generationInputKeywords.map(value => String(value || '').trim()).filter(Boolean)
-    : [];
-  const inputWasChanged = keywords.join('\n') !== generationInputKeywords.join('\n');
-  const displayedKeywords = inputWasChanged && keywords.length
-    ? keywords
-    : (generatedKeywords.length ? generatedKeywords : keywords);
+  const displayedKeywords = keywords.length ? keywords : generatedKeywords;
   if (blogNextDraftState[type]?.generating || !blogNextDraftState[type]?.preview || displayedKeywords.length === 0) {
     keywordArea.textContent = '';
     keywordArea.title = '';

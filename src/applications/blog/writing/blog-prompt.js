@@ -1,5 +1,6 @@
 const fs = require('fs');
 const BLOG_PROMPT_PATHS = require('./prompts/paths');
+const { buildBlogTitleRules } = require('./blog-title-prompt');
 
 const { normalizeWritingStrategy } = require('../../../services/content-writing/writing-strategy');
 
@@ -40,7 +41,9 @@ function buildBlogSystemPrompt(options = {}) {
     const contractPrompt = readPromptFile(paths.contractPath, '블로그 출력·사실성 계약', fileSystem);
     const strategyPrompt = buildBlogStrategyPrompt({ strategy, config, promptPaths, fileSystem });
 
-    return `${contractPrompt}\n\n${strategyPrompt}`;
+    const sections = [contractPrompt, strategyPrompt];
+    if (!options.hasRequestedTitle) sections.push(buildBlogTitleRules(paths.normalizedStrategy));
+    return sections.join('\n\n');
 }
 
 function buildBlogStrategyPrompt(options = {}) {
