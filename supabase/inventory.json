@@ -187,6 +187,10 @@
       "classification": "canonical_migration"
     },
     {
+      "path": "supabase/migrations/20261217214743_reactivate_smart_usage_sessions.sql",
+      "classification": "canonical_migration"
+    },
+    {
       "path": "supabase/migrations/202611020001_trends_mailing_list.sql",
       "classification": "canonical_migration"
     },
