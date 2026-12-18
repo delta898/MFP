@@ -49,6 +49,15 @@ test('Settings loads saved models separately from cached connection status check
     assert.match(script, /settingsNextForcedStatusRefresh = settingsNextStatusesLoading/);
 });
 
+test('Codex image provider shows a fixed Codex image label while retaining its execution model value', () => {
+    const script = read('ui/scripts/features/settings/ai-model-roles.js');
+
+    assert.match(script, /data-ai-codex-image hidden[^>]*>모델<span class="ui-settings-static-value">Codex image<\/span>/);
+    assert.match(script, /const codexImage = role === 'image' && codex/);
+    assert.match(script, /root\.querySelector\('\[data-ai-preset-wrap\]'\)\.hidden = direct \|\| codexImage/);
+    assert.match(script, /const selected = selection\?\.code \|\| settingsNextAiValue\(role, 'PRESET_CODE'\)/);
+});
+
 test('Settings Beta exposes the agreed top IA and core connection submenus as accessible tabs', () => {
     const script = read('ui/scripts/features/settings/shell.js');
     const style = read('ui/styles/features/settings-next.css');

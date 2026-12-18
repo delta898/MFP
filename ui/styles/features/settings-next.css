@@ -233,6 +233,18 @@
 
 .settings-next-ai-fields label[hidden] { display: none; }
 
+.settings-next-ai-fields .ui-settings-static-value {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface-muted);
+  color: var(--ui-text-primary);
+  font-weight: var(--ui-weight-regular);
+}
+
 .settings-next-ai-codex-connect {
   grid-column: 1 / -1;
   display: flex;

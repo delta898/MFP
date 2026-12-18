@@ -34,6 +34,15 @@ function getBlogNextAiModelSelection(kind) {
   return selected && selected.provider === providerSelect?.value ? { provider: selected.provider, code: selected.code } : null;
 }
 
+function syncBlogNextAiModelField(kind) {
+  if (kind !== 'image') return;
+  const isCodex = document.getElementById('blog-next-image-provider')?.value === 'openai-codex';
+  const picker = document.querySelector('[data-blog-ai-model-picker="image"]');
+  const codexImage = document.querySelector('[data-blog-ai-codex-image]');
+  if (picker) picker.hidden = isCodex;
+  if (codexImage) codexImage.hidden = !isCodex;
+}
+
 function persistBlogNextAiModelSelections() {
   try {
     localStorage.setItem(BLOG_NEXT_AI_MODEL_SELECTION_STORAGE_KEY, JSON.stringify({
@@ -44,7 +53,9 @@ function persistBlogNextAiModelSelections() {
     const summary = document.querySelector(`[data-blog-ai-model-summary="${kind}"]`);
     const selected = getBlogNextAiModelSelection(kind);
     const model = selected && blogNextAiModelOptions[kind].find((item) => item.provider === selected.provider && item.code === selected.code);
-    if (summary) summary.textContent = model ? `${model.provider_name || model.provider} · ${model.name || model.code}` : '연결된 모델 없음';
+    if (summary) summary.textContent = model
+      ? `${model.provider_name || model.provider} · ${kind === 'image' && model.provider === 'openai-codex' ? 'Codex image' : (model.name || model.code)}`
+      : '연결된 모델 없음';
   }
 }
 
@@ -93,9 +104,11 @@ async function initBlogNextAiModelSelection() {
         modelSelect.disabled = models.length === 0;
       };
       populateModels(preferredOption?.code || '');
+      syncBlogNextAiModelField(kind);
       providerSelect.disabled = false;
       providerSelect.addEventListener('change', () => {
         populateModels();
+        syncBlogNextAiModelField(kind);
         persistBlogNextAiModelSelections();
         if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
         if (typeof syncBlogNextImageAiReadiness === 'function') syncBlogNextImageAiReadiness();

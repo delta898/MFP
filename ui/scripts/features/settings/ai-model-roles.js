@@ -207,6 +207,7 @@ function settingsNextAiSetApiKeyPresentation(role, provider) {
 function settingsNextAiFieldMarkup(role) {
   return `<label class="ui-settings-field">공급자<span class="ui-select-shell"><select data-ai-field="provider"></select></span><small aria-hidden="true">&nbsp;</small></label>
     <label class="ui-settings-field" data-ai-preset-wrap>모델<span class="ui-select-shell"><select data-ai-field="presetCode"></select></span><small aria-hidden="true">&nbsp;</small></label>
+    <label class="ui-settings-field" data-ai-codex-image hidden>모델<span class="ui-settings-static-value">Codex image</span><small aria-hidden="true">&nbsp;</small></label>
     <label class="ui-settings-field" data-ai-name-wrap hidden>모델 이름<input data-ai-field="name" type="text" placeholder="예: gpt-4.1-mini"><small>직접 입력 모델의 이름 또는 코드를 입력하세요.</small></label>
     <label class="ui-settings-field" data-ai-base-wrap>Base URL<input data-ai-field="baseUrl" type="url" placeholder="https://api.example.com/v1"><small data-ai-summary></small></label>
     <label class="ui-settings-field" data-ai-key-wrap>API Key<span class="settings-next-secret-input"><input id="settings-next-ai-${role}-api-key" data-ai-field="apiKey" type="password" autocomplete="new-password" placeholder="선택한 AI 모델의 API Key"><button class="settings-next-icon-button" type="button" data-settings-next-secret-toggle="settings-next-ai-${role}-api-key" aria-label="새 API Key 표시" aria-pressed="false" title="API Key 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span><small data-ai-key-hint></small></label>
@@ -234,6 +235,7 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   provider.dataset.activeProvider = provider.value;
   const direct = provider.value === 'direct';
   const codex = provider.value === 'openai-codex';
+  const codexImage = role === 'image' && codex;
   const profile = settingsNextAiProfile(role, provider.value);
   const draft = options.restore ? settingsNextAiDraft(role, provider.value) : null;
   const selection = draft || profile || null;
@@ -247,7 +249,9 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   apiKey.value = selection?.apiKey || '';
   name.value = selection?.name || settingsNextAiValue(role, 'NAME');
   baseUrl.value = selection?.base_url || settingsNextAiValue(role, 'BASE_URL');
-  root.querySelector('[data-ai-preset-wrap]').hidden = direct;
+  root.querySelector('[data-ai-preset-wrap]').hidden = direct || codexImage;
+  const codexImageLabel = root.querySelector('[data-ai-codex-image]');
+  if (codexImageLabel) codexImageLabel.hidden = !codexImage;
   root.querySelector('[data-ai-name-wrap]').hidden = !direct;
   root.querySelector('[data-ai-base-wrap]').hidden = codex;
   root.querySelector('[data-ai-key-wrap]').hidden = codex;

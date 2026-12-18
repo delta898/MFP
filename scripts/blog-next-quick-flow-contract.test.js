@@ -51,6 +51,19 @@ test('Blog Beta quick flow keeps essential writing inputs visible', () => {
   assert.match(css, /@media \(max-width: 768px\)\s*\{[\s\S]*?\.blog-next-topic-settings-fields\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/);
 });
 
+test('Codex image provider shows a fixed label while preserving the selected execution model', () => {
+  const html = read('ui/partials/views/blog-next.html');
+  const script = read('ui/scripts/features/blog/quick-flow-ui.js');
+  const style = read('ui/styles/features/blog-next-quick-flow.css');
+
+  assert.match(html, /data-blog-ai-model-picker="image"[\s\S]*?id="blog-next-image-model"/);
+  assert.match(html, /data-blog-ai-codex-image hidden[\s\S]*?Codex image/);
+  assert.match(script, /data-blog-ai-model-picker="image"/);
+  assert.match(script, /Codex image/);
+  assert.match(script, /function getBlogNextAiModelSelection\(kind\)[\s\S]*?modelSelect\?\.value/);
+  assert.match(style, /\[data-blog-ai-model-picker\]\[hidden\] \{ display: none; \}/);
+});
+
 test('optional content and publish settings disclose their current values', () => {
   const html = readBlogNextView();
 
