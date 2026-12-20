@@ -2420,7 +2420,7 @@ async function run() {
             '대시보드'
         );
         assert.equal(await page.locator('.nav-btn[data-view="dashboard"] .nav-new-badge').count(), 0);
-        assert.equal(await page.locator('.nav-btn[data-view="site-hosting"] .nav-new-badge').textContent(), 'NEW');
+        assert.equal(await page.locator('.nav-btn[data-view="site-hosting"] .nav-new-badge').count(), 0);
         assert.equal((await page.locator('.nav-btn[data-view="help"] .nav-label').textContent()).trim(), '도움말');
         await page.evaluate(() => {
             void showUiDialog({ title: '진행 중인 작업', message: '현재 결정을 먼저 완료해 주세요.' });
@@ -5181,7 +5181,7 @@ async function run() {
         assert.equal(await page.locator('[data-blog-next-draft-publish="ai"]').isEnabled(), true);
         await page.locator('[data-blog-next-draft-publish="ai"]').click();
         await page.waitForFunction(() => !document.getElementById('ui-dialog-backdrop')?.classList.contains('hidden'));
-        assert.equal((await page.locator('#ui-dialog-message').textContent())?.trim(), '워드프레스에 지금 발행할까요?');
+        assert.equal((await page.locator('#ui-dialog-message').textContent())?.trim(), '워드프레스에 임시 저장할까요?');
         await page.locator('#ui-dialog-confirm').click();
         await page.waitForFunction(() => document.getElementById('blog-next-publish-status')?.dataset.state === 'completed');
         assert.deepEqual(await page.evaluate(() => blogNextDraftState.ai.preview.publishedTargets), ['naver', 'wordpress']);
