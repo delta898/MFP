@@ -8,6 +8,7 @@ const { createSettingsService } = require('./service');
 const { createAiModelConfiguration } = require('../../../composition/ai-model-configuration');
 const {
     configureConnectionVerificationState,
+    listConnectionVerifications,
     readConnectionVerification,
     resetConnectionVerificationState
 } = require('../../storage/connection-verifications/state-store');
@@ -89,16 +90,15 @@ test('failed ai role checks persist the failure', async () => {
     const { service } = createService({
         async verifyModelConnection() {
             const error = new Error('invalid key');
-            error.code = 'AI_MODEL_CONNECTION_CHECK_FAILED';
+            error.status = 401;
             throw error;
         }
     });
     await assert.rejects(service.testAiRoleConnection({ scope: 'image' }));
     // KIE is provider-level: the code is not part of the signature.
-    const signature = createConnectionSignature(['image', 'kie', 'key-2']);
-    const record = readConnectionVerification('ai-role', signature);
+    const record = listConnectionVerifications('ai-role').find((entry) => entry.meta?.scope === 'image');
     assert.equal(record.status, 'failed');
-    assert.match(record.message, /invalid key/);
+    assert.equal(record.message, '인증, 권한 또는 잔액 확인에 실패했습니다.');
 });
 
 test('ai role check reports a safe model mismatch instead of blaming the API key', async () => {

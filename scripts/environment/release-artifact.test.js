@@ -35,7 +35,7 @@ test('release artifact deterministically fingerprints canonical migrations and f
 
     assert.equal(first.fingerprint, second.fingerprint);
     assert.equal(first.sourceRevision, REVISION);
-    assert.equal(first.payload.migrations.length, 35);
+    assert.equal(first.payload.migrations.length, 36);
     assert.equal(
         first.payload.migrations.some((item) => item.version === '202608290000'),
         true
@@ -81,7 +81,7 @@ test('release artifact deterministically fingerprints canonical migrations and f
     assert.ok(first.payload.edgeFunctionFiles.some((item) => (
         item.path === 'apps/trends/trends-newsletter/src/delivery.js'
     )));
-    assert.ok(first.payload.migrations.every((item) => /^[0-9]{12}$/.test(item.version)));
+    assert.ok(first.payload.migrations.every((item) => /^[0-9]{12}(?:[0-9]{2})?$/.test(item.version)));
 });
 
 test('the same deployment files at a different revision produce a different artifact', () => {

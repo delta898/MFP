@@ -1035,7 +1035,29 @@ function createContentApiService(deps = {}) {
                 source: 'manuscript_generation',
                 subject: String(requestBody.subject || requestBody.title || '바로 생성 원고').trim(),
                 message: 'AI로 원고를 만들고 있습니다.'
-            }, (operation) => generateAiManuscriptDraft(requestBody, imageMode, operation, textModelConfig, imageModelConfig));
+            }, (lease) => generateAiManuscriptDraft(requestBody, imageMode, {
+                signal: lease.signal,
+                throwIfCanceled() {
+                    if (lease.signal.aborted) {
+                        throw createApiError(409, 'BLOG_NEXT_EXECUTION_STOPPED', '블로그 원고 생성을 중지했습니다.');
+                    }
+                },
+                setStage(stage) {
+                    lease.updateProgress({ stage, message: stage === 'images' ? 'AI 이미지를 만들고 있습니다.' : 'AI로 원고를 만들고 있습니다.' });
+                },
+                setProgress(progress = {}) {
+                    const current = Number(progress.current || 0);
+                    const total = Number(progress.total || 0);
+                    lease.updateProgress({
+                        stage: 'image_generation',
+                        message: total > 0 ? `AI 이미지 ${current}/${total}개를 생성하고 있습니다.` : 'AI 이미지를 만들고 있습니다.'
+                    });
+                },
+                setPreview() {},
+                beginCommit() {
+                    lease.setCanStop(false);
+                }
+            }, textModelConfig, imageModelConfig));
         },
 
         async createAiManuscriptDraftForQueue(requestBody = {}) {

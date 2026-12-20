@@ -354,9 +354,9 @@ test('responsive breakpoints use the canonical set', () => {
         }
     }
     const maxWidths = new Set([...maxWidthsByFile.values()].flatMap((widths) => [...widths]));
-    // Card News has two
-    // intentionally local thresholds: 460px stacks the provider/model fields,
-    // while 760px switches its action layout before the general 768px breakpoint.
+    // Card News and Blog Beta have an intentionally local 460px threshold
+    // that stacks compact provider/model fields. Card News also uses 760px
+    // before the general 768px breakpoint to switch its action layout.
     // The shared Buffer publishing picker stacks its workspace and channel panels at 900px;
     // site settings use 960px to preserve usable preview and form widths in the two-column dialog.
     const cardNewsWidths = maxWidthsByFile.get('features/card-news-image-model.css');
@@ -372,6 +372,7 @@ test('responsive breakpoints use the canonical set', () => {
     for (const [file, widths] of maxWidthsByFile) {
         if (
             file === 'features/card-news-image-model.css'
+            || file === 'features/blog-next-quick-flow.css'
             || file === 'patterns/buffer-channel-cards.css'
             || file === 'features/site-hosting-create.css'
             || file === 'features/site-hosting-import.css'

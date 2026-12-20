@@ -2,8 +2,8 @@
 
 - Branch: `codex/card-news-codex-images`
 - Start date: 2026-12-17
-- Base/parent branch: `codex/openai-codex-generation`
-- Status: Card News and verification work committed; Blog Beta model-selection follow-up in progress
+- Base/parent branch: `dev` (user-directed integration target)
+- Status: Implementation and full unit suite complete; ready for merge review
 
 ## User need and goal
 
@@ -94,3 +94,9 @@ AI model verification records do not expire by age. A changed signed provider/mo
 - Implemented a read-only workspace for Block, Markdown and View. Generation opens the preview, and the status panel's return button reopens it on demand. The sticky bar shows progress and the incoming manuscript's keyword counts. On success the selected tab stays open and the editable manuscript supplies the final counts. The UI uses the visible paragraph to preserve the reading position where possible.
 - Preview snapshots carry the generated keywords and each image's status. The UI updates image slots independently and defers publishing restrictions to the saved manuscript. Temporary previews are released on completion, failure and cancellation.
 - Updated the existing quick-flow and browser smoke expectations for the new focus, tab and progress behavior. JavaScript syntax checks and `git diff --check` passed. Automated tests, live AI generation and visual checks remain with the user. The changes are uncommitted.
+
+## AI model catalog and generation verification (2026-12-21)
+
+- Raised the app version to `0.7.5-dev1`, added Gemini Helium and KIE image model catalog entries, and corrected GPT Image 2.6 catalog keys so the KIE dropdown can display Sunburst, Flare and Economy. Development catalog version 3 was published and read back from the Development Supabase project; Production was not changed.
+- Full-suite failures exposed stale async-start and credential-verification fixtures, an actual direct manuscript generation adapter mismatch, and stale migration/CSS/UI/inventory contracts. Updated tests and inventory; adapted direct manuscript generation to the Blog execution lease for cancellation, stage/progress reporting and finalization. Aligned the settings breakpoint with the shared 640px token.
+- Focused verification passed (related UI, settings, card-news, generation, release-artifact and environment inventory tests). Final full unit run: 481 test files, 2,652 passed, 0 failed. `npm audit` could not reach `registry.npmjs.org` in this environment; the unit suite ran directly. Live AI generation and visual acceptance remain with the user.

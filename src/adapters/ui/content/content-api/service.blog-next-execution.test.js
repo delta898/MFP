@@ -543,7 +543,7 @@ test('text-only manuscript generation includes automatically collected reference
     assert.deepEqual(calls.find(([type]) => type === 'fetch'), ['fetch', 'https://example.com/walk']);
     assert.match(generation[1], /제주 산책/);
     assert.match(generation[1], /산책로의 길이는 3km/);
-    assert.equal(generation[2].signal, undefined);
+    assert.ok(generation[2].signal instanceof AbortSignal);
     assert.equal(draft.imageMode, 'none');
     assert.deepEqual(draft.targets, ['naver']);
     assert.deepEqual(draft.images, []);
@@ -645,7 +645,7 @@ test('async AI generation cancellation blocks a late Draft and keeps the lease u
         }
     });
 
-    const started = service.startAiManuscriptDraftOperation({ subject: '주제', imageMode: 'none' });
+    const started = await service.startAiManuscriptDraftOperation({ subject: '주제', imageMode: 'none' });
     selectedTextModel.code = 'changed-after-start';
     selectedImageModel.code = 'changed-after-start';
     await new Promise((resolve) => setImmediate(resolve));
@@ -680,7 +680,7 @@ test('manuscript image operations use the shared cancellable AI lifecycle', asyn
         }
     });
 
-    const started = service.startManuscriptDraftImageOperation({
+    const started = await service.startManuscriptDraftImageOperation({
         action: 'generate', draftId: 'draft-1', revision: 1, slotId: 'image-2'
     });
     await new Promise((resolve) => setImmediate(resolve));

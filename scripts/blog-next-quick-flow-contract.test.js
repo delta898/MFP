@@ -226,7 +226,7 @@ test('AI image generation exposes per-action stop controls and sends cancellatio
   assert.match(inputs, /image-operations\/\$\{encodeURIComponent\(operation\.operationId\)\}\/cancel/);
   assert.match(operations, /signal: controller\.signal/);
   assert.match(operations, /setProgress\(progress\)/);
-  assert.match(drafts, /generateAiImage\(slot\.prompt, \{ signal: input\.signal, onProgress: input\.onProgress \}\)/);
+  assert.match(drafts, /generateAiImage\(slot\.prompt, \{\s*signal: input\.signal,\s*onProgress: input\.onProgress,\s*\.\.\.\(input\.modelSelection \? \{ modelSelection: input\.modelSelection \} : \{\}\)\s*\}\)/);
   assert.match(routes, /manuscript-drafts\/image-operations/);
   assert.match(css, /local-markdown-image-spinner[\s\S]*?ui-refresh-action-spin/);
   assert.match(css, /image-card-preview\.is-generating \.local-markdown-image-media-actions\.is-empty/);
@@ -624,7 +624,7 @@ test('quick flow width and disclosure layout adapt without style-specific select
   assert.match(css, /\[data-blog-next-draft-actions\]\[hidden\]\s*\{[^}]*display:\s*none;/s);
   assert.match(css, /\.blog-next-disclosure > summary\s*\{/);
   const topicForm = html.match(/<form id="blog-next-topic-form"[\s\S]*?<\/form>/)?.[0] || '';
-  assert.equal((topicForm.match(/<span class="ui-select-shell">/g) || []).length, 7);
+  assert.equal((topicForm.match(/<span class="ui-select-shell">/g) || []).length, 11);
   assert.match(topicForm, /<span class="ui-select-shell">\s*<select id="blog-next-writing-strategy">/);
   assert.match(topicForm, /<span class="ui-select-shell">\s*<select id="blog-next-image-mode">/);
   assert.match(topicForm, /<span class="ui-select-shell"><select id="blog-next-post-status"[^>]*>/);

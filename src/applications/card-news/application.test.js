@@ -146,9 +146,11 @@ test('lists configured articles with a separate limit per platform and isolated 
 });
 
 test('starts, polls, and cancels a card-news image operation through the shared operation lifecycle', async () => {
+    let receivedSignal;
     const generationService = {
         getGeneration() { return { id: 'generation-1', title: '테스트 카드뉴스' }; },
         async generateImages({ signal }) {
+            receivedSignal = signal;
             return new Promise((_resolve, reject) => {
                 signal.addEventListener('abort', () => {
                     const error = new Error('AI_GENERATION_CANCELED');
@@ -167,10 +169,12 @@ test('starts, polls, and cancels a card-news image operation through the shared 
         },
         ledgerSync: { async recordGenerationProgress() {} }
     });
-    const started = service.startImageOperation({ generation_id: 'generation-1', mode: 'all' });
+    const started = await service.startImageOperation({ generation_id: 'generation-1', mode: 'all' });
     assert.ok(started.operationId);
     assert.equal(started.remoteJobPossible, true);
     assert.equal(service.getImageOperation(started.operationId).busy, true);
+    for (let attempt = 0; attempt < 20 && !receivedSignal; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(receivedSignal instanceof AbortSignal);
     const requested = service.cancelImageOperation(started.operationId);
     assert.equal(requested.state, 'cancel_requested');
     let current = requested;
@@ -197,7 +201,7 @@ test('starts and cancels card-news composition through the shared operation life
         }
     };
     const { service } = createHarness({ generationService });
-    const started = service.startCompositionOperation({
+    const started = await service.startCompositionOperation({
         source_snapshot: { source: { kind: 'manuscript' }, title: '구성 중지 테스트', text: '본문' },
         image_mode: 'prompt_only'
     });
@@ -225,7 +229,7 @@ test('composition cancellation is disabled once the validated result enters fina
         }
     };
     const { service } = createHarness({ generationService });
-    const started = service.startCompositionOperation({
+    const started = await service.startCompositionOperation({
         source_snapshot: { source: { kind: 'manuscript' }, title: '구성 완료 경계', text: '본문' },
         image_mode: 'prompt_only'
     });
