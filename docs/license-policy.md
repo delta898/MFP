@@ -71,6 +71,7 @@
 - `quota_mode`: `metered` or `unlimited`
 - `quota_limit`, `quota_cycle`
 - `features` (jsonb): 기능 플래그/제한값
+- `publishing_connection_limits` (jsonb): 공급자별 연결 수 entitlement. `features`의 boolean capability와 분리합니다.
 
 ### 3.2 `public.licenses`
 
@@ -166,6 +167,19 @@ Electron 사용자 데이터 영역의 `config/license.key`:
 - `cmd_shopping`: 쇼핑 콘텐츠 수집·생성·발행 실행. 데이터와 대기열은 보존.
 - `enable_related_posts_auto_link`: 연관 글 자동 연결. pro 이상 활성화.
 - `enable_sns_distribution`: RSS 확인, `SNS` ledger 등록, Buffer 발행을 하나의 경계로 제어.
+
+## 7. 발행 연결 한도
+
+`license_plans.publishing_connection_limits`가 공급자별 연결 한도의 단일 기준입니다. 라이선스 상태 RPC는 활성 플랜의 값을 `publishing_connection_limits`로 반환하며, 앱은 플랜 코드에서 한도를 추론하지 않습니다.
+
+```json
+{
+  "naver_blog": 1,
+  "wordpress_site": 1
+}
+```
+
+초기 정책은 test/free 각 1개, Pro 각 3개, Ultra 각 5개입니다. 값은 0 이상의 정수여야 하며, 지원 공급자 키가 빠졌거나 형식이 잘못된 응답은 연결 추가를 막는 데 사용합니다. 라이선스 자체의 유효성은 연결 한도 필드가 없다는 이유만으로 실패 처리하지 않아 기존 기능을 보호합니다.
 
 라이선스 feature에서 제거할 키:
 

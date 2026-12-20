@@ -1,4 +1,5 @@
 const { validateLicenseFeaturePolicy } = require('./feature-policy');
+const { validatePublishingConnectionLimits } = require('./publishing-connection-limits');
 
 function createLicenseService(options = {}) {
     const Logger = options.Logger || console;
@@ -851,7 +852,8 @@ function createLicenseService(options = {}) {
                             nextResetAt: normalizeOptionalString(data.next_reset_at),
                             usageLimit: Number.isFinite(Number(data.usage_limit)) ? parseInt(data.usage_limit, 10) : null,
                             usageCount: Number.isFinite(Number(data.usage_count)) ? parseInt(data.usage_count, 10) : null,
-                            features: featurePolicy.features
+                            features: featurePolicy.features,
+                            publishingConnectionLimits: validatePublishingConnectionLimits(data.publishing_connection_limits)
                         };
                     }
                     const remainingLabel = formatPlanRemaining(data.plan_code, data.plan_display_name, data.remaining);
@@ -868,7 +870,8 @@ function createLicenseService(options = {}) {
                         nextResetAt: normalizeOptionalString(data.next_reset_at),
                         usageLimit: Number.isFinite(Number(data.usage_limit)) ? parseInt(data.usage_limit, 10) : null,
                         usageCount: Number.isFinite(Number(data.usage_count)) ? parseInt(data.usage_count, 10) : null,
-                        features: featurePolicy.features
+                        features: featurePolicy.features,
+                        publishingConnectionLimits: validatePublishingConnectionLimits(data.publishing_connection_limits)
                     };
 
                     logLicenseStatusResult({ success: true, code: data.code || 'LICENSE_ACTIVE', message: data.message, planCode: data.plan_code });
@@ -900,7 +903,8 @@ function createLicenseService(options = {}) {
                     nextResetAt: normalizeOptionalString(data?.next_reset_at),
                     usageLimit: Number.isFinite(Number(data?.usage_limit)) ? parseInt(data.usage_limit, 10) : null,
                     usageCount: Number.isFinite(Number(data?.usage_count)) ? parseInt(data.usage_count, 10) : null,
-                    features: (data?.features && typeof data.features === 'object') ? data.features : {}
+                    features: (data?.features && typeof data.features === 'object') ? data.features : {},
+                    publishingConnectionLimits: validatePublishingConnectionLimits(data?.publishing_connection_limits)
                 };
             } catch (e) {
                 const code = String(e?.code || 'LICENSE_STATUS_EXCEPTION');

@@ -128,3 +128,61 @@ test('license initialization exceptions are logged with a safe diagnostic code',
     assert.ok(entries.some((message) => message.includes('initialization exception') && message.includes('NETWORK_DOWN')));
     assert.equal(entries.join('\n').includes('private-hardware-id'), false);
 });
+
+test('license status preserves a valid provider connection limit policy from Supabase', async () => {
+    const service = createLicenseService({
+        Logger: { warn() {}, info() {}, debug() {}, error() {} },
+        licenseApi: {
+            checkStatus: async () => ({
+                error: null,
+                data: {
+                    success: true,
+                    plan_code: 'pro',
+                    features: {
+                        cmd_batch: true,
+                        cmd_trends: false,
+                        cmd_shopping: false,
+                        enable_related_posts_auto_link: false,
+                        enable_sns_distribution: false
+                    },
+                    publishing_connection_limits: { naver_blog: 3, wordpress_site: 5 }
+                }
+            })
+        },
+        getHardwareId: () => 'device-limits',
+        getInitialLicenseKey: () => 'license-limits'
+    });
+
+    const status = await service.checkLicenseStatus({ quiet: true, force: true });
+    assert.equal(status.success, true);
+    assert.deepEqual(status.publishingConnectionLimits, { naver_blog: 3, wordpress_site: 5 });
+});
+
+test('missing or malformed provider limits do not invalidate the license but fail closed for connection additions', async () => {
+    const service = createLicenseService({
+        Logger: { warn() {}, info() {}, debug() {}, error() {} },
+        licenseApi: {
+            checkStatus: async () => ({
+                error: null,
+                data: {
+                    success: true,
+                    plan_code: 'free',
+                    features: {
+                        cmd_batch: true,
+                        cmd_trends: false,
+                        cmd_shopping: false,
+                        enable_related_posts_auto_link: false,
+                        enable_sns_distribution: false
+                    },
+                    publishing_connection_limits: { naver_blog: 1, wordpress_site: '1' }
+                }
+            })
+        },
+        getHardwareId: () => 'device-limits-invalid',
+        getInitialLicenseKey: () => 'license-limits-invalid'
+    });
+
+    const status = await service.checkLicenseStatus({ quiet: true, force: true });
+    assert.equal(status.success, true);
+    assert.equal(status.publishingConnectionLimits, null);
+});

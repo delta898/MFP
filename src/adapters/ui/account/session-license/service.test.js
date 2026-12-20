@@ -64,6 +64,20 @@ test('session service returns an idempotent Naver logout result', async () => {
     assert.match(result.message, /로그인 정보/);
 });
 
+test('license status and capability endpoints expose validated connection limits', async () => {
+    const limits = { naver_blog: 3, wordpress_site: 5 };
+    const service = createService({
+        License: {
+            async checkLicenseStatus() {
+                return { success: true, planCode: 'pro', publishingConnectionLimits: limits };
+            }
+        }
+    });
+
+    assert.deepEqual((await service.getLicenseStatus({})).publishingConnectionLimits, limits);
+    assert.deepEqual((await service.getCapabilities({})).publishingConnectionLimits, limits);
+});
+
 test('WordPress verification requires publish permission for public or scheduled posts', async () => {
     const received = [];
     const service = createService({

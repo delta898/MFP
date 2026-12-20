@@ -30,7 +30,8 @@ function createSessionLicenseService(deps = {}) {
                 usageLimit: status.usageLimit,
                 usageCount: status.usageCount,
                 remaining: status.remaining,
-                features: toFeatureMap(status.features)
+                features: toFeatureMap(status.features),
+                publishingConnectionLimits: status.publishingConnectionLimits || null
             };
         },
 
@@ -43,7 +44,8 @@ function createSessionLicenseService(deps = {}) {
             return {
                 planCode: status.planCode || '',
                 planName: status.planDisplayName || status.planCode || '',
-                features: toFeatureMap(status.features)
+                features: toFeatureMap(status.features),
+                publishingConnectionLimits: status.publishingConnectionLimits || null
             };
         },
 
