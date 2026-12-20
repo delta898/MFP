@@ -222,7 +222,7 @@ function buildTextRequest(route, modelId, messages, options = {}) {
         if (options.maxOutputTokens) generationConfig.maxOutputTokens = options.maxOutputTokens;
         if (options.temperature !== undefined) generationConfig.temperature = options.temperature;
         if (options.responseFormat === 'json') generationConfig.responseMimeType = 'application/json';
-        if (options.reasoningEffort && /^gemini-(?:3(?:\.|-)|4-)/.test(modelId)) {
+        if (options.reasoningEffort && /^gemini-(?:3(?:\.|-)|4-|helium$)/.test(modelId)) {
             const thinkingLevel = options.reasoningEffort === 'none' ? 'minimal' : options.reasoningEffort;
             if (['minimal', 'low', 'medium', 'high', 'xhigh'].includes(thinkingLevel)) {
                 generationConfig.thinkingConfig = { thinkingLevel };
@@ -352,7 +352,8 @@ function normalizeKieImageAspectRatio(modelId, aspectRatio) {
 function buildKieImageRequest(modelId, prompt, options = {}) {
     const aspectRatio = options.aspectRatio || '4:3';
     const kieAspectRatio = normalizeKieImageAspectRatio(modelId, aspectRatio);
-    const size = String(options.size || '1K').toUpperCase();
+    const defaultSize = ['kling-4-0/image', 'minimax-h3/text-to-image'].includes(modelId) ? '2K' : '1K';
+    const size = String(options.size || defaultSize).toUpperCase();
     const high = size === '2K';
     const input = { prompt, aspect_ratio: kieAspectRatio };
     if (modelId === 'flux-3/klein-text-to-image') {
@@ -386,6 +387,12 @@ function buildKieImageRequest(modelId, prompt, options = {}) {
         input.resolution = size;
     } else if (modelId === 'seedream/5-5-text-to-image') {
         Object.assign(input, { size, output_format: 'png' });
+    } else if (modelId === 'kling-4-0/image') {
+        Object.assign(input, { resolution: size.toLowerCase() });
+    } else if (modelId === 'minimax-h3/text-to-image') {
+        Object.assign(input, { resolution: size, output_format: 'png' });
+    } else if (modelId === 'gpt-image-2-6/economy-text-to-image') {
+        input.resolution = size;
     } else {
         // Catalog records determine which model IDs are available. The route
         // owns only the shared KIE task protocol; new catalog entries use its

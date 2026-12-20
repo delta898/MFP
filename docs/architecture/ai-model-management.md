@@ -250,13 +250,13 @@ provides them, and then record the terminal result. Poll-query retry warnings re
 unthrottled because at most five consecutive retries are allowed and each is useful
 for diagnosis.
 
-KIE image request profiles are held in a trusted local registry. The registry
-currently supports GPT Image 2, Nano Banana 2, Nano Banana Pro, Seedream 5 Pro,
-and Seedream 4.5 text-to-image. A
-remote catalog entry is selectable only when its model ID has a shipped local
-profile, even if it uses the same Market task transport. This prevents a
-catalog-only change from exposing a model whose input contract the installed app
-cannot build.
+KIE image request handling is owned by the trusted Gateway adapter. Model-specific
+request fields are explicit there; models using the shared prompt/aspect-ratio
+shape can use that generic path. KIE Kling Image 4.0 maps the app's resolution
+choice to KIE's lowercase `resolution` values. MiniMax H3 Image and GPT Image 2.6
+Economy use their documented resolution fields. A remote catalog entry is
+selectable only when its local transport and request contract can build a valid
+request.
 
 The initial three KIE Gemini routes were verified against the real API with
 non-streaming, text-only, minimal-token requests. All returned OpenAI chat response
