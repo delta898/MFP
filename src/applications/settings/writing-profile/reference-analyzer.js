@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const { PROFILE_LIMITS, PROFILE_ENUMS } = require('../../../services/content-writing/writing-profile');
 
-const STYLE_FINGERPRINT_VERSION = 'blog-style-v4';
+const STYLE_FINGERPRINT_VERSION = 'blog-style-v5';
 const MAX_ANALYSIS_SOURCE_CHARS = 30000;
 const STYLE_ENUMS = Object.freeze({
     writing_mode: PROFILE_ENUMS.writingMode,
@@ -50,6 +50,7 @@ function buildFingerprintSummary(fingerprint) {
     const length = { short: '짧은 글', standard: '보통 길이 글', long: '긴 글' }[fingerprint.settings.length_preset];
     const development = {
         explanatory: '설명형',
+        information_sharing: '정보 공유형',
         problem_solution: '문제 해결형',
         experience_review: '경험·리뷰형',
         comparison: '비교·선택형',

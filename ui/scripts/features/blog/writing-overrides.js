@@ -11,7 +11,7 @@ const BLOG_NEXT_WRITING_AUTO_ID = 'blog-next-writing-auto';
 const BLOG_NEXT_WRITING_LABELS = Object.freeze({
   length: { short: '짧게 · 900~1,200자', standard: '보통 · 1,500~1,800자', long: '길게 · 2,200~2,800자' },
   opening: { direct: '핵심부터', contextual: '공감 상황부터', scene: '장면·이야기부터' },
-  development: { explanatory: '설명형', problem_solution: '문제 해결형', experience_review: '경험·리뷰형', comparison: '비교·선택형', introduction: '소개·추천형' },
+  development: { explanatory: '설명형', information_sharing: '정보 공유형', problem_solution: '문제 해결형', experience_review: '경험·리뷰형', comparison: '비교·선택형', introduction: '소개·추천형' },
   ending: { summary: '핵심 요약', judgment: '개인적 판단', next_step: '다음 행동 제안' }
 });
 

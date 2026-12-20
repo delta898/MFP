@@ -66,6 +66,18 @@ test('introduction development explains one subject without invented claims or p
     assert.doesNotMatch(prompt, /핵심 개념과 근거를 이해하기 쉬운 순서로/);
 });
 
+test('information sharing development prioritizes useful, grounded guidance and stays distinct from explanation', () => {
+    const prompt = buildBlogWritingProfilePrompt({
+        channels: { blog: { structure: { development: 'information_sharing' } } }
+    });
+
+    assert.match(prompt, /독자가 바로 참고하고 활용할 정보/);
+    assert.match(prompt, /조건, 절차, 기준, 비용, 주의사항/);
+    assert.match(prompt, /신뢰할 수 있는 참고자료에 없는 사실은 만들지 말고/);
+    assert.match(prompt, /억지 체크리스트보다 자연스러운 문장과 흐름/);
+    assert.doesNotMatch(prompt, /핵심 개념과 근거를 이해하기 쉬운 순서로 설명/);
+});
+
 test('blog length presets provide explicit reader-visible length and H2 guides', () => {
     const expected = [
         ['short', '짧게', '900~1,200자', 'H2 소제목은 3개'],

@@ -64,9 +64,10 @@ test('profile normalizer applies safe field defaults independently', () => {
     assert.equal(normalized.channels.shopping.additional_instruction, '배송 조건 우선');
 });
 
-test('development stays a closed set that accepts introduction and keeps the explanatory default', () => {
+test('development stays a closed set that accepts information sharing and keeps the explanatory default', () => {
     assert.deepEqual([...PROFILE_ENUMS.development], [
         'explanatory',
+        'information_sharing',
         'problem_solution',
         'experience_review',
         'comparison',
@@ -80,6 +81,13 @@ test('development stays a closed set that accepts introduction and keeps the exp
     assert.equal(accepted.channels.blog.structure.development, 'introduction');
     assert.equal(validateWritingProfile({
         channels: { blog: { structure: { development: 'introduction' } } }
+    }).valid, true);
+    const informationSharing = normalizeWritingProfile({
+        channels: { blog: { structure: { development: 'INFORMATION_SHARING' } } }
+    });
+    assert.equal(informationSharing.channels.blog.structure.development, 'information_sharing');
+    assert.equal(validateWritingProfile({
+        channels: { blog: { structure: { development: 'information_sharing' } } }
     }).valid, true);
 
     const rejected = validateWritingProfile({

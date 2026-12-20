@@ -13,6 +13,14 @@ function read(relativePath) {
     return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
 
+test('information sharing development is available in settings and per-post controls', () => {
+    const settings = read('ui/partials/views/settings-next.html');
+    const blog = read('ui/partials/views/blog-next/content-settings.html');
+
+    assert.match(settings, /<option value="information_sharing">정보 공유형<\/option>/);
+    assert.match(blog, /<option value="information_sharing">정보 공유형<\/option>/);
+});
+
 test('Settings Beta owns the Settings navigation destination', () => {
     const html = createHtmlCompositionRuntime({ fs, path }).composeHtmlFile({ uiRoot }).html;
     const navigation = read('ui/scripts/shell/navigation.js');
