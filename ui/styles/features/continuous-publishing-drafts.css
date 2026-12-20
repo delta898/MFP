@@ -99,7 +99,7 @@
   white-space: nowrap;
 }
 
-.manuscript-editor-counts-summary > span:not([hidden]) + span:not([hidden])::before {
+.manuscript-editor-counts-summary > span:not([hidden]) ~ span:not([hidden])::before {
   content: '·';
   margin-right: 8px;
   color: var(--ui-text-muted);
@@ -117,7 +117,78 @@
   white-space: nowrap;
 }
 
-.manuscript-editor-counts-summary [data-count-keywords][hidden] { display: none; }
+.manuscript-editor-counts-summary > span[hidden] { display: none; }
+
+[data-ai-generation-progress]:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  color: var(--ui-action-primary-hover);
+  font-weight: var(--ui-weight-semibold);
+}
+
+[data-ai-generation-workspace] {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+[data-ai-generation-workspace] pre,
+.manuscript-generation-waiting {
+  margin: 0;
+  padding: var(--ui-density-section-padding);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  white-space: pre-wrap;
+}
+
+.manuscript-generation-waiting span {
+  display: block;
+  height: 0.8em;
+  margin-block: var(--ui-space-3);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface-muted);
+}
+
+.manuscript-generation-waiting span:first-child { width: 45%; height: 1.25em; }
+.manuscript-generation-waiting span:last-child { width: 74%; }
+
+#blog-next-ai-preview figure[data-generation-image] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  width: min(100%, calc(min(42vh, 460px) * 4 / 3));
+  aspect-ratio: 4 / 3;
+  margin: var(--ui-space-4) auto;
+  overflow: hidden;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-muted);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-caption-size);
+  text-align: center;
+}
+
+#blog-next-ai-preview figure[data-generation-image] img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+[data-ai-generation-body] [data-image-state="failed"] { color: var(--ui-status-danger); }
+
+@media (max-width: 768px) {
+  #blog-next-ai-preview figure[data-generation-image] {
+    width: min(100%, calc(min(38vh, 360px) * 4 / 3));
+  }
+  [data-ai-editor-rail]:has([data-ai-generation-progress]:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  [data-ai-editor-rail]:has([data-ai-generation-progress]:not([hidden])) .manuscript-editor-counts {
+    flex-basis: 14rem;
+  }
+}
 
 .manuscript-editor-mode button,
 .manuscript-editor-toolbar button {

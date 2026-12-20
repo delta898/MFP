@@ -36,16 +36,15 @@ function isBlogNextDraftResultPublished(type) {
 }
 
 function syncBlogNextDraftOperationControls() {
-  const busy = Boolean(blogNextTopicSubmitting || BLOG_NEXT_DRAFT_TYPES.some((type) => {
-    const state = blogNextDraftState[type];
-    return state.publishing || state.generating || state.imageWorking || state.promptGenerating;
-  }) || (typeof blogNextRunnerActive !== 'undefined' && blogNextRunnerActive)
+  const readingGeneration = blogNextDraftState.ai.generating;
+  const busy = Boolean(blogNextTopicSubmitting || BLOG_NEXT_DRAFT_TYPES.some(isBlogNextDraftBusy)
+    || (typeof blogNextRunnerActive !== 'undefined' && blogNextRunnerActive)
     || (typeof blogNextRunnerRequesting !== 'undefined' && blogNextRunnerRequesting));
   BLOG_NEXT_DRAFT_TYPES.forEach((type) => {
     blogNextDraftState[type]?.editor?.setEditable(!busy);
   });
   document.querySelectorAll('[data-blog-next-mode-panel] summary').forEach((summary) => {
-    if (busy) {
+    if (busy && !(readingGeneration && summary.matches('[data-blog-next-ai-step="preview"]'))) {
       if (!Object.prototype.hasOwnProperty.call(summary.dataset, 'beforeExecutionInert')) {
         summary.dataset.beforeExecutionInert = String(summary.inert);
         summary.dataset.beforeExecutionAriaDisabled = summary.getAttribute('aria-disabled') ?? '__none__';
@@ -66,7 +65,7 @@ function syncBlogNextDraftOperationControls() {
     + '[data-blog-next-mode-panel] textarea, [data-blog-next-mode-panel] button:not([data-blog-next-draft-publish]):not(#blog-next-publish-now):not(#blog-next-regenerate-draft), '
     + '[data-blog-next-input-mode], #blog-next-publish-settings input, #blog-next-publish-settings select');
   controls.forEach((control) => {
-    if (busy) {
+    if (busy && !(readingGeneration && control.matches('[data-ai-workspace-mode]'))) {
       const ownerType = control.closest('[data-blog-next-mode-panel]')?.dataset.blogNextModePanel;
       const imageOperation = ownerType ? blogNextDraftState[ownerType]?.imageOperation : null;
       const imageStopControl = imageOperation && (
@@ -122,8 +121,7 @@ function syncBlogNextDraftExecutionState(runnerActive) {
     ? runnerActive
     : ((typeof blogNextRunnerActive !== 'undefined' && blogNextRunnerActive)
       || (typeof blogNextRunnerRequesting !== 'undefined' && blogNextRunnerRequesting));
-  const manuscriptActive = BLOG_NEXT_DRAFT_TYPES.some(type => blogNextDraftState[type].publishing
-    || blogNextDraftState[type].imageWorking || blogNextDraftState[type].generating || blogNextDraftState[type].promptGenerating);
+  const manuscriptActive = BLOG_NEXT_DRAFT_TYPES.some(isBlogNextDraftBusy);
   const executionActive = anotherRunnerActive || manuscriptActive;
   const activeType = BLOG_NEXT_DRAFT_TYPES.includes(blogNextActiveInputMode) ? blogNextActiveInputMode : 'ai';
   const activeSettings = readBlogNextDraftSettings(activeType);
@@ -185,29 +183,63 @@ function syncBlogNextPublishReadinessNotice(capability) {
 }
 
 const BLOG_NEXT_AI_OPERATION_STORAGE_KEY = 'blog-next-ai-generation-operation';
+const BLOG_NEXT_AI_GENERATING_LABEL = '생성 중…';
 let blogNextAiOperationId = '';
 let blogNextAiOperationToken = 0;
 let blogNextAiPollTimer = null;
 let blogNextAiCancelRequesting = false;
 let blogNextAiOperationStatus = null;
 
-function setBlogNextAiGenerating(generating) {
+function focusBlogNextAiGenerationPreview() {
+  const disclosure = document.getElementById('blog-next-ai-preview');
+  const target = disclosure?.querySelector('[data-blog-next-ai-step="preview"]');
+  if (!target) return;
+  disclosure.open = true;
+  requestAnimationFrame(() => {
+    if (!target.getClientRects().length) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: blogNextStatusScrollBehavior(), block: 'start' });
+  });
+}
+
+function beginBlogNextAiGeneration() {
   const state = blogNextDraftState.ai;
-  state.generating = generating;
+  state.generation = {
+    initialMode: state.workspaceMode,
+    resumePreview: state.previewTimer !== null,
+    preview: null,
+    previewRevision: -1
+  };
+  clearTimeout(state.previewTimer);
+  state.previewTimer = null;
+  state.generating = true;
+  blogNextStatusReturnTarget = document.querySelector('[data-blog-next-ai-step="preview"]');
+  blogNextStatusReturnFallback = null;
+  blogNextStatusReturnMode = 'ai';
+  syncBlogNextAiGenerationControls();
+}
+
+function syncBlogNextAiGenerationControls() {
+  const state = blogNextDraftState.ai;
+  const generating = state.generating;
+  document.querySelector('[data-ai-editor-hint]')?.toggleAttribute('hidden', generating);
+  document.querySelector('[data-ai-generation-hint]')?.toggleAttribute('hidden', !generating);
+  const editor = document.getElementById('blog-next-ai-editor');
+  const markdown = document.getElementById('blog-next-ai-markdown');
+  if (editor && markdown) setBlogNextAiWorkspaceMode(state.workspaceMode, state, editor, markdown);
+  updateBlogNextManuscriptCounts('ai', markdown?.value || '');
+  syncBlogNextAiGenerationProgress();
   const createButton = document.getElementById('blog-next-publish-now');
   const regenerateButton = document.getElementById('blog-next-regenerate-draft');
   [createButton, regenerateButton].filter(Boolean).forEach((button) => {
     button.disabled = generating;
     button.setAttribute('aria-busy', generating ? 'true' : 'false');
   });
-  if (createButton) setUiAiActionButton(createButton, generating ? '원고 만드는 중…' : '원고 만들기');
-  if (regenerateButton) setUiAiActionButton(regenerateButton, generating ? '원고 만드는 중…' : '원고 다시 만들기');
+  if (createButton) setUiAiActionButton(createButton, generating ? BLOG_NEXT_AI_GENERATING_LABEL : '원고 만들기');
+  if (regenerateButton) setUiAiActionButton(regenerateButton, generating ? BLOG_NEXT_AI_GENERATING_LABEL : '원고 다시 만들기');
   if (typeof syncBlogNextExecutionStopButton === 'function') syncBlogNextExecutionStopButton();
-  if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
-  if (typeof updateBlogNextManuscriptCounts === 'function') {
-    updateBlogNextManuscriptCounts('ai', document.getElementById('blog-next-ai-markdown')?.value || '');
-  }
   syncBlogNextDraftExecutionState();
+  if (typeof syncBlogNextTopicActionAvailability === 'function') syncBlogNextTopicActionAvailability();
 }
 
 function saveBlogNextAiOperationId(operationId) {
@@ -230,6 +262,28 @@ async function fetchBlogNextAiOperationStatus(url) {
   return body.data;
 }
 
+function blogNextAiImagePosition(status) {
+  const current = Number(status.progress?.current);
+  const total = Number(status.progress?.total);
+  return Number.isInteger(current) && Number.isInteger(total) && current > 0 && current <= total
+    ? ` (${current}/${total})` : '';
+}
+
+function syncBlogNextAiGenerationProgress() {
+  const progress = document.querySelector('[data-ai-generation-progress]');
+  if (!progress) return;
+  progress.hidden = !blogNextDraftState.ai.generating;
+  if (progress.hidden) return;
+  const status = blogNextAiOperationStatus || {};
+  let label = '원고 준비 중…';
+  if (blogNextAiCancelRequesting || status.state === 'cancel_requested') label = '중지 요청 중…';
+  else if (status.stage === 'writing') label = '원고 작성 중…';
+  else if (status.stage === 'images') label = `이미지 생성 중${blogNextAiImagePosition(status)}`;
+  else if (status.stage === 'finalizing') label = '저장 중…';
+  const text = progress.querySelector('[data-ai-generation-label]');
+  if (text.textContent !== label) text.textContent = label;
+}
+
 function blogNextAiOperationMessage(status) {
   if (status.state === 'cancel_requested') return '중지 요청을 처리하고 있습니다.';
   if (status.state === 'canceled') return '원고 생성을 중지했습니다.';
@@ -237,30 +291,51 @@ function blogNextAiOperationMessage(status) {
   if (status.state === 'completed') return '원고와 미리보기를 준비했습니다.';
   if (status.stage === 'preparing') return '원고 생성을 준비하고 있습니다.';
   if (status.stage === 'writing') return '원고 내용을 작성하고 있습니다.';
-  if (status.stage === 'images') {
-    const current = Number(status.progress?.current);
-    const total = Number(status.progress?.total);
-    if (Number.isInteger(current) && Number.isInteger(total) && total > 0 && current > 0 && current <= total) {
-      return `이미지를 만들고 있습니다. (${current}/${total})`;
-    }
-    return '이미지를 만들고 있습니다.';
-  }
+  if (status.stage === 'images') return `이미지를 만들고 있습니다.${blogNextAiImagePosition(status)}`;
   if (status.stage === 'finalizing') return '원고와 이미지를 저장하고 있습니다.';
   return '원고 생성을 준비하고 있습니다.';
 }
 
-function clearBlogNextAiOperation() {
+function finishBlogNextAiOperation(result = null) {
+  const state = blogNextDraftState.ai;
+  const generation = state.generation;
+  const restorePosition = result && generation?.preview ? captureBlogNextGenerationPosition() : null;
   clearTimeout(blogNextAiPollTimer);
   blogNextAiPollTimer = null;
   blogNextAiOperationToken += 1;
   saveBlogNextAiOperationId('');
   blogNextAiCancelRequesting = false;
   blogNextAiOperationStatus = null;
-  setBlogNextAiGenerating(false);
+  if (result) {
+    // A save started before generation must never replace the new manuscript.
+    state.requestId += 1;
+    state.draftId = result.draftId;
+    state.revision = result.revision;
+    state.preview = result;
+    state.previewSyncFailed = false;
+    state.siteHostingPosted = false;
+    state.imageOperationNotice = null;
+    const markdown = document.getElementById('blog-next-ai-markdown');
+    const manuscript = String(result.rawMarkdown || '');
+    if (markdown) markdown.value = manuscript;
+    state.editor?.setMarkdown(manuscript);
+  } else if (generation) {
+    state.workspaceMode = generation.initialMode;
+  }
+  state.generating = false;
+  state.generation = null;
+  syncBlogNextAiGenerationControls();
+  renderBlogNextDraftPreview('ai', state.preview);
+  if (result) state.syncedPreviewKey = getBlogNextAiSyncKey();
+  else if (generation?.resumePreview) scheduleBlogNextDraftPreview('ai');
+  if (restorePosition) requestAnimationFrame(restorePosition);
 }
 
 function applyBlogNextAiOperationStatus(status, token) {
   if (!status || token !== blogNextAiOperationToken || status.operationId !== blogNextAiOperationId) return;
+  const generation = blogNextDraftState.ai.generation;
+  if (status.busy && Number.isInteger(status.previewRevision) && status.previewRevision < generation?.previewRevision) return;
+  if (status.busy && blogNextAiOperationStatus?.state === 'cancel_requested' && status.state !== 'cancel_requested') return;
   blogNextAiOperationStatus = status;
   const missingResult = status.state === 'completed' && !status.result?.draftId;
   const message = missingResult
@@ -274,30 +349,12 @@ function applyBlogNextAiOperationStatus(status, token) {
     });
   }
   if (status.busy) {
-    setBlogNextAiGenerating(true);
+    syncBlogNextAiGenerationProgress();
+    renderBlogNextGenerationPreview(status);
+    if (status.preview && generation && Number.isInteger(status.previewRevision)) generation.previewRevision = status.previewRevision;
     return;
   }
-  const state = blogNextDraftState.ai;
-  if (status.state === 'completed' && status.result?.draftId) {
-    const preview = status.result;
-    state.draftId = preview.draftId;
-    state.revision = preview.revision;
-    state.previewSyncFailed = false;
-    state.workspaceMode = 'block';
-    state.syncedPreviewKey = '';
-    const markdown = document.getElementById('blog-next-ai-markdown');
-    const editor = document.getElementById('blog-next-ai-editor');
-    const manuscript = String(preview.rawMarkdown || '');
-    if (markdown) markdown.value = manuscript;
-    state.editor?.setMarkdown(manuscript);
-    if (editor && markdown) setBlogNextAiWorkspaceMode('block', state, editor, markdown);
-    renderBlogNextDraftPreview('ai', preview);
-    state.syncedPreviewKey = getBlogNextAiSyncKey();
-    const actions = document.querySelector('[data-blog-next-draft-actions="ai"]');
-    if (actions) actions.hidden = false;
-    arrangeBlogNextAiWorkflow();
-  }
-  clearBlogNextAiOperation();
+  finishBlogNextAiOperation(status.state === 'completed' && !missingResult ? status.result : null);
 }
 
 function scheduleBlogNextAiOperationPoll(token, delayMs = 800) {
@@ -306,7 +363,9 @@ function scheduleBlogNextAiOperationPoll(token, delayMs = 800) {
     const operationId = blogNextAiOperationId;
     if (!operationId || token !== blogNextAiOperationToken) return;
     try {
-      const status = await fetchBlogNextAiOperationStatus(`/api/v1/blog/manuscript-drafts/ai/operations/${encodeURIComponent(operationId)}`);
+      const revision = blogNextDraftState.ai.generation?.previewRevision ?? -1;
+      const status = await fetchBlogNextAiOperationStatus(`/api/v1/blog/manuscript-drafts/ai/operations/${encodeURIComponent(operationId)}?previewRevision=${revision}`);
+      if (token !== blogNextAiOperationToken || operationId !== blogNextAiOperationId) return;
       if (!status) {
         if (typeof renderBlogNextRunnerStatus === 'function') {
           renderBlogNextRunnerStatus({
@@ -315,7 +374,7 @@ function scheduleBlogNextAiOperationPoll(token, delayMs = 800) {
             finishedAt: new Date().toISOString()
           });
         }
-        clearBlogNextAiOperation();
+        finishBlogNextAiOperation();
         return;
       }
       applyBlogNextAiOperationStatus(status, token);
@@ -330,7 +389,8 @@ function scheduleBlogNextAiOperationPoll(token, delayMs = 800) {
 async function cancelBlogNextAiDraftGeneration() {
   if (!blogNextAiOperationId || blogNextAiCancelRequesting || blogNextAiOperationStatus?.canCancel !== true) return;
   blogNextAiCancelRequesting = true;
-  setBlogNextAiGenerating(true);
+  syncBlogNextAiGenerationProgress();
+  syncBlogNextExecutionStopButton();
   const operationId = blogNextAiOperationId;
   const token = blogNextAiOperationToken;
   try {
@@ -346,8 +406,11 @@ async function cancelBlogNextAiDraftGeneration() {
       });
     }
   } finally {
-    blogNextAiCancelRequesting = false;
-    if (token === blogNextAiOperationToken) setBlogNextAiGenerating(true);
+    if (token === blogNextAiOperationToken) {
+      blogNextAiCancelRequesting = false;
+      syncBlogNextAiGenerationProgress();
+      syncBlogNextExecutionStopButton();
+    }
   }
 }
 
@@ -366,10 +429,14 @@ async function restoreBlogNextAiDraftGeneration() {
     catch (_) { return; }
   }
   if (!status?.operationId || blogNextAiOperationId || blogNextDraftState.ai.generating) return;
+  if (status.busy) beginBlogNextAiGeneration();
   saveBlogNextAiOperationId(status.operationId);
   const token = ++blogNextAiOperationToken;
   applyBlogNextAiOperationStatus(status, token);
-  if (blogNextAiOperationId) scheduleBlogNextAiOperationPoll(token);
+  if (blogNextAiOperationId) {
+    focusBlogNextAiGenerationPreview();
+    scheduleBlogNextAiOperationPoll(token);
+  }
 }
 
 function arrangeBlogNextAiWorkflow(options = {}) {
@@ -434,8 +501,7 @@ function resetBlogNextAiDraftUi() {
 }
 
 async function generateBlogNextAiDraft(origin = 'create') {
-  const state = blogNextDraftState.ai;
-  if (state.generating || state.publishing || state.imageWorking || state.promptGenerating || blogNextAiOperationId) return;
+  if (isBlogNextDraftBusy('ai') || blogNextAiOperationId) return;
   const validity = readBlogNextTopicActionValidity();
   if (!validity.ideaValid) return;
   setBlogNextTopicResult('');
@@ -456,18 +522,20 @@ async function generateBlogNextAiDraft(origin = 'create') {
       return;
     }
   } else if (typeof guardUiConfigReady === 'function' && !guardUiConfigReady('AI 원고 생성')) return;
-  setBlogNextAiGenerating(true);
+  if (isBlogNextDraftBusy('ai') || blogNextAiOperationId) return;
+  beginBlogNextAiGeneration();
   const returnTarget = origin === 'regenerate'
     ? document.querySelector('[data-blog-next-ai-preview-actions]')
     : document.querySelector('[data-blog-next-ai-generate-action]');
   const returnFallback = document.querySelector('[data-blog-next-ai-step="preview"]');
   if (typeof renderBlogNextRunnerStatus === 'function') {
     renderBlogNextRunnerStatus({
-      state: 'running', busy: true, source: 'manuscript_generation', progressStage: 'writing',
+      state: 'running', busy: true, source: 'manuscript_generation', progressStage: 'preparing',
       subject: getBlogNextSettingsElement('blog-next-subject')?.value || '바로 생성 원고',
       message: '원고 생성을 준비하고 있습니다.'
     });
   }
+  focusBlogNextAiGenerationPreview();
   try {
     const payload = await buildBlogNextDraftPayload('ai');
     const operation = await postJson('/api/v1/blog/manuscript-drafts/ai/operations', payload);
@@ -475,9 +543,6 @@ async function generateBlogNextAiDraft(origin = 'create') {
     saveBlogNextAiOperationId(operation.operationId);
     const token = ++blogNextAiOperationToken;
     applyBlogNextAiOperationStatus(operation, token);
-    if (typeof showBlogNextExecutionStatusAtTop === 'function') {
-      showBlogNextExecutionStatusAtTop(returnTarget, returnFallback);
-    }
     if (blogNextAiOperationId) scheduleBlogNextAiOperationPoll(token);
   } catch (error) {
     if (typeof renderBlogNextRunnerStatus === 'function') {
@@ -487,10 +552,10 @@ async function generateBlogNextAiDraft(origin = 'create') {
         message: error.message || 'AI 원고를 만들지 못했습니다.', finishedAt: new Date().toISOString()
       });
     }
+    finishBlogNextAiOperation();
     if (typeof showBlogNextExecutionStatusAtTop === 'function') {
       showBlogNextExecutionStatusAtTop(returnTarget, returnFallback);
     }
-    clearBlogNextAiOperation();
     void restoreBlogNextAiDraftGeneration();
   }
 }
@@ -544,7 +609,7 @@ function setBlogNextDraftPublishing(type, publishing) {
 
 async function publishBlogNextDraft(type) {
   const state = blogNextDraftState[type];
-  if (state.publishing || isBlogNextDraftPublishCompleted(type) || !state.preview?.validation?.ok) return;
+  if (isBlogNextDraftBusy(type) || isBlogNextDraftPublishCompleted(type) || !state.preview?.validation?.ok) return;
   let settings = readBlogNextDraftSettings(type);
   let siteHostingTarget = isBlogNextSiteHostingTarget(type);
   const focusSitePicker = () => {
@@ -601,7 +666,7 @@ async function publishBlogNextDraft(type) {
     buildBlogNextDraftPublishConfirmation(settings, targetLabel),
     { title: publishCopy.buttonLabel, confirmText: publishCopy.buttonLabel, cancelText: '취소' }
   );
-  if (!confirmed) return;
+  if (!confirmed || isBlogNextDraftBusy(type)) return;
 
   setBlogNextDraftValidation(type, state.preview?.validation, '', state.preview);
   setBlogNextDraftPublishing(type, true);

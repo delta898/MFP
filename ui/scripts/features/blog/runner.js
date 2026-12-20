@@ -444,7 +444,7 @@ function syncBlogNextRunnerWatchForTab() {
 async function loadBlogNextRunnerStatus(options = {}) {
   if (typeof blogNextAiOperationId !== 'undefined' && blogNextAiOperationId) return blogNextRunnerLastStatus;
   const localDraftBusy = () => typeof blogNextDraftState !== 'undefined'
-    && BLOG_NEXT_DRAFT_TYPES.some((type) => blogNextDraftState[type].publishing || blogNextDraftState[type].imageWorking);
+    && BLOG_NEXT_DRAFT_TYPES.some(isBlogNextDraftBusy);
   if (localDraftBusy()) return blogNextRunnerLastStatus;
   try {
     const status = await fetchJson('/api/v1/continuous-publishing/runner/status');
@@ -466,6 +466,7 @@ async function loadBlogNextRunnerStatus(options = {}) {
     syncBlogNextRunnerWatchForTab();
     return status;
   } catch (error) {
+    if (blogNextAiOperationId || localDraftBusy()) return blogNextRunnerLastStatus;
     renderBlogNextRunnerStatus({ state: 'failed', message: error.message || '실행 상태를 불러오지 못했습니다.' });
     syncBlogNextRunnerWatchForTab();
     return null;
@@ -535,6 +536,10 @@ function initBlogNextRunner() {
     document.getElementById('blog-next-publish-status-return')?.addEventListener('click', () => {
       if (typeof activateBlogNextTab === 'function') activateBlogNextTab('quick');
       if (typeof activateBlogNextInputMode === 'function') activateBlogNextInputMode(blogNextStatusReturnMode);
+      if (blogNextStatusReturnTarget?.matches('[data-blog-next-ai-step="preview"]')) {
+        focusBlogNextAiGenerationPreview();
+        return;
+      }
       const target = isBlogNextVisibleReturnTarget(blogNextStatusReturnTarget)
         ? blogNextStatusReturnTarget : blogNextStatusReturnFallback;
       if (!isBlogNextVisibleReturnTarget(target)) return;

@@ -91,7 +91,7 @@ function bindBlogNextManuscriptImageActions(type, container) {
   if (!container) return;
   container.querySelectorAll('[data-manuscript-image-picker]').forEach((button) => {
     button.addEventListener('click', () => {
-      if (blogNextDraftState[type].publishing || blogNextDraftState[type].imageWorking) return;
+      if (isBlogNextDraftBusy(type)) return;
       container.querySelector(`[data-manuscript-image-file][data-slot-id="${button.dataset.slotId}"]`)?.click();
     });
   });
@@ -204,7 +204,7 @@ function bindBlogNextManuscriptBodyImageFallback(body) {
 
 async function generateMissingBlogNextManuscriptImages(type) {
   const state = blogNextDraftState[type];
-  if (!state.draftId || state.imageWorking || state.publishing) return;
+  if (!state.draftId || isBlogNextDraftBusy(type)) return;
   if (!getBlogNextAiModelSelection('image') && typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.image')) {
     syncBlogNextImageAiReadiness();
     return;
@@ -253,11 +253,12 @@ function handleBlogNextManuscriptImageStop(type) {
 
 async function startBlogNextManuscriptImageOperation(type, action, slotId) {
   const state = blogNextDraftState[type];
-  if (!state.draftId || state.imageWorking || state.publishing) return null;
+  if (!state.draftId || isBlogNextDraftBusy(type)) return null;
   if (!getBlogNextAiModelSelection('image') && typeof ensureUiCapabilityReady === 'function' && !await ensureUiCapabilityReady('ai.image')) {
     syncBlogNextImageAiReadiness();
     return null;
   }
+  if (isBlogNextDraftBusy(type)) return null;
   const operation = { action, slotId, operationId: '', state: 'starting', progress: null, remoteJobPossible: false, syncedCompletedCount: 0 };
   state.imageOperation = operation;
   state.imageOperationNotice = null;
@@ -357,7 +358,7 @@ async function startBlogNextManuscriptImageOperation(type, action, slotId) {
 async function applyBlogNextManuscriptMutation(type, action, slotId, payload = {}, options = {}) {
   const state = blogNextDraftState[type];
   const ownsImageLock = options.lockAcquired !== true;
-  if (!state.draftId || (state.imageWorking && ownsImageLock) || state.publishing) return null;
+  if (!state.draftId || (state.imageWorking && ownsImageLock) || state.generating || state.publishing) return null;
   if (ownsImageLock) state.imageWorking = true;
   state.imageMutationSlotId = slotId || '';
   state.imageOperationNotice = null;
@@ -394,7 +395,7 @@ async function applyBlogNextManuscriptMutation(type, action, slotId, payload = {
 }
 
 async function runBlogNextManuscriptImageAction(type, action, slotId) {
-  if (blogNextDraftState[type].publishing || blogNextDraftState[type].imageWorking) return;
+  if (isBlogNextDraftBusy(type)) return;
   let image = blogNextDraftState[type].preview?.images?.find((item) => item.slotId === slotId);
   if (action === 'generate' && !String(image?.prompt || '').trim()) {
     blogNextDraftState[type].imageOperationNotice = { level: 'error', message: '이미지 생성 프롬프트를 입력해 주세요.' };
@@ -429,7 +430,7 @@ async function runBlogNextManuscriptImageAction(type, action, slotId) {
 }
 
 async function importBlogNextManuscriptImage(type, slotId, input) {
-  if (blogNextDraftState[type].publishing || blogNextDraftState[type].imageWorking) return;
+  if (isBlogNextDraftBusy(type)) return;
   const file = input?.files?.[0];
   if (!file) return;
   if (file.size > 20 * 1024 * 1024) {
@@ -456,7 +457,7 @@ function getBlogNextEditorImageSyncKey(type) {
 async function importBlogNextEditorImage(type, file, blockId) {
   const state = blogNextDraftState[type];
   if (!file || !blockId) return null;
-  if (state.publishing || state.imageWorking) throw new Error('다른 작업이 끝난 뒤 이미지를 추가해 주세요.');
+  if (isBlogNextDraftBusy(type)) throw new Error('다른 작업이 끝난 뒤 이미지를 추가해 주세요.');
   if (file.size > 20 * 1024 * 1024) throw new Error('이미지는 한 장당 최대 20MB까지 사용할 수 있습니다.');
 
   state.imageWorking = true;

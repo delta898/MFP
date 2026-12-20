@@ -79,3 +79,18 @@ AI model verification records do not expire by age. A changed signed provider/mo
 - Plan to share title guidance between manuscript generation and title recommendations within Blog Writing. Preserve the user's exact title, strategy choice, response formats and number of AI calls. Keep the question or experience in the title consistent with what the article can support. Testing remains with the user.
 - Implemented shared title rules for search, feed and balanced recommendations. Auto-generated titles favor a concrete subject and a supportable detail. A supplied title skips creative title guidance entirely. The recommendation dialog still supplies only the topic and selected keywords. No extra manuscript data is sent.
 - Updated the strategy guide and related prompt contract tests. Per the user's request, the title changes have not been tested. The earlier 35 passes predate this change. No ranking or traffic measurements were taken.
+
+## Follow-up: Blog Beta generation preview (2026-12-19)
+
+- The user wants the existing progress status to remain while the viewport moves to the preview. The complete manuscript should appear when text generation finishes; generated images should appear in their corresponding manuscript slots as each image finishes. Token-level text streaming is not intended.
+- Keep manuscript persistence after all generation is complete. Surface intermediate output from the in-memory generation operation only. On failure or cancellation, restore the previous valid preview. Use revision-aware polling so image data is sent only when a preview changes.
+- Implemented operation preview snapshots, manuscript-first and per-image preview updates, and automatic focus/scroll to Blog Beta's preview. Automated and browser tests are left to the user as requested; no tests or app interaction were run.
+
+## Blog Beta preview during generation (2026-12-20)
+
+- The user approved showing the current stage and image number in the sticky preview bar while keeping the detailed status and cancellation at the top. Show keyword counts once the manuscript arrives. Hide both title and body lengths until generation finishes.
+- Keep the selected tab available for reading and copying. Isolate provisional content from the editable draft, its save requests and publishing settings. On cancellation or failure, return to the original tab and manuscript.
+- Reserve space for each generated image, replacing only the affected placeholder when its result arrives. The prompt-only workflow keeps its existing behavior.
+- Implemented a read-only workspace for Block, Markdown and View. Generation opens the preview, and the status panel's return button reopens it on demand. The sticky bar shows progress and the incoming manuscript's keyword counts. On success the selected tab stays open and the editable manuscript supplies the final counts. The UI uses the visible paragraph to preserve the reading position where possible.
+- Preview snapshots carry the generated keywords and each image's status. The UI updates image slots independently and defers publishing restrictions to the saved manuscript. Temporary previews are released on completion, failure and cancellation.
+- Updated the existing quick-flow and browser smoke expectations for the new focus, tab and progress behavior. JavaScript syntax checks and `git diff --check` passed. Automated tests, live AI generation and visual checks remain with the user. The changes are uncommitted.

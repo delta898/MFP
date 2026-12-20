@@ -192,9 +192,9 @@ function setBlogNextTopicBusy(busy, action = '') {
     return;
   }
   if (publishButton) {
-    setUiAiActionButton(publishButton, aiDraftGenerating ? '원고 만드는 중…'
+    setUiAiActionButton(publishButton, aiDraftGenerating ? BLOG_NEXT_AI_GENERATING_LABEL
       : runnerActive ? '포스팅 진행 중...'
-      : busy && action === 'publish-now' ? '원고 만드는 중...'
+      : busy && action === 'publish-now' ? BLOG_NEXT_AI_GENERATING_LABEL
         : '원고 만들기', { ai: !runnerActive || aiDraftGenerating });
   }
   syncBlogNextTopicActionAvailability();

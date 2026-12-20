@@ -5,8 +5,13 @@ const BLOG_NEXT_LEGACY_PREVIEW_IMAGE_MANAGER_ENABLED = false;
 let blogNextDraftInputsBound = false;
 
 const blogNextDraftState = {
-  ai: { preview: null, previewTimer: null, requestId: 0, publishing: false, generating: false, draftId: '', revision: 0, imageWorking: false, imageOperation: null, imageOperationNotice: null, imageSafetyLocked: false, previewSyncFailed: false, workspaceMode: 'block', editor: null, previewPromise: null, syncedPreviewKey: '' }
+  ai: { preview: null, previewTimer: null, requestId: 0, publishing: false, generating: false, generation: null, draftId: '', revision: 0, imageWorking: false, imageOperation: null, imageOperationNotice: null, imageSafetyLocked: false, previewSyncFailed: false, workspaceMode: 'block', editor: null, previewPromise: null, syncedPreviewKey: '' }
 };
+
+function isBlogNextDraftBusy(type) {
+  const state = blogNextDraftState[type];
+  return state.generating || state.publishing || state.imageWorking || state.promptGenerating;
+}
 
 function blogNextDraftField(type, name) {
   const fieldIds = {
@@ -59,28 +64,29 @@ function updateBlogNextManuscriptCounts(type, markdown = '') {
   const titleCountElement = container.querySelector('[data-count-title]');
   const bodyCountElement = container.querySelector('[data-count-body]');
   const keywordArea = container.querySelector('[data-count-keywords]');
-  titleCountElement.hidden = false;
-  bodyCountElement.hidden = false;
-  const source = String(markdown || '');
-  const heading = source.match(/^\s*#\s+(.+?)\s*$/m)?.[1] || '';
-  const previewTitle = blogNextDraftState[type]?.preview?.title || '';
-  const title = heading || previewTitle;
+  const state = blogNextDraftState[type];
+  const preview = state.generating ? state.generation?.preview : state.preview;
+  titleCountElement.hidden = state.generating;
+  bodyCountElement.hidden = state.generating;
+  const source = String((state.generating ? preview?.rawMarkdown : markdown) || '');
   const body = stripBlogNextMarkdownForCounts(source);
-  const titleCount = Array.from(title).length;
-  const bodyCount = Array.from(body).length;
-  titleCountElement.textContent = `제목 ${titleCount}자`;
-  bodyCountElement.textContent = `본문 ${bodyCount.toLocaleString()}자`;
+  if (!state.generating) {
+    const title = source.match(/^\s*#\s+(.+?)\s*$/m)?.[1] || preview?.title || '';
+    titleCountElement.textContent = `제목 ${Array.from(title).length}자`;
+    bodyCountElement.textContent = `본문 ${Array.from(body).length.toLocaleString()}자`;
+  }
 
   const keywords = type === 'ai'
     ? String(getBlogNextSettingsElement('blog-next-keywords')?.value || '').split(/[,\n]/u).map(value => value.trim()).filter(Boolean)
     : [];
-  const generatedKeywords = type === 'ai' && Array.isArray(blogNextDraftState[type]?.preview?.generatedKeywords)
-    ? blogNextDraftState[type].preview.generatedKeywords.map(value => String(value || '').trim()).filter(Boolean)
+  const generatedKeywords = type === 'ai' && Array.isArray(preview?.generatedKeywords)
+    ? preview.generatedKeywords.map(value => String(value || '').trim()).filter(Boolean)
     : [];
   const displayedKeywords = keywords.length ? keywords : generatedKeywords;
-  if (blogNextDraftState[type]?.generating || !blogNextDraftState[type]?.preview || displayedKeywords.length === 0) {
+  if (!preview || displayedKeywords.length === 0) {
     keywordArea.textContent = '';
     keywordArea.title = '';
+    keywordArea.setAttribute('aria-label', '');
     keywordArea.hidden = true;
   } else {
     keywordArea.textContent = displayedKeywords.slice(0, 2).map((keyword) => (
@@ -98,7 +104,7 @@ function syncBlogNextDraftImageSafety(type, preview = null) {
   const hint = getBlogNextSettingsElement('blog-next-publish-safety-hint');
   const message = getBlogNextSettingsElement('blog-next-publish-safety-message');
   const imageAction = getBlogNextSettingsElement('blog-next-publish-image-action');
-  if (!state || !select) return;
+  if (!state || state.generating || !select) return;
   const unresolvedImageCount = Array.isArray(preview?.images)
     ? preview.images.filter((image) => !image.excluded && !image.exists && String(image.prompt || '').trim()).length
     : 0;
@@ -227,7 +233,7 @@ function setBlogNextDraftValidation(type, validation = null, fallback = '', prev
 
 
 
-function renderBlogNextDraftBodyHtml(preview = {}) {
+function renderBlogNextDraftBodyHtml(preview = {}, { generating = false } = {}) {
   const items = Array.isArray(preview.contentItems) ? preview.contentItems : [];
   const imageMap = new Map((Array.isArray(preview.images) ? preview.images : []).map((image) => [Number(image.index), image]));
   const fragments = [];
@@ -254,11 +260,20 @@ function renderBlogNextDraftBodyHtml(preview = {}) {
       fragments.push(`<li>${text}</li>`);
     } else if (itemType === 'image') {
       const image = imageMap.get(Number(item.index));
+      if (generating && image?.generationState !== 'prompt_only') {
+        fragments.push(`<figure data-generation-image="${Number(item.index)}"></figure>`);
+        return;
+      }
+      if (!image?.exists && image?.generationState === 'failed') {
+        fragments.push('<div class="local-markdown-inline-image-missing">이미지 생성 실패 · 블록에서 다시 만들 수 있습니다.</div>');
+        return;
+      }
       const imageUrl = image?.exists ? image.imageUrl || '' : '';
       const imageTitle = image?.title || item.text || `IMAGE_${item.index}`;
       const prompt = image?.prompt || item.prompt || '';
+      const generatedSlot = image?.assetOrigin === 'generated' ? ` data-generation-image="${Number(item.index)}"` : '';
       fragments.push(imageUrl
-        ? `<figure><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(imageTitle)}" loading="lazy" data-manuscript-preview-image></figure>`
+        ? `<figure${generatedSlot}><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(imageTitle)}" loading="lazy" data-manuscript-preview-image></figure>`
         : prompt ? `<div class="local-markdown-image-source-text"><div class="image-caption-prompt" aria-label="이미지 프롬프트 원문">${escapeHtml(prompt)}</div></div>` : '');
     } else if (itemType === 'separator') fragments.push('<div class="local-markdown-preview-separator" role="separator" aria-label="구분선"></div>');
     else if (itemType === 'newline') fragments.push('<div style="height:8px"></div>');
@@ -268,11 +283,113 @@ function renderBlogNextDraftBodyHtml(preview = {}) {
   return fragments.join('') || '<div class="local-markdown-empty">미리볼 본문이 없습니다.</div>';
 }
 
+// The generation workspace is read-only. It never feeds the editable draft's
+// change listeners, undo history, validation or publishing settings.
+function syncBlogNextGenerationWorkspace(state) {
+  const workspace = document.querySelector('[data-ai-generation-workspace]');
+  if (!workspace) return;
+  const body = workspace.querySelector('[data-ai-generation-body]');
+  const markdown = workspace.querySelector('pre');
+  const block = workspace.querySelector('.manuscript-editor-canvas');
+  const view = workspace.querySelector('.blog-next-draft-preview');
+  if (!state.generating) {
+    if (!workspace.hidden) {
+      workspace.hidden = true;
+      body.replaceChildren();
+      markdown.textContent = '';
+      block.querySelector('h1').textContent = '';
+      view.querySelector('h4').textContent = '';
+    }
+    return;
+  }
+  const ready = Boolean(state.generation?.preview);
+  const mode = state.workspaceMode;
+  workspace.hidden = false;
+  workspace.querySelector('.manuscript-generation-waiting').hidden = ready;
+  markdown.hidden = !ready || mode !== 'markdown';
+  block.hidden = !ready || mode !== 'block';
+  view.hidden = !ready || mode !== 'view';
+  if (!ready || mode === 'markdown') return;
+  const parent = mode === 'view' ? view : block.querySelector('.ProseMirror');
+  body.classList.toggle('local-markdown-body-preview', mode === 'view');
+  if (body.parentElement !== parent) parent.appendChild(body);
+}
+
+function renderBlogNextGenerationPreview(status) {
+  const state = blogNextDraftState.ai;
+  const generation = state.generation;
+  const preview = status.preview || generation?.preview;
+  const workspace = document.querySelector('[data-ai-generation-workspace]');
+  if (!generation || !preview || !workspace) return;
+  const manuscriptChanged = generation.preview?.rawMarkdown !== preview.rawMarkdown;
+  generation.preview = preview;
+  if (manuscriptChanged) {
+    workspace.querySelector('h1').textContent = preview.title;
+    workspace.querySelector('h4').textContent = preview.title;
+    workspace.querySelector('pre').textContent = preview.rawMarkdown;
+    workspace.querySelector('[data-ai-generation-body]').innerHTML = renderBlogNextDraftBodyHtml(preview, { generating: true });
+    updateBlogNextManuscriptCounts('ai');
+    syncBlogNextGenerationWorkspace(state);
+  }
+  const images = preview.images || [];
+  workspace.querySelectorAll('[data-generation-image]').forEach((slot, position) => {
+    const image = images.find((candidate) => Number(candidate.index) === Number(slot.dataset.generationImage));
+    const current = status.stage === 'images' && Number(status.progress?.current) === position + 1;
+    const next = image?.exists && image.imageUrl ? 'ready'
+      : image?.generationState === 'failed' ? 'failed' : current ? 'generating' : 'pending';
+    if (slot.dataset.imageState === next) return;
+    slot.dataset.imageState = next;
+    if (next === 'ready') {
+      const img = document.createElement('img');
+      img.alt = image.title || `이미지 ${position + 1}`;
+      img.dataset.manuscriptPreviewImage = '';
+      slot.replaceChildren(img);
+      bindBlogNextManuscriptBodyImageFallback(slot);
+      img.src = image.imageUrl;
+    } else if (next === 'failed') {
+      slot.textContent = '이미지 생성 실패 · 완료 후 블록에서 다시 만들 수 있습니다.';
+    } else if (next === 'generating') {
+      const spinner = document.createElement('span');
+      spinner.className = 'local-markdown-image-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      slot.replaceChildren(spinner, `이미지 생성 중 (${position + 1}/${images.length})`);
+    } else {
+      slot.textContent = '이미지 생성 대기 중';
+    }
+  });
+}
+
+// Image editing cards can be taller than the read-only images they replace.
+// Keep the paragraph at the top of the reading area in place across that swap.
+function captureBlogNextGenerationPosition() {
+  const main = document.querySelector('.main');
+  const workspace = document.querySelector('[data-ai-generation-workspace]');
+  if (!main || !workspace?.getClientRects().length) return null;
+  const bounds = workspace.getBoundingClientRect();
+  const viewport = main.getBoundingClientRect();
+  const top = document.querySelector('[data-ai-editor-rail]').getBoundingClientRect().bottom;
+  if (bounds.top >= viewport.bottom || bounds.bottom <= top) return null;
+  const anchor = bounds.top < top && Array.from(workspace.querySelectorAll('[data-ai-generation-body] :is(p,h2,h3,li)'))
+    .find((element) => element.getBoundingClientRect().bottom > top);
+  const anchorTop = anchor ? anchor.getBoundingClientRect().top : null;
+  const text = anchor ? anchor.textContent.trim() : '';
+  return () => {
+    const editor = document.querySelector('[data-ai-editor-workspace]');
+    if (!editor?.getClientRects().length) return;
+    const match = text && Array.from(editor.querySelectorAll(anchor.tagName))
+      .find((element) => element.textContent.trim() === text && element.getClientRects().length);
+    main.scrollTop += match
+      ? match.getBoundingClientRect().top - anchorTop
+      : editor.getBoundingClientRect().top - bounds.top;
+  };
+}
+
 function renderBlogNextDraftPreview(type, preview = null) {
   if (type !== 'ai') return;
   const container = document.querySelector('[data-blog-next-draft-preview="ai"]');
   const state = blogNextDraftState.ai;
   state.preview = preview;
+  if (state.generating) return;
   const markdownInput = document.getElementById('blog-next-ai-markdown');
   updateBlogNextManuscriptCounts('ai', markdownInput?.value || '');
   syncBlogNextDraftImageSafety('ai', preview);
@@ -313,7 +430,9 @@ function renderBlogNextDraftPreview(type, preview = null) {
 async function loadBlogNextDraftPreview(type = 'ai') {
   if (type !== 'ai') return null;
   const state = blogNextDraftState.ai;
+  if (state.generating) return null;
   clearTimeout(state.previewTimer);
+  state.previewTimer = null;
   const markdownInput = document.getElementById('blog-next-ai-markdown');
   if (!markdownInput?.value?.trim()) {
     renderBlogNextDraftPreview('ai', null);
@@ -360,7 +479,7 @@ async function loadBlogNextDraftPreview(type = 'ai') {
       if (requestId !== state.requestId) return null;
       state.previewSyncFailed = true;
       renderBlogNextDraftPreview('ai', state.preview);
-      setBlogNextDraftValidation('ai', { errors: [error.message || '원고를 확인하지 못했습니다.'] }, '', state.preview);
+      if (!state.generating) setBlogNextDraftValidation('ai', { errors: [error.message || '원고를 확인하지 못했습니다.'] }, '', state.preview);
       syncBlogNextDraftExecutionState();
       return null;
     }
@@ -380,7 +499,7 @@ function getBlogNextAiSyncKey() {
 async function generateBlogNextManuscriptImagePrompt(type, values) {
   if (type !== 'ai') throw new Error('지원하지 않는 원고 작성 방식입니다.');
   const state = blogNextDraftState.ai;
-  if (state.imageWorking || state.promptGenerating || state.publishing) throw new Error('다른 작업이 진행 중입니다.');
+  if (isBlogNextDraftBusy('ai')) throw new Error('다른 작업이 진행 중입니다.');
   state.promptGenerating = true;
   if (typeof syncBlogNextDraftExecutionState === 'function') syncBlogNextDraftExecutionState();
   try {
@@ -400,8 +519,9 @@ async function generateBlogNextManuscriptImagePrompt(type, values) {
 async function flushBlogNextAiDraftBeforeImageGeneration() {
   const state = blogNextDraftState.ai;
   const input = document.getElementById('blog-next-ai-markdown');
-  if (!input?.value.trim()) return false;
+  if (state.generating || !input?.value.trim()) return false;
   clearTimeout(state.previewTimer);
+  state.previewTimer = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const expectedKey = getBlogNextAiSyncKey();
     if (state.previewPromise) await state.previewPromise;
@@ -432,12 +552,14 @@ function setBlogNextAiWorkspaceMode(mode, state, editorRoot, markdownInput) {
   document.querySelectorAll('[data-ai-workspace-mode]').forEach((control) => {
     control.setAttribute('aria-pressed', String(control.dataset.aiWorkspaceMode === mode));
   });
+  document.querySelector('[data-ai-editor-workspace]')?.toggleAttribute('hidden', state.generating);
+  syncBlogNextGenerationWorkspace(state);
   editorRoot.hidden = mode !== 'block';
   markdownInput.hidden = mode !== 'markdown';
-  document.querySelector('[data-ai-formatting-toolbar]')?.toggleAttribute('hidden', mode !== 'block');
+  document.querySelector('[data-ai-formatting-toolbar]')?.toggleAttribute('hidden', state.generating || mode !== 'block');
   const preview = document.querySelector('[data-blog-next-draft-preview="ai"]');
   if (preview) preview.hidden = mode !== 'view' || !state.preview;
-  if (mode === 'markdown') requestAnimationFrame(() => resizeBlogNextMarkdownEditor(markdownInput));
+  if (!state.generating && mode === 'markdown') requestAnimationFrame(() => resizeBlogNextMarkdownEditor(markdownInput));
   requestAnimationFrame(() => {
     window.scrollTo(scrollX, scrollY);
     if (activeModeControl && Number.isFinite(modeControlTop)) {
@@ -456,6 +578,7 @@ function resizeBlogNextMarkdownEditor(textarea) {
 function scheduleBlogNextDraftPreview(type = 'ai') {
   if (type !== 'ai') return;
   const state = blogNextDraftState.ai;
+  if (state.generating) return;
   clearTimeout(state.previewTimer);
   state.previewTimer = setTimeout(() => loadBlogNextDraftPreview('ai'), BLOG_NEXT_DRAFT_PREVIEW_DELAY_MS);
 }
@@ -588,6 +711,7 @@ function initBlogNextDraftInputs() {
     blogNextDraftState.ai.editor = window.BlogGeniusManuscriptEditor.mount(aiEditorRoot, {
       onPromptGenerate(values) { return generateBlogNextManuscriptImagePrompt('ai', values); },
       onChange(markdown) {
+        if (blogNextDraftState.ai.generating) return;
         aiMarkdown.value = markdown;
         aiMarkdown.dispatchEvent(new Event('input', { bubbles: true }));
       },
@@ -605,12 +729,13 @@ function initBlogNextDraftInputs() {
         } else if (action === 'remove') void applyBlogNextManuscriptMutation('ai', 'remove', slotId);
       },
       onImageFile(slotId, input) { void importBlogNextManuscriptImage('ai', slotId, input); },
-      canImportImage() { return !blogNextDraftState.ai.publishing && !blogNextDraftState.ai.imageWorking; },
+      canImportImage() { return !isBlogNextDraftBusy('ai'); },
       onImageInputError(message) { setBlogNextDraftValidation('ai', { errors: [message] }, '', blogNextDraftState.ai.preview); },
       onImageFileDrop(file, blockId) { return importBlogNextEditorImage('ai', file, blockId); }
     });
     aiEditorRoot.addEventListener('paste', () => {
       window.setTimeout(() => {
+        if (blogNextDraftState.ai.generating) return;
         aiMarkdown.value = blogNextDraftState.ai.editor?.getMarkdown() || '';
         aiMarkdown.dispatchEvent(new Event('input', { bubbles: true }));
       }, 0);
@@ -623,6 +748,10 @@ function initBlogNextDraftInputs() {
       button.addEventListener('click', async () => {
         const mode = ['block', 'markdown', 'view'].includes(button.dataset.aiWorkspaceMode) ? button.dataset.aiWorkspaceMode : 'block';
         const state = blogNextDraftState.ai;
+        if (state.generating) {
+          setBlogNextAiWorkspaceMode(mode, state, aiEditorRoot, aiMarkdown);
+          return;
+        }
         if (mode === 'view') {
           if (!aiMarkdown.value.trim()) return;
           setBlogNextAiWorkspaceMode(mode, state, aiEditorRoot, aiMarkdown);

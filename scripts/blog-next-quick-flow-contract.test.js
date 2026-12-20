@@ -549,7 +549,8 @@ test('quick writing keeps one editable manuscript workspace available before pre
   assert.match(inputs, /postJson\('\/api\/v1\/blog\/manuscript-drafts\/paste',[\s\S]*?markdownText: markdownAtRequest/);
   assert.match(queue, /if \(action === 'save' && !editing\)[\s\S]*?clearBlogNextTopicContent\(\);[\s\S]*?revealBlogNextWritingDestination\('blog-next-subject'\)/);
   assert.match(queue, /\['blog-next-publish-now', 'blog-next-regenerate-draft'\][\s\S]*generateBlogNextAiDraft\(id === 'blog-next-regenerate-draft' \? 'regenerate' : 'create'\)/);
-  assert.match(queue, /setUiAiActionButton\(publishButton, aiDraftGenerating \? '원고 만드는 중…'/);
+  assert.match(execution, /const BLOG_NEXT_AI_GENERATING_LABEL = '생성 중…'/);
+  assert.match(queue, /setUiAiActionButton\(publishButton, aiDraftGenerating \? BLOG_NEXT_AI_GENERATING_LABEL/);
   assert.match(queue, /bindBlogNextDetachedPublishSettings\(form\)/);
   assert.match(execution, /function bindBlogNextDetachedPublishSettings\(form\)/);
   assert.doesNotMatch(html, /data-blog-next-draft-result=/);

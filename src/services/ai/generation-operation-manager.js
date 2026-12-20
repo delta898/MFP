@@ -49,7 +49,7 @@ function createAiGenerationOperationManager(options = {}) {
         }
     }
 
-    function snapshot(operation) {
+    function snapshot(operation, previewRevision = -1) {
         return {
             operationId: operation.operationId,
             executionId: operation.executionId,
@@ -66,7 +66,9 @@ function createAiGenerationOperationManager(options = {}) {
             finishedAt: operation.finishedAt,
             ...(operation.state === 'completed' ? { result: operation.result } : {}),
             ...(operation.state === 'failed' ? { error: operation.error } : {}),
-            ...(operation.progress ? { progress: { ...operation.progress } } : {})
+            ...(operation.progress ? { progress: { ...operation.progress } } : {}),
+            ...(operation.preview ? { previewRevision: operation.previewRevision } : {}),
+            ...(operation.preview && operation.previewRevision > previewRevision ? { preview: operation.preview } : {})
         };
     }
 
@@ -117,6 +119,8 @@ function createAiGenerationOperationManager(options = {}) {
             result: null,
             error: null,
             progress: null,
+            preview: null,
+            previewRevision: 0,
             failureCode: String(input.failureCode || 'AI_GENERATION_OPERATION_FAILED'),
             controller,
             commitStarted: false
@@ -137,6 +141,12 @@ function createAiGenerationOperationManager(options = {}) {
             setProgress(progress) {
                 if (operation.state !== 'running') return false;
                 operation.progress = progress && typeof progress === 'object' ? { ...progress } : null;
+                return true;
+            },
+            setPreview(preview) {
+                if (operation.state !== 'running' || !preview || typeof preview !== 'object') return false;
+                operation.preview = preview;
+                operation.previewRevision += 1;
                 return true;
             },
             beginCommit() {
@@ -169,6 +179,7 @@ function createAiGenerationOperationManager(options = {}) {
                 };
             }
         }).finally(() => {
+            operation.preview = null;
             operation.finishedAt = timestamp();
             lease.release();
         });
@@ -176,8 +187,9 @@ function createAiGenerationOperationManager(options = {}) {
         return snapshot(operation);
     }
 
-    function get(operationId) {
-        return snapshot(requireOperation(operationId));
+    function get(operationId, previewRevision = -1) {
+        const parsedRevision = Number(previewRevision);
+        return snapshot(requireOperation(operationId), Number.isInteger(parsedRevision) ? parsedRevision : -1);
     }
 
     function getCurrent() {

@@ -4951,15 +4951,16 @@ async function run() {
         assert.doesNotMatch((await page.locator('#blog-next-topic-result').textContent()) || '', /AI 공급자의 요청 한도/);
         assert.equal(await page.locator('#blog-next-publish-status-return').isVisible(), true);
         await page.locator('#blog-next-publish-now').click();
-        await page.waitForFunction(() => document.getElementById('blog-next-publish-now')?.textContent?.trim().startsWith('원고 만드는 중'));
+        await page.waitForFunction(() => document.getElementById('blog-next-publish-now')?.textContent?.trim() === '생성 중…');
         assert.equal(await page.locator('#blog-next-subject').isDisabled(), true);
         assert.equal(await page.locator('#blog-next-keywords').isDisabled(), true);
         assert.equal(await page.locator('#blog-next-writing-strategy').isDisabled(), true);
         assert.equal(await page.locator('[data-blog-next-mode-panel="folder"]').count(), 0);
-        await page.waitForFunction(() => document.activeElement?.id === 'blog-next-publish-status');
-        assert.equal(await page.locator('#blog-next-publish-status').evaluate((element) => document.activeElement === element), true);
+        await page.waitForFunction(() => document.activeElement?.matches('[data-blog-next-ai-step="preview"]'));
+        assert.equal(await page.locator('[data-ai-generation-progress]').isVisible(), true);
+        assert.equal(await page.locator('[data-ai-editor-rail] [data-count-title], [data-ai-editor-rail] [data-count-body]').evaluateAll((items) => items.length === 2 && items.every((item) => item.hidden)), true);
         await page.locator('#blog-next-publish-status-return').click();
-        assert.equal(await page.locator('[data-blog-next-ai-generate-action]').evaluate((element) => document.activeElement === element), true);
+        await page.waitForFunction(() => document.activeElement?.matches('[data-blog-next-ai-step="preview"]'));
         assert.equal(await page.locator('[data-blog-next-draft-validation="ai"]').isHidden(), true);
         await page.waitForFunction(() => document.querySelector('[data-blog-next-draft-preview="ai"]')?.hidden === true
             && document.querySelector('[data-ai-editor-workspace]')?.hidden === false);
@@ -4979,10 +4980,9 @@ async function run() {
 
         await page.locator('#blog-next-image-mode').selectOption('generate');
         await page.locator('#blog-next-regenerate-draft').click();
-        await page.waitForFunction(() => document.getElementById('blog-next-regenerate-draft')?.textContent?.trim().startsWith('원고 만드는 중'));
-        await page.waitForFunction(() => document.querySelectorAll('#blog-next-ai-editor .manuscript-image-block').length === 2);
-        await page.unroute('**/api/v1/blog/manuscript-drafts/ai/operations', aiDraftRetryRoute);
+        await page.waitForFunction(() => document.getElementById('blog-next-regenerate-draft')?.textContent?.trim() === '생성 중…');
         await page.waitForFunction(() => document.getElementById('blog-next-publish-status')?.dataset.state === 'completed');
+        await page.unroute('**/api/v1/blog/manuscript-drafts/ai/operations', aiDraftRetryRoute);
         assert.equal(await page.locator('#blog-next-subject').isEnabled(), true);
         assert.equal(await page.locator('#blog-next-keywords').isEnabled(), true);
         assert.equal(await page.locator('#blog-next-writing-strategy').isEnabled(), true);
@@ -4990,8 +4990,7 @@ async function run() {
         assert.equal((await page.locator('#blog-next-publish-status-title').textContent())?.trim(), '원고 준비 완료');
         assert.equal(await page.locator('#blog-next-publish-settings').isVisible(), true);
         assert.equal(await page.locator('#blog-next-ai-editor .manuscript-image-block').count(), 2);
-        assert.equal(await page.locator('[data-ai-editor-rail] [data-ai-workspace-mode="block"]').getAttribute('aria-pressed'), 'true');
-        await page.locator('[data-ai-workspace-mode="view"]').click();
+        assert.equal(await page.locator('[data-ai-editor-rail] [data-ai-workspace-mode="view"]').getAttribute('aria-pressed'), 'true');
         await page.waitForFunction(() => document.querySelector('[data-blog-next-draft-preview="ai"]')?.hidden === false);
         await page.locator('#blog-next-target-naver').check();
         assert.equal((await page.locator('[data-blog-next-draft-preview="ai"] [data-draft-preview-title]').textContent())?.trim(), '미리 확인할 AI 원고');

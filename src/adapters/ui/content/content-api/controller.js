@@ -230,10 +230,13 @@ function createContentController(deps = {}) {
             }
         },
 
-        async manuscriptDraftAiOperationGet({ requestId, method, operationId, res }) {
+        async manuscriptDraftAiOperationGet({ requestId, method, operationId, searchParams, res }) {
             if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
             try {
-                return sendSuccess(res, requestId, service.getAiManuscriptDraftOperation({ operationId }));
+                const previewRevision = searchParams?.get('previewRevision');
+                return sendSuccess(res, requestId, service.getAiManuscriptDraftOperation({
+                    operationId, ...(previewRevision != null ? { previewRevision } : {})
+                }));
             } catch (e) {
                 return toErrorResponse(res, requestId, 'MANUSCRIPT_AI_OPERATION_READ_FAILED', 'AI 원고 생성 상태를 확인하지 못했습니다.', e);
             }

@@ -103,7 +103,10 @@
             </div>
             <details class="blog-next-disclosure blog-next-preview-disclosure" id="blog-next-ai-preview" open>
               <summary class="blog-next-workflow-step-head" data-blog-next-ai-step="preview">
-                <span>2</span><div><strong>미리보기 · 원고 입력</strong><small>생성 전에도 직접 입력하거나 붙여넣을 수 있습니다. 작성한 원고는 자동으로 미리 확인합니다.</small></div>
+                <span>2</span><div><strong>미리보기 · 원고 입력</strong>
+                  <small data-ai-editor-hint>생성 전에도 직접 입력하거나 붙여넣을 수 있습니다. 작성한 원고는 자동으로 미리 확인합니다.</small>
+                  <small data-ai-generation-hint hidden>생성 중에는 원고를 읽고 복사할 수 있습니다. 생성이 끝나면 편집할 수 있습니다.</small>
+                </div>
               </summary>
             <div class="blog-next-draft-validation" data-blog-next-draft-validation="ai" role="status"
               aria-live="polite" hidden></div>
@@ -120,8 +123,12 @@
                 <button type="button" aria-label="되돌리기" data-tooltip="되돌리기" data-ai-manuscript-command="undo">↶</button>
                 <button type="button" aria-label="다시 실행" data-tooltip="다시 실행" data-ai-manuscript-command="redo">↷</button>
               </div>
-              <div class="manuscript-editor-counts" data-manuscript-counts="ai" role="group" aria-label="원고 통계">
+              <div class="manuscript-editor-counts" data-manuscript-counts="ai" role="group" aria-label="원고 상태와 통계">
                 <div class="manuscript-editor-counts-summary">
+                  <span data-ai-generation-progress role="status" aria-atomic="true" hidden>
+                    <span class="local-markdown-image-spinner" aria-hidden="true"></span>
+                    <span data-ai-generation-label></span>
+                  </span>
                   <span data-count-title>제목 0자</span><span data-count-body>본문 0자</span>
                   <span data-count-keywords>키워드를 입력하면 본문 출현 횟수를 보여드려요.</span>
                 </div>
@@ -132,6 +139,16 @@
                 <button type="button" data-ai-workspace-mode="view" aria-pressed="false">보기</button>
               </div>
             </div>
+            <section class="blog-next-draft-source blog-next-paste-field" data-ai-generation-workspace aria-label="생성 중인 원고 읽기 전용" hidden>
+              <div class="manuscript-generation-waiting" aria-hidden="true"><span></span><span></span><span></span></div>
+              <pre class="blog-next-markdown-input" aria-label="Markdown 원고" hidden></pre>
+              <div class="manuscript-editor-canvas" hidden>
+                <div class="ProseMirror"><h1></h1><div data-ai-generation-body></div></div>
+              </div>
+              <div class="blog-next-draft-preview blog-next-manuscript-preview local-markdown-preview-panel is-expanded" hidden>
+                <div class="local-markdown-preview-head"><h4></h4></div>
+              </div>
+            </section>
             <section class="blog-next-draft-source blog-next-paste-field" aria-label="미리보기 및 원고 입력" data-ai-editor-workspace>
               <textarea id="blog-next-ai-markdown" class="blog-next-markdown-input" rows="18" aria-label="Markdown 원고 편집" hidden></textarea>
               <div id="blog-next-ai-editor" class="manuscript-editor-canvas" role="region" aria-label="원고 블록 편집기"></div>

@@ -559,10 +559,39 @@ function createContentApiService(deps = {}) {
                 : [];
             const markdownText = `# ${generatedTitle}\n\n${generatedContent}${hashtags.length ? `\n\n\n${hashtags.map((tag) => `#${tag}`).join(' ')}` : ''}`;
             const images = [];
-            if (generatesBlogImages(imageMode)) {
+            const manuscriptPreview = parseBlogManuscriptMarkdown(markdownText, Logger);
+            const imageBlocks = (Array.isArray(manuscriptPreview?.contents) ? manuscriptPreview.contents : []).filter((item) => item.type === 'image');
+            const generateImages = generatesBlogImages(imageMode);
+            const previewImages = imageBlocks.map((image) => ({
+                index: Number(image.index),
+                title: image.text || `IMAGE_${image.index}`,
+                prompt: image.prompt || '',
+                generationState: generateImages ? 'pending' : 'prompt_only',
+                exists: false,
+                imageUrl: ''
+            }));
+            const publishGenerationPreview = (position, imageUrl) => {
+                if (!operation) return;
+                // Replace only the finished slot so earlier snapshots stay immutable.
+                if (position !== undefined) {
+                    previewImages[position] = {
+                        ...previewImages[position],
+                        generationState: imageUrl ? 'ready' : 'failed',
+                        exists: Boolean(imageUrl),
+                        imageUrl: imageUrl || ''
+                    };
+                }
+                operation.setPreview({
+                    title: generatedTitle,
+                    generatedKeywords,
+                    rawMarkdown: markdownText,
+                    contentItems: manuscriptPreview.contents,
+                    images: previewImages.slice()
+                });
+            };
+            publishGenerationPreview();
+            if (generateImages) {
                 operation?.setStage('images');
-                const parsed = parseBlogManuscriptMarkdown(markdownText, Logger);
-                const imageBlocks = (Array.isArray(parsed?.contents) ? parsed.contents : []).filter((item) => item.type === 'image');
                 if (imageBlocks.length !== resolvedPrompt.image_plan.count) {
                     throw createApiError(502, 'BLOG_IMAGE_PLAN_MISMATCH', '생성된 이미지 영역을 읽지 못해 원고를 저장하지 않았습니다. 다시 시도해 주세요.');
                 }
@@ -599,12 +628,14 @@ function createContentApiService(deps = {}) {
                             throw Object.assign(new Error('AI Gateway가 올바른 이미지 결과를 반환하지 않았습니다.'), { code: 'AI_GATEWAY_INVALID_PROVIDER_RESPONSE' });
                         }
                         const buffer = Buffer.from(generatedImage.dataBase64, 'base64');
-                        validateImageBuffer(buffer);
+                        const { mimeType } = validateImageBuffer(buffer);
                         images.push({ index: Number(image.index), buffer });
+                        if (operation) publishGenerationPreview(index, `data:${mimeType};base64,${buffer.toString('base64')}`);
                         Logger?.info?.(`[Blog Beta][AI] image.generate 완료 (${index + 1}/${imageBlocks.length}, IMAGE_${image.index}, model=${String(selectedImageModel.code || selectedImageModel.name || 'unknown')}, mime=${String(generatedImage.mimeType || 'unknown')}, bytes=${images.at(-1).buffer.byteLength}, elapsed=${Math.max(0, Date.now() - imageStartedAt)}ms)`);
                     } catch (error) {
                         operation?.throwIfCanceled();
                         if (error?.code === 'AI_GATEWAY_CANCELED' || error?.name === 'AbortError') throw error;
+                        publishGenerationPreview(index);
                         Logger?.warn?.(`[Blog Beta][AI] image.generate 실패 (${index + 1}/${imageBlocks.length}, IMAGE_${image.index}, model=${String(selectedImageModel.code || selectedImageModel.name || 'unknown')}, elapsed=${Math.max(0, Date.now() - imageStartedAt)}ms, code=${String(error?.code || 'AI_GATEWAY_PROVIDER_ERROR')}): ${error?.message || 'unknown error'}; image prompt는 유지합니다.`);
                     }
                 }
@@ -627,7 +658,12 @@ function createContentApiService(deps = {}) {
                 }
             });
             Logger?.info?.(`[Blog Beta][AI] 원고 저장 완료 (draft ${String(draft?.draftId || '').slice(0, 8)}, targets=${targets.join(',')}, images=${images.length}/${resolvedPrompt.image_plan.count})`);
-            return refreshManuscriptRelatedPosts(draft, await resolveRelatedPostsEnabled(), { force: true });
+            const result = await refreshManuscriptRelatedPosts(draft, await resolveRelatedPostsEnabled(), { force: true });
+            if (!operation || !generateImages || images.length === imageBlocks.length || !Array.isArray(result?.images)) return result;
+            return {
+                ...result,
+                images: result.images.map((image) => image.exists ? image : { ...image, generationState: 'failed' })
+            };
         } catch (error) {
             Logger?.error?.(`[Blog Beta][AI] 원고 생성 실패 (imageMode=${imageMode}, elapsed=${Math.max(0, Date.now() - manuscriptStartedAt)}ms, code=${String(error?.code || 'AI_GENERATION_FAILED')}): ${error?.message || 'unknown error'}`);
             throw error;
@@ -1033,8 +1069,8 @@ function createContentApiService(deps = {}) {
             }, (operation) => generateAiManuscriptDraft(requestBody, imageMode, operation, textModelConfig, imageModelConfig));
         },
 
-        getAiManuscriptDraftOperation({ operationId } = {}) {
-            return aiGenerationOperations.get(operationId);
+        getAiManuscriptDraftOperation({ operationId, previewRevision } = {}) {
+            return aiGenerationOperations.get(operationId, previewRevision);
         },
 
         getCurrentAiManuscriptDraftOperation() {
