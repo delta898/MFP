@@ -74,7 +74,7 @@ The goal is to let a user manage multiple publishing destinations without breaki
 
 ## Sub-Feature Stages
 
-1. Supabase-backed per-provider connection limits: `codex/multi-publishing-connection-limits` (parent: this branch), recorded in [connection limits plan](2026-12-21-multi-publishing-connection-limits.md). This is shared foundation; no provider UI is introduced here.
+1. Supabase-backed per-provider connection limits: `codex/multi-publishing-connection-limits` (parent: this branch), completed and merged; recorded in the [archived connection limits plan](../archive/2026-12-21-multi-publishing-connection-limits.md). This is shared foundation; no provider UI is introduced here.
 2. Naver multi-account support: `codex/multi-publishing-connections-naver` (parent: this branch), recorded in [Naver stage plan](2026-12-21-multi-publishing-connections-01-naver.md). Rebase/fast-forward it to include stage 1 before implementation.
 3. WordPress multi-site support: create after Naver stage merges; add its own branch record and reuse the shared connection/entitlement model.
 
@@ -85,3 +85,4 @@ The goal is to let a user manage multiple publishing destinations without breaki
 - 2026-12-21: Confirmed that connection records and credentials remain local to this installation. The design stage is complete; Naver is the first implementation sub-feature.
 - 2026-12-21: Clarified the numeric provider limits as Supabase-owned plan data returned by the license status contract. App code must not hard-code limits by plan name.
 - 2026-12-21: Started a dedicated shared entitlement sub-feature before provider-specific multi-account work; Naver remains the first provider expansion after this contract is ready.
+- 2026-12-21: Merged the Supabase-backed provider limits stage into this parent branch. The migration is applied to BlogGenius Development; the Naver stage branch still needs to be refreshed from this parent before implementation.
