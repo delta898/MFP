@@ -1,3 +1,4 @@
+const { pipeline } = require('node:stream/promises');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -394,15 +395,9 @@ class Updater {
      * Cancel an in-progress download (only effective during the downloading stage)
      */
     cancel() {
-        if (this._cancelController) {
-            this._cancelController.abort();
-            this._cancelController = null;
-        }
-        if (this.progress.stage === 'downloading') {
-            this.progress = { active: false, stage: 'idle', message: '취소됨', percent: 0, totalSize: 0, downloadedSize: 0 };
-            this.isUpdating = false;
-            Logger.info('⚠️ [Updater] 다운로드 취소됨');
-        }
+        if (this.progress.stage !== 'downloading' || !this._cancelController) return false;
+        this._cancelController.abort();
+        return true;
     }
 
     async applyUpdate(onProgress = null) {
@@ -457,8 +452,6 @@ class Updater {
                 }
                 throw axiosErr;
             }
-            this._cancelController = null;
-
             const totalSize = parseInt(response.headers['content-length'], 10) || 0;
             let downloadedSize = 0;
             this.progress.totalSize = totalSize;
@@ -473,11 +466,10 @@ class Updater {
                 if (onProgress) onProgress({ percent, totalSize, downloadedSize });
             });
 
-            await new Promise((resolve, reject) => {
-                response.data.pipe(writer);
-                writer.on('finish', resolve);
-                writer.on('error', reject);
-            });
+            const { signal } = this._cancelController;
+            await pipeline(response.data, writer, { signal });
+            signal.throwIfAborted();
+            this._cancelController = null;
 
             // 🔐 SHA-256 무결성 검증 (update.json에 sha256 필드가 있는 경우)
             const expectedHash = String(asset.sha256 || '').trim().toLowerCase();
@@ -534,10 +526,15 @@ class Updater {
             this.progress = { active: true, stage: 'done', message: '업데이트 완료! 재시작 중...', percent: 100, totalSize, downloadedSize };
             return true;
         } catch (e) {
+            if (this._cancelController?.signal.aborted) {
+                this.progress = { active: false, stage: 'idle', message: '취소됨', percent: 0, totalSize: 0, downloadedSize: 0 };
+                return false;
+            }
             Logger.error(`❌ [Updater] 업데이트 실패: ${e.message}`);
             this.progress = { active: false, stage: 'error', message: `업데이트 실패: ${e.message}`, percent: 0, totalSize: 0, downloadedSize: 0 };
             throw e;
         } finally {
+            this._cancelController = null;
             this.isUpdating = false;
         }
     }

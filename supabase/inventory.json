@@ -191,6 +191,10 @@
       "classification": "canonical_migration"
     },
     {
+      "path": "supabase/migrations/20261220193121_allow_counted_session_retries.sql",
+      "classification": "canonical_migration"
+    },
+    {
       "path": "supabase/migrations/202611020001_trends_mailing_list.sql",
       "classification": "canonical_migration"
     },
@@ -451,6 +455,10 @@
       "classification": "ai_catalog_operator_action"
     },
     {
+      "path": "supabase/operations/ai/2026-12-21_ai-model-refresh-production.sql",
+      "classification": "ai_catalog_operator_action"
+    },
+    {
       "path": "supabase/operations/ai/2026-12-21_kie-gpt-image-2-6-key-fix-development.sql",
       "classification": "ai_catalog_operator_action"
     },
@@ -504,6 +512,14 @@
     },
     {
       "path": "supabase/operations/licenses/2026-11-05_license_alignment.sql",
+      "classification": "license_operator_action"
+    },
+    {
+      "path": "supabase/operations/licenses/2026-12-21_align-smart-session-history-production.sql",
+      "classification": "license_operator_action"
+    },
+    {
+      "path": "supabase/operations/licenses/2026-12-21_smart-usage-session-reactivation-production.sql",
       "classification": "license_operator_action"
     },
     {

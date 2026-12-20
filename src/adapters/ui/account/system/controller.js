@@ -109,8 +109,8 @@ function createSystemController(deps = {}) {
                 return sendMethodNotAllowed(sendError, res, requestId);
             }
             try {
-                updater.cancel();
-                return sendSuccess(res, requestId, { success: true });
+                const accepted = updater.cancel();
+                return sendSuccess(res, requestId, { success: true, accepted });
             } catch (e) {
                 return toErrorResponse(res, requestId, 'UPDATE_CANCEL_ERROR', '업데이트 취소에 실패했습니다.', e);
             }

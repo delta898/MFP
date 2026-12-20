@@ -938,6 +938,10 @@ function createLicenseService(options = {}) {
 
         getSmartUsageStatus,
 
+        getSmartUsageScope() {
+            return require('node:crypto').createHash('sha256').update(String(getResolvedLicenseKey() || '')).digest('hex');
+        },
+
         reserveSmartUsage: async function (input = {}) {
             return callSmartUsageRpc('reserve_smart_usage', input);
         },

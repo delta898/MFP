@@ -73,7 +73,12 @@ function createCodexCliRuntime(options = {}) {
         return childEnv;
     }
 
+    function canceledError() {
+        return Object.assign(new Error('Codex 작업이 취소되었습니다.'), { code: 'AI_GATEWAY_CANCELED' });
+    }
+
     function run(args, runOptions = {}) {
+        if (runOptions.signal?.aborted) return Promise.reject(canceledError());
         const executable = findExecutable();
         if (!executable) return Promise.reject(Object.assign(new Error('Codex CLI를 찾을 수 없습니다. 설치 후 앱을 다시 시작해 주세요.'), { code: 'CODEX_CLI_NOT_FOUND' }));
         return new Promise((resolve, reject) => {
@@ -93,18 +98,40 @@ function createCodexCliRuntime(options = {}) {
             const finish = (error, result) => {
                 if (settled) return;
                 settled = true;
+                clearTimeout(forceTimer);
                 clearTimeout(timer);
                 runOptions.signal?.removeEventListener('abort', abort);
                 error ? reject(error) : resolve(result);
             };
-            const abort = () => { child.kill('SIGTERM'); finish(Object.assign(new Error('Codex 작업이 취소되었습니다.'), { code: 'AI_GATEWAY_CANCELED' })); };
-            const timer = setTimeout(() => { child.kill('SIGTERM'); finish(Object.assign(new Error('Codex CLI 실행 시간이 제한을 초과했습니다.'), { code: 'CODEX_CLI_TIMEOUT' })); }, runOptions.timeoutMs || 120000);
+            let stopError;
+            let forceTimer;
+            function stop(error) {
+                if (settled || stopError) return;
+                stopError = error;
+                clearTimeout(timer);
+                if (platform === 'win32' && child.pid) {
+                    childProcess.execFile('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'],
+                        { windowsHide: true, timeout: 5000 }, (failure) => {
+                            if (failure && !settled) child.kill('SIGKILL');
+                        });
+                } else {
+                    child.kill('SIGTERM');
+                    forceTimer = setTimeout(() => child.kill('SIGKILL'), 3000);
+                    forceTimer.unref?.();
+                }
+            }
+            const abort = () => stop(canceledError());
+            const timer = setTimeout(() => stop(Object.assign(new Error('Codex CLI 실행 시간이 제한을 초과했습니다.'),
+                { code: 'CODEX_CLI_TIMEOUT' })), runOptions.timeoutMs || 120000);
             timer.unref?.();
             child.stdout.on('data', (chunk) => { stdout = append(stdout, chunk); });
             child.stderr.on('data', (chunk) => { stderr = append(stderr, chunk); });
             child.on('error', (error) => finish(Object.assign(new Error('Codex CLI를 실행하지 못했습니다.'), { code: error.code || 'CODEX_CLI_START_FAILED' })));
-            child.on('close', (code) => finish(null, { code, stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8') }));
+            child.on('close', (code) => finish(stopError, { code, stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8') }));
             runOptions.signal?.addEventListener('abort', abort, { once: true });
+            child.stdin.on?.('error', (error) => {
+                if (!stopError && error.code !== 'EPIPE') stop(error);
+            });
             if (runOptions.stdin) child.stdin.end(runOptions.stdin);
             else child.stdin.end();
         });
@@ -262,9 +289,12 @@ function createCodexCliRuntime(options = {}) {
     }
 
     async function generate({ kind, modelId, messages, prompt, signal, options: generationOptions = {} } = {}) {
+        if (signal?.aborted) throw canceledError();
         const models = await getModels();
+        if (signal?.aborted) throw canceledError();
         if (!models.some((model) => model.code === String(modelId || ''))) throw Object.assign(new Error('선택한 모델을 현재 Codex CLI에서 찾을 수 없습니다. 설정에서 모델을 다시 선택해 주세요.'), { code: 'CODEX_MODEL_UNAVAILABLE' });
         const status = await getStatus();
+        if (signal?.aborted) throw canceledError();
         if (!status.connected) throw Object.assign(new Error('ChatGPT 계정을 먼저 연결해 주세요.'), { code: 'CODEX_LOGIN_REQUIRED' });
         const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloggenius-codex-'));
         try {

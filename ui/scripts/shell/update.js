@@ -181,40 +181,44 @@ async function applyUpdate() {
   }
 
   let pollTimer = null;
-  let cancelled = false;
+  let finished = false;
 
   if (updateCancelBtn) {
     updateCancelBtn.onclick = async () => {
-      cancelled = true;
-      clearTimeout(pollTimer);
-      if (updateCancelBtn) updateCancelBtn.disabled = true;
+      updateCancelBtn.disabled = true;
       if (progressMessage) progressMessage.textContent = '취소 중...';
-      setUpdateBannerState('applying');
-      try { await postJson('/api/v1/system/update/cancel'); } catch (_) { }
-      // Restore normal state
-      setTimeout(() => {
-        setUpdateBannerState('available');
-        if (updateCancelBtn) updateCancelBtn.disabled = false;
-      }, 1000);
+      try {
+        const response = await postJson('/api/v1/system/update/cancel');
+        if (!finished && !response?.accepted) updateCancelBtn.disabled = false;
+      } catch (_) {
+        if (!finished) updateCancelBtn.disabled = false;
+      }
     };
   }
 
   async function pollProgress() {
-    if (cancelled) return;
+    if (finished) return;
     try {
       const p = await fetchJson('/api/v1/system/update/progress');
+      if (finished) return;
       setProgressUi(p);
       if (p.stage !== 'done' && p.stage !== 'error') pollTimer = setTimeout(pollProgress, 800);
     } catch (_) {
-      if (!cancelled) pollTimer = setTimeout(pollProgress, 1000);
+      if (!finished) pollTimer = setTimeout(pollProgress, 1000);
     }
   }
 
   try {
     const applyPromise = postJson('/api/v1/system/update/apply');
     pollTimer = setTimeout(pollProgress, 400);
-    await applyPromise;
-    if (cancelled) return;
+    const result = await applyPromise;
+    finished = true;
+    if (result?.canceled) {
+      clearTimeout(pollTimer);
+      setUpdateBannerState('available');
+      if (updateCancelBtn) updateCancelBtn.disabled = false;
+      return;
+    }
     clearTimeout(pollTimer);
     setProgressUi({ stage: 'done', percent: 100 });
     setTimeout(async () => {
@@ -229,7 +233,7 @@ async function applyUpdate() {
       }
     }, 1500);
   } catch (e) {
-    if (cancelled) return;
+    finished = true;
     clearTimeout(pollTimer);
     setProgressUi({ stage: 'error', message: `업데이트 실패: ${e.message}`, percent: 0 });
     setTimeout(() => {

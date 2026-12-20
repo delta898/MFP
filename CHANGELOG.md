@@ -1,6 +1,17 @@
 # Changelog
 All notable changes to the Naver Auto Blog publishing tool will be documented in this file.
 
+## [0.7.5-dev1] - 2026-12-21
+
+### Added
+- **연결한 Codex 계정으로 글과 이미지 생성**: 앱에서 연결한 ChatGPT 계정과 Codex CLI 모델을 사용해 글과 카드뉴스 이미지를 만들 수 있습니다.
+- **AI 모델 선택 확대** — 글쓰기에는 Gemini Helium을, 이미지 생성에는 KIE의 Kling Image 4.0, GPT Image 2.6(Sunburst·Flare·Economy), MiniMax H3 Image를 선택할 수 있습니다.
+- **원고·이미지 생성 중 미리보기**: 원고가 완성되면 미리보기에서 확인하고, 이미지가 생성될 때마다 해당 위치에 결과를 볼 수 있습니다. 진행 상태와 취소 제어도 유지됩니다.
+
+### Improved
+- **더 자연스럽고 눈에 띄는 블로그 글**: 제목이 주제를 분명히 드러내면서 관심을 끌도록 개선하고, 첫 번째 키워드를 우선 반영하며 키워드 빈도와 배치를 전략에 맞춥니다.
+- **생성 모델 선택과 확인**: 블로그 작성과 카드뉴스에서 연결·검증된 모델을 선택하고, 생성 진행 상태와 본문·키워드 정보를 확인하기 쉬워졌습니다.
+
 ## [0.7.4] - 2026-12-15
 
 ### Added

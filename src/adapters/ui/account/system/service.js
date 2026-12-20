@@ -100,7 +100,8 @@ function createSystemService(deps = {}) {
         },
 
         async applyUpdate({ updater }) {
-            await updater.applyUpdate(() => { });
+            const applied = await updater.applyUpdate(() => { });
+            if (applied === false) return { canceled: true };
             return { success: true };
         },
 
