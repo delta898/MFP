@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to the Naver Auto Blog publishing tool will be documented in this file.
 
-## [0.7.5-dev1] - 2026-12-21
+## [0.7.5] - 2026-12-21
 
 ### Added
 - **연결한 Codex 계정으로 글과 이미지 생성**: 앱에서 연결한 ChatGPT 계정과 Codex CLI 모델을 사용해 글과 카드뉴스 이미지를 만들 수 있습니다.
@@ -1416,7 +1416,7 @@ Telegram 대화는 글감 저장과 발행 대기열 추가를 아직 정확히 
 - 기본 라이선스 키 기본값을 `free` -> `test`로 전환
 - precheck SQL을 v3 정책 기준으로 갱신: `sql/supabase_license_precheck.sql`
 
-## [0.7.5] - 2026-02-15
+## [legacy-0.7.5] - 2026-02-15
 
 ### Changed
 - 기본 프롬프트를 내부 경로(`src/config`)로 이동
