@@ -120,7 +120,7 @@ test('Blog Posting Application uses the selected writing profile when composing 
         assert.equal(fs.existsSync(path.join(result.targetDir, 'contents.md')), true);
         assert.match(capturedPrompt, /전략: 발견 중심 \(피드\)/);
         assert.match(capturedPrompt, /약 2,200~2,800자/);
-        assert.match(capturedPrompt, /도입은 핵심 답변이나 결론부터/);
+        assert.match(capturedPrompt, /도입은 선택한 전개 방식/);
         assert.match(capturedPrompt, /핵심 용어는 첫 등장에 쉽게 풀이/);
         assert.match(capturedPrompt, /결론에 두 항목 체크리스트/);
         assert.match(capturedPrompt, /이번 글에서는 도입을 한 문장/);

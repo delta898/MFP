@@ -8,23 +8,21 @@ const {
     applyBlogWritingOverridesToProjection
 } = require('./blog-writing-overrides');
 
-test('normalizes only the four allowed per-post composition overrides', () => {
+test('normalizes legacy opening and ending selections to automatic while keeping supported overrides', () => {
     assert.deepEqual(normalizeBlogWritingOverrides({
         length: 'LONG', opening: 'direct', development: 'comparison', ending: 'next_step', tone: 'vivid'
-    }), {
-        length: 'long', opening: 'direct', development: 'comparison', ending: 'next_step'
-    });
+    }), { length: 'long', opening: 'auto', development: 'comparison', ending: 'auto' });
 });
 
 test('preserves the per-post Auto flag and does not apply manual values while automatic composition is enabled', () => {
     const original = projectWritingProfile(getDefaultContentWritingProfile(), { kind: 'blog' });
     const before = JSON.stringify(original);
     const result = applyBlogWritingOverridesToProjection(original, {
-        auto: true, length: 'long', opening: 'scene', development: 'introduction', ending: 'next_step'
+        auto: true, length: 'long', opening: 'auto', development: 'introduction', ending: 'auto'
     });
 
     assert.deepEqual(result.overrides, {
-        auto: true, length: 'long', opening: 'scene', development: 'introduction', ending: 'next_step'
+        auto: true, length: 'long', opening: 'auto', development: 'introduction', ending: 'auto'
     });
     assert.deepEqual(result.projection, original);
     assert.equal(JSON.stringify(original), before);
@@ -44,12 +42,12 @@ test('validates Auto as a boolean at the topic boundary', () => {
     assert.equal(validateBlogWritingOverrides({ auto: 'true' }).errors[0].code, 'WRITING_OVERRIDE_VALUE_INVALID');
 });
 
-test('applies partial overrides without mutating the global projection', () => {
+test('applies partial overrides and keeps opening and ending automatic without mutating the profile', () => {
     const original = projectWritingProfile(getDefaultContentWritingProfile(), { kind: 'blog' });
     const before = JSON.stringify(original);
     const result = applyBlogWritingOverridesToProjection(original, { length: 'long', ending: 'summary' });
     assert.equal(result.projection.channel.length.preset, 'long');
-    assert.equal(result.projection.channel.structure.ending, 'summary');
+    assert.equal(result.projection.channel.structure.ending, 'auto');
     assert.equal(result.projection.channel.structure.opening, original.channel.structure.opening);
     assert.equal(JSON.stringify(original), before);
 });

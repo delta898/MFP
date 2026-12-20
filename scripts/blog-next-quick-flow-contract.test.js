@@ -174,7 +174,8 @@ test('reusable generation and publish choices persist without carrying article d
 
   assert.match(queue, /headless: true/);
   assert.match(queue, /headless: getBlogNextSettingsElement\('blog-next-runner-headless'\)\?\.checked !== false/);
-  assert.match(queue, /'blog-next-writing-length'[\s\S]*?'blog-next-writing-ending'/);
+  assert.match(queue, /'blog-next-writing-length'[\s\S]*?'blog-next-writing-development'/);
+  assert.doesNotMatch(queue, /blog-next-writing-opening|blog-next-writing-ending/);
   assert.match(queue, /function rememberBlogNextTopicDefaultsForSetting\(fieldId = ''\)[\s\S]*?BLOG_NEXT_PERSISTED_SETTING_IDS\.has/);
   assert.match(queue, /function rememberBlogNextTopicDefaults\(\) \{\s*if \(blogNextEditingRowIndex !== null\) return;/);
   assert.match(queue, /'blog-next-post-status'/);
@@ -624,7 +625,7 @@ test('quick flow width and disclosure layout adapt without style-specific select
   assert.match(css, /\[data-blog-next-draft-actions\]\[hidden\]\s*\{[^}]*display:\s*none;/s);
   assert.match(css, /\.blog-next-disclosure > summary\s*\{/);
   const topicForm = html.match(/<form id="blog-next-topic-form"[\s\S]*?<\/form>/)?.[0] || '';
-  assert.equal((topicForm.match(/<span class="ui-select-shell">/g) || []).length, 11);
+  assert.equal((topicForm.match(/<span class="ui-select-shell">/g) || []).length, 9);
   assert.match(topicForm, /<span class="ui-select-shell">\s*<select id="blog-next-writing-strategy">/);
   assert.match(topicForm, /<span class="ui-select-shell">\s*<select id="blog-next-image-mode">/);
   assert.match(topicForm, /<span class="ui-select-shell"><select id="blog-next-post-status"[^>]*>/);

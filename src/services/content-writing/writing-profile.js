@@ -22,9 +22,9 @@ const PROFILE_ENUMS = Object.freeze({
     informationDensity: Object.freeze(['light', 'balanced', 'dense']),
     narratorPresence: Object.freeze(['minimal', 'occasional', 'present']),
     lengthPreset: Object.freeze(['short', 'standard', 'long']),
-    opening: Object.freeze(['direct', 'contextual', 'scene']),
+    opening: Object.freeze(['auto']),
     development: Object.freeze(['explanatory', 'information_sharing', 'problem_solution', 'experience_review', 'comparison', 'introduction']),
-    ending: Object.freeze(['summary', 'judgment', 'next_step']),
+    ending: Object.freeze(['auto']),
     headingDensity: Object.freeze(['sparse', 'balanced', 'dense']),
     imageCountMode: Object.freeze(['auto', 'fixed']),
     shoppingMode: Object.freeze(['product_default']),
@@ -38,6 +38,11 @@ const PROFILE_ENUMS = Object.freeze({
     fingerprintVocabulary: Object.freeze(['everyday', 'balanced', 'technical_explained', 'formal']),
     fingerprintDevice: Object.freeze(['light_question', 'concrete_example', 'analogy', 'contrast', 'enumeration', 'direct_address']),
     fingerprintAvoid: Object.freeze(['long_preface', 'repetitive_summary', 'dense_jargon', 'excessive_exclamation', 'unsupported_personal_claim', 'abrupt_ending'])
+});
+
+const LEGACY_AUTOMATIC_PROFILE_VALUES = Object.freeze({
+    opening: new Set(['direct', 'contextual', 'scene']),
+    ending: new Set(['summary', 'judgment', 'next_step'])
 });
 
 const ENUM_SETS = Object.freeze(Object.fromEntries(
@@ -94,9 +99,9 @@ function normalizeFingerprint(input) {
         },
         settings: {
             length_preset: normalizeEnum(input.settings?.length_preset, 'lengthPreset', 'standard'),
-            opening: normalizeEnum(input.settings?.opening, 'opening', 'contextual'),
+            opening: normalizeEnum(input.settings?.opening, 'opening', 'auto'),
             development: normalizeEnum(input.settings?.development, 'development', 'explanatory'),
-            ending: normalizeEnum(input.settings?.ending, 'ending', 'judgment'),
+            ending: normalizeEnum(input.settings?.ending, 'ending', 'auto'),
             heading_density: normalizeEnum(input.settings?.heading_density, 'headingDensity', 'balanced')
         },
         structure: {
@@ -198,9 +203,9 @@ function normalizeWritingProfile(input = {}) {
                     preset: normalizeEnum(length.preset, 'lengthPreset', 'standard')
                 },
                 structure: {
-                    opening: normalizeEnum(structure.opening, 'opening', 'contextual'),
+                    opening: 'auto',
                     development: normalizeEnum(structure.development, 'development', 'explanatory'),
-                    ending: normalizeEnum(structure.ending, 'ending', 'judgment'),
+                    ending: 'auto',
                     heading_density: normalizeEnum(structure.heading_density, 'headingDensity', 'balanced')
                 },
                 image_plan: {
@@ -293,9 +298,13 @@ function validateWritingProfile(input = {}) {
 
     pushEnumError(errors, blog.narrator_presence, 'channels.blog.narrator_presence', 'narratorPresence');
     pushEnumError(errors, length.preset, 'channels.blog.length.preset', 'lengthPreset');
-    pushEnumError(errors, structure.opening, 'channels.blog.structure.opening', 'opening');
+    if (!LEGACY_AUTOMATIC_PROFILE_VALUES.opening.has(normalizeText(structure.opening).toLowerCase())) {
+        pushEnumError(errors, structure.opening, 'channels.blog.structure.opening', 'opening');
+    }
     pushEnumError(errors, structure.development, 'channels.blog.structure.development', 'development');
-    pushEnumError(errors, structure.ending, 'channels.blog.structure.ending', 'ending');
+    if (!LEGACY_AUTOMATIC_PROFILE_VALUES.ending.has(normalizeText(structure.ending).toLowerCase())) {
+        pushEnumError(errors, structure.ending, 'channels.blog.structure.ending', 'ending');
+    }
     pushEnumError(errors, structure.heading_density, 'channels.blog.structure.heading_density', 'headingDensity');
     pushEnumError(errors, imagePlan.count_mode, 'channels.blog.image_plan.count_mode', 'imageCountMode');
 
@@ -381,9 +390,13 @@ function validateWritingProfile(input = {}) {
         pushEnumError(errors, fingerprintSurface.tone, 'channels.blog.style_references.fingerprint.surface.tone', 'tone');
         pushEnumError(errors, fingerprintSurface.information_density, 'channels.blog.style_references.fingerprint.surface.information_density', 'informationDensity');
         pushEnumError(errors, fingerprintSettings.length_preset, 'channels.blog.style_references.fingerprint.settings.length_preset', 'lengthPreset');
-        pushEnumError(errors, fingerprintSettings.opening, 'channels.blog.style_references.fingerprint.settings.opening', 'opening');
+        if (!LEGACY_AUTOMATIC_PROFILE_VALUES.opening.has(normalizeText(fingerprintSettings.opening).toLowerCase())) {
+            pushEnumError(errors, fingerprintSettings.opening, 'channels.blog.style_references.fingerprint.settings.opening', 'opening');
+        }
         pushEnumError(errors, fingerprintSettings.development, 'channels.blog.style_references.fingerprint.settings.development', 'development');
-        pushEnumError(errors, fingerprintSettings.ending, 'channels.blog.style_references.fingerprint.settings.ending', 'ending');
+        if (!LEGACY_AUTOMATIC_PROFILE_VALUES.ending.has(normalizeText(fingerprintSettings.ending).toLowerCase())) {
+            pushEnumError(errors, fingerprintSettings.ending, 'channels.blog.style_references.fingerprint.settings.ending', 'ending');
+        }
         pushEnumError(errors, fingerprintSettings.heading_density, 'channels.blog.style_references.fingerprint.settings.heading_density', 'headingDensity');
         pushEnumError(errors, fingerprintStructure.opening_pattern, 'channels.blog.style_references.fingerprint.structure.opening_pattern', 'fingerprintOpening');
         pushEnumListErrors(errors, fingerprintStructure.section_flow, 'channels.blog.style_references.fingerprint.structure.section_flow', 'fingerprintFlow', 8);
@@ -444,6 +457,7 @@ module.exports = {
     CONTENT_WRITING_PROFILE_SCHEMA_VERSION,
     PROFILE_LIMITS,
     PROFILE_ENUMS,
+    LEGACY_AUTOMATIC_PROFILE_VALUES,
     DEFAULT_CONTENT_WRITING_PROFILE,
     DEFAULT_CONTENT_WRITING_PROFILE_METADATA,
     normalizeWritingProfile,

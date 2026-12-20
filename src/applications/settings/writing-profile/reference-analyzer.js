@@ -79,9 +79,9 @@ function normalizeAnalyzedFingerprint(input = {}) {
         },
         settings: {
             length_preset: choose(input?.settings?.length_preset, STYLE_ENUMS.length_preset, 'standard'),
-            opening: choose(input?.settings?.opening, STYLE_ENUMS.opening, 'contextual'),
+            opening: 'auto',
             development: choose(input?.settings?.development, STYLE_ENUMS.development, 'explanatory'),
-            ending: choose(input?.settings?.ending, STYLE_ENUMS.ending, 'judgment'),
+            ending: 'auto',
             heading_density: choose(input?.settings?.heading_density, STYLE_ENUMS.heading_density, 'balanced')
         },
         structure: {

@@ -1,4 +1,4 @@
-const { BLOG_WRITING_OVERRIDE_FIELDS, normalizeBlogWritingOverrides } = require('../../../services/content-writing/blog-writing-overrides');
+const { BLOG_WRITING_OVERRIDE_FIELDS, LEGACY_AUTO_OVERRIDE_VALUES, normalizeBlogWritingOverrides } = require('../../../services/content-writing/blog-writing-overrides');
 const { PROFILE_ENUMS } = require('../../../services/content-writing/writing-profile');
 
 function isRecord(value) {
@@ -30,7 +30,7 @@ function validateBlogWritingOverrides(input = {}) {
         }
         const value = String(rawValue || '').trim().toLowerCase();
         const definition = BLOG_WRITING_OVERRIDE_FIELDS[field];
-        if (value && !PROFILE_ENUMS[definition.enumKey].includes(value)) {
+        if (value && !PROFILE_ENUMS[definition.enumKey].includes(value) && !LEGACY_AUTO_OVERRIDE_VALUES[field]?.has(value)) {
             errors.push({ field: `writingOverrides.${field}`, code: 'WRITING_OVERRIDE_VALUE_INVALID', message: `${field} 선택값을 확인해 주세요.` });
         }
     }

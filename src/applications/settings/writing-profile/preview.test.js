@@ -34,7 +34,7 @@ test('blog preview reuses normalized blog projection and excludes raw style sour
     profile.channels.blog.style_references.sample_text = { value: '원문 비밀 문장', status: 'analyzed' };
     profile.channels.blog.style_references.fingerprint = {
         surface: { writing_mode: 'written', speech_level: 'polite', tone: 'calm', information_density: 'balanced' },
-        settings: { length_preset: 'long', opening: 'contextual', development: 'explanatory', ending: 'judgment', heading_density: 'balanced' },
+        settings: { length_preset: 'long', opening: 'auto', development: 'explanatory', ending: 'auto', heading_density: 'balanced' },
         structure: { opening_pattern: 'answer_first', section_flow: ['information'], paragraph_length: 'short', ending_pattern: 'short_summary' },
         voice: { sentence_rhythm: 'short', warmth: 'warm', vocabulary: 'everyday', rhetorical_devices: [] },
         avoid: [], summary: '짧은 문단과 일상적인 어휘를 사용하는 따뜻한 문체'

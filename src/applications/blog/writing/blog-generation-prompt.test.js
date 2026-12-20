@@ -115,12 +115,12 @@ test('blog generation composer applies only explicit per-post composition overri
         }
     });
 
-    assert.deepEqual(result.writing_overrides, { length: 'short', opening: 'direct' });
+    assert.deepEqual(result.writing_overrides, { length: 'short', opening: 'auto' });
     assert.equal(result.projection.channel.length.preset, 'short');
-    assert.equal(result.projection.channel.structure.opening, 'direct');
+    assert.equal(result.projection.channel.structure.opening, 'auto');
     assert.equal(result.projection.channel.structure.development, profile.channels.blog.structure.development);
     assert.match(result.profile_prompt, /약 900~1,200자/);
-    assert.match(result.profile_prompt, /핵심 답변이나 결론부터/);
+    assert.match(result.profile_prompt, /도입은 선택한 전개 방식/);
     assert.equal(profile.channels.blog.length.preset, 'long');
 });
 
@@ -145,10 +145,10 @@ test('Auto composition chooses all four settings in the same final-writing promp
 
     assert.equal(result.auto_composition, true);
     assert.deepEqual(result.writing_overrides, {
-        auto: true, length: 'short', opening: 'direct', development: 'comparison', ending: 'summary'
+        auto: true, length: 'short', opening: 'auto', development: 'comparison', ending: 'auto'
     });
     assert.equal(result.projection.channel.length.preset, 'long');
-    assert.equal(result.projection.channel.structure.opening, 'direct');
+    assert.equal(result.projection.channel.structure.opening, 'auto');
     assert.equal(result.projection.channel.structure.development, 'comparison');
     assert.match(result.profile_prompt, /\[이번 글 구성 자동 선택\]/);
     assert.match(result.profile_prompt, /짧게\(공백 포함 약 900~1,200자/);

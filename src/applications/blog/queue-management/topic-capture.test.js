@@ -102,9 +102,9 @@ test('ready row keeps the topic-owned delivery plan in sheet options', () => {
     assert.equal(row.options.writing_strategy, 'discovery');
     assert.deepEqual(row.options.writing_overrides, {
         length: 'long',
-        opening: 'direct',
+        opening: 'auto',
         development: 'comparison',
-        ending: 'summary'
+        ending: 'auto'
     });
     assert.equal(row.options.image_mode, 'none');
     assert.equal(row.options.external_reference, false);

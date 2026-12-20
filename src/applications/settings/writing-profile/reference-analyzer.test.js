@@ -51,9 +51,9 @@ test('analyzer treats sources as untrusted and returns only allowlisted fingerpr
     });
     assert.deepEqual(result.fingerprint.settings, {
         length_preset: 'long',
-        opening: 'direct',
+        opening: 'auto',
         development: 'comparison',
-        ending: 'summary',
+        ending: 'auto',
         heading_density: 'sparse'
     });
     assert.doesNotMatch(result.fingerprint.summary, /원문의 문장|비밀/);

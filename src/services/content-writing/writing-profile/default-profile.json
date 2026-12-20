@@ -21,9 +21,9 @@
           "preset": "standard"
         },
         "structure": {
-          "opening": "contextual",
+          "opening": "auto",
           "development": "explanatory",
-          "ending": "judgment",
+          "ending": "auto",
           "heading_density": "balanced"
         },
         "image_plan": {

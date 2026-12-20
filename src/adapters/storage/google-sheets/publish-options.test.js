@@ -54,7 +54,7 @@ test('topic sheet state keeps options settings while the subject column is canon
     assert.equal(resolved.imageCount, 5);
     assert.equal(resolved.externalReference, false);
     assert.equal(resolved.writingStrategy, 'discovery');
-    assert.deepEqual(resolved.writingOverrides, { length: 'long', opening: 'direct' });
+    assert.deepEqual(resolved.writingOverrides, { length: 'long', opening: 'auto' });
     assert.equal(resolveTopicSheetState({ options: JSON.stringify({ subject: '이전 저장값' }) }).subject, '이전 저장값');
 });
 
@@ -97,7 +97,7 @@ test('topic option merge syncs inline edits while preserving unrelated option ke
     assert.equal(merged.image_count, 3);
     assert.equal(merged.external_reference, true);
     assert.equal(merged.writing_strategy, 'search');
-    assert.deepEqual(merged.writing_overrides, { development: 'comparison', ending: 'summary' });
+    assert.deepEqual(merged.writing_overrides, { development: 'comparison', ending: 'auto' });
 });
 
 test('sheet image mode accepts canonical labels and legacy Yes No values', () => {

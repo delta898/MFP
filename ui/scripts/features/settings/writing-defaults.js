@@ -25,9 +25,9 @@ function settingsNextWritingLabel(group, value, fallback = '') {
     speech: { polite: '존댓말', plain: '평어' },
     tone: { calm: '차분하게', balanced: '균형 있게', vivid: '생동감 있게' },
     length: { short: '짧게', standard: '보통', long: '길게' },
-    opening: { direct: '핵심부터', contextual: '공감 상황부터', scene: '장면·이야기부터' },
+    opening: { auto: '전개 방식에 맞게 자동' },
     development: { explanatory: '설명형', information_sharing: '정보 공유형', problem_solution: '문제 해결형', experience_review: '경험·리뷰형', comparison: '비교·선택형', introduction: '소개·추천형' },
-    ending: { summary: '핵심 요약', judgment: '개인적 판단', next_step: '다음 행동 제안' }
+    ending: { auto: '전개 방식에 맞게 자동' }
   };
   return labels[group]?.[value] || fallback || value;
 }
@@ -46,9 +46,9 @@ function settingsNextWritingCaptureDraft() {
   voice.tone = settingsNextWritingValue('settings-next-writing-tone', 'balanced');
   profile.common.style_instruction = settingsNextWritingValue('settings-next-writing-instruction').trim();
   blog.length.preset = settingsNextWritingValue('settings-next-writing-length', 'standard');
-  blog.structure.opening = settingsNextWritingValue('settings-next-writing-opening', 'contextual');
+  blog.structure.opening = 'auto';
   blog.structure.development = settingsNextWritingValue('settings-next-writing-development', 'explanatory');
-  blog.structure.ending = settingsNextWritingValue('settings-next-writing-ending', 'judgment');
+  blog.structure.ending = 'auto';
   blog.image_plan.count_mode = settingsNextWritingValue('settings-next-writing-image-mode', 'auto');
   blog.image_plan.fixed_count = blog.image_plan.count_mode === 'fixed'
     ? Number(settingsNextWritingValue('settings-next-writing-image-count', '4'))
@@ -83,8 +83,7 @@ function settingsNextWritingRenderSummaries() {
   ].join(' · '));
   settingsNextSetText('settings-next-writing-structure-summary', [
     settingsNextWritingLabel('length', blog.length.preset),
-    settingsNextWritingLabel('development', blog.structure.development),
-    settingsNextWritingLabel('ending', blog.structure.ending)
+    settingsNextWritingLabel('development', blog.structure.development)
   ].join(' · '));
   const imageSummary = blog.image_plan.count_mode === 'fixed'
     ? `${blog.image_plan.fixed_count || 4}개로 지정`
@@ -164,9 +163,7 @@ function settingsNextWritingRender() {
   settingsNextWritingSetValue('settings-next-writing-tone', voice.tone);
   settingsNextWritingSetValue('settings-next-writing-instruction', profile.common.style_instruction);
   settingsNextWritingSetValue('settings-next-writing-length', blog.length.preset);
-  settingsNextWritingSetValue('settings-next-writing-opening', blog.structure.opening);
   settingsNextWritingSetValue('settings-next-writing-development', blog.structure.development);
-  settingsNextWritingSetValue('settings-next-writing-ending', blog.structure.ending);
   settingsNextWritingSetValue('settings-next-writing-image-mode', blog.image_plan.count_mode);
   settingsNextWritingSetValue('settings-next-writing-image-count', blog.image_plan.fixed_count || 4);
   const refs = blog.style_references || {};
@@ -297,9 +294,9 @@ async function settingsNextWritingAnalyzeReferences() {
     profile.channels.blog.style_references = result;
     profile.common.voice = settingsNextWritingClone(result.fingerprint.surface);
     profile.channels.blog.length.preset = result.fingerprint.settings.length_preset;
-    profile.channels.blog.structure.opening = result.fingerprint.settings.opening;
+    profile.channels.blog.structure.opening = 'auto';
     profile.channels.blog.structure.development = result.fingerprint.settings.development;
-    profile.channels.blog.structure.ending = result.fingerprint.settings.ending;
+    profile.channels.blog.structure.ending = 'auto';
     profile.channels.blog.structure.heading_density = result.fingerprint.settings.heading_density;
     settingsNextWritingRender();
     settingsNextWritingSyncDirty();

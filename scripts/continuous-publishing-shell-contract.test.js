@@ -215,9 +215,10 @@ test('Stage 8 distinguishes saved ideas, keeps queue editing in context, and reu
     assert.match(queueScript, /\/api\/v1\/continuous-publishing\/topics\/delete/);
     assert.match(queueScript, /blog_next_topic_defaults_v1/);
     assert.match(queueScript, /localStorage\.setItem/);
-    for (const field of ['length', 'opening', 'development', 'ending']) {
+    for (const field of ['length', 'development']) {
         assert.match(html, new RegExp(`id="blog-next-writing-${field}"`));
     }
+    assert.doesNotMatch(html, /blog-next-writing-opening|blog-next-writing-ending/);
     assert.match(html, /id="blog-next-writing-auto"[^>]*type="checkbox"/);
     assert.match(queueScript, /writingOverrides:\s*readBlogNextWritingOverrides\(\)/);
     assert.match(queueScript, /if \(!editing\) rememberBlogNextTopicDefaults\(\)/);

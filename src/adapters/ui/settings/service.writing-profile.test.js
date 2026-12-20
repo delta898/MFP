@@ -169,7 +169,7 @@ test('saved writing defaults become the profile used by blog generation', async 
     assert.match(generated.profile_prompt, /문어체/);
     assert.match(generated.profile_prompt, /평어/);
     assert.match(generated.profile_prompt, /약 2,200~2,800자/);
-    assert.match(generated.profile_prompt, /핵심 답변이나 결론부터/);
+    assert.match(generated.profile_prompt, /도입은 선택한 전개 방식/);
     assert.match(generated.profile_prompt, /체크리스트를 포함/);
 });
 
@@ -197,7 +197,7 @@ test('settings service analyzes reference drafts without persisting and deletion
             sample_text: { value: '참고', status: 'analyzed' }, blog_urls: [],
             fingerprint: {
                 surface: { writing_mode: 'written', speech_level: 'polite', tone: 'calm', information_density: 'balanced' },
-                settings: { length_preset: 'standard', opening: 'contextual', development: 'explanatory', ending: 'judgment', heading_density: 'balanced' },
+                settings: { length_preset: 'standard', opening: 'auto', development: 'explanatory', ending: 'auto', heading_density: 'balanced' },
                 summary: '분석 요약'
             },
             fingerprint_input_hash: 'hash',
@@ -214,7 +214,7 @@ test('settings service analyzes reference drafts without persisting and deletion
     custom.channels.blog.style_references.sample_text = { value: '참고', status: 'analyzed' };
     custom.channels.blog.style_references.fingerprint = {
         surface: { writing_mode: 'written', speech_level: 'polite', tone: 'calm', information_density: 'balanced' },
-        settings: { length_preset: 'standard', opening: 'contextual', development: 'explanatory', ending: 'judgment', heading_density: 'balanced' },
+        settings: { length_preset: 'standard', opening: 'auto', development: 'explanatory', ending: 'auto', heading_density: 'balanced' },
         structure: { opening_pattern: 'answer_first', section_flow: ['information'], paragraph_length: 'short', ending_pattern: 'short_summary' },
         voice: { sentence_rhythm: 'short', warmth: 'neutral', vocabulary: 'balanced', rhetorical_devices: [] },
         avoid: [], summary: '분석 요약'

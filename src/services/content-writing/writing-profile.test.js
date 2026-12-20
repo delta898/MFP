@@ -64,6 +64,22 @@ test('profile normalizer applies safe field defaults independently', () => {
     assert.equal(normalized.channels.shopping.additional_instruction, '배송 조건 우선');
 });
 
+test('legacy opening and ending choices normalize to automatic without changing other writing settings', () => {
+    const normalized = normalizeWritingProfile({
+        channels: {
+            blog: {
+                length: { preset: 'long' },
+                structure: { opening: 'scene', development: 'information_sharing', ending: 'next_step' }
+            }
+        }
+    });
+
+    assert.deepEqual(normalized.channels.blog.structure, {
+        opening: 'auto', development: 'information_sharing', ending: 'auto', heading_density: 'balanced'
+    });
+    assert.equal(normalized.channels.blog.length.preset, 'long');
+});
+
 test('development stays a closed set that accepts information sharing and keeps the explanatory default', () => {
     assert.deepEqual([...PROFILE_ENUMS.development], [
         'explanatory',
