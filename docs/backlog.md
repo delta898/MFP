@@ -235,6 +235,9 @@
    - Trends·RSS·카드뉴스 source, 쇼핑 FTC·CTA는 각각 글감 관리·카드뉴스·쇼핑커넥트가 소유한다.
    - 블로그 자동 공유와 카드뉴스 피드의 source 선택을 Naver ID·Blog ID 연결 목록과 WordPress 다중 연결에
      맞게 확장한다. 기존 RSS source 식별자, 중복 방지와 저장된 설정 호환성을 확인한 뒤 각 Beta 화면에 연결한다.
+   - Blog Beta Related Posts 후보 수집에 현재 포스팅 대상과 네이버/WordPress 연결 ID를 전달해 해당 연결의
+     글을 기준으로 선택한다. 원고에 확정된 Related Posts 링크는 대상 변경만으로 덮어쓰지 않고, 사용자가
+     다시 갱신할 때 새 연결 기준을 적용한다. 저장된 원고 링크와 수동 수정은 보존한다.
    - legacy 설정은 교체 전까지 동일 canonical 값을 읽는 호환 surface로 유지하며, 두 화면의 writable owner가
      생기지 않게 단계별로 제거한다.
 
