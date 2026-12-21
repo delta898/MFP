@@ -188,6 +188,7 @@ function createBlogPublishingApplication(options = {}) {
                 bytesBase64: asset.bytes.toString('base64')
             })),
             category: String(request.category || '').trim(),
+            ...(String(request.naverConnectionId || '').trim() ? { naverConnectionId: String(request.naverConnectionId).trim() } : {}),
             status,
             ...(status === 'schedule' ? { scheduleDate: String(request.scheduleDate || '') } : {}),
             ...(affiliateUrl ? { affiliateUrl } : {}),

@@ -110,22 +110,27 @@
               <div class="ui-settings-card-heading">
                 <div>
                   <h3>네이버 블로그</h3>
-                  <p>네이버 아이디로 이 기기에서 로그인합니다.</p>
+                  <p>네이버 ID로 이 기기에서 로그인합니다.</p>
                 </div>
                 <span class="ui-settings-card-heading-side"><button class="ui-text-action" type="button" data-help-guide-url="https://m.blog.naver.com/amadejjs/224364560786">로그인 방법 보기 <span aria-hidden="true">↗</span></button><span id="settings-next-naver-status" class="ui-status-badge" data-state="neutral" role="status">확인 중</span></span>
               </div>
-              <label class="ui-settings-field" for="settings-next-naver-id">
-                <span>네이버 아이디</span>
-                <input id="settings-next-naver-id" type="text" autocomplete="username" placeholder="네이버 아이디">
-              </label>
+              <input id="settings-next-naver-id" type="hidden" autocomplete="username">
               <p id="settings-next-naver-detail" class="ui-settings-card-detail">로그인 상태를 확인하고 있습니다.</p>
-              <p id="settings-next-naver-feedback" class="ui-settings-card-feedback" role="status" aria-live="polite"></p>
-              <div class="ui-settings-card-footer">
-                <div class="settings-next-completion-group">
-                  <button id="settings-next-naver-logout" class="ghost ui-danger-action" type="button" hidden>로그아웃</button>
-                  <button id="settings-next-naver-login" class="primary" type="submit">로그인</button>
+              <section class="settings-next-naver-connections" aria-label="네이버 블로그 연결 목록">
+                <div class="settings-next-naver-add-row">
+                  <div class="ui-settings-field-grid">
+                    <label class="ui-settings-field" for="settings-next-naver-new-user-id"><span>네이버 ID</span><input id="settings-next-naver-new-user-id" type="text" autocomplete="off" placeholder="네이버 로그인 ID"></label>
+                    <label class="ui-settings-field" for="settings-next-naver-new-blog-id"><span>블로그 ID</span><input id="settings-next-naver-new-blog-id" type="text" autocomplete="off" placeholder="블로그 주소의 ID"></label>
+                  </div>
+                  <button id="settings-next-naver-add" class="secondary" type="button">연결 추가</button>
                 </div>
-              </div>
+                <div class="ui-settings-card-footer">
+                  <span id="settings-next-naver-limit" class="ui-settings-card-detail"></span>
+                </div>
+                <div id="settings-next-naver-connections" class="settings-next-naver-connection-list" aria-live="polite"></div>
+                <div class="ui-settings-card-footer settings-next-naver-save-row"><button id="settings-next-naver-save-connections" class="primary" type="button">연결 설정 저장</button></div>
+              </section>
+              <p id="settings-next-naver-feedback" class="ui-settings-card-feedback" role="status" aria-live="polite"></p>
             </form>
 
             <form class="ui-settings-card" id="settings-next-wordpress-form" aria-busy="false" tabindex="-1">

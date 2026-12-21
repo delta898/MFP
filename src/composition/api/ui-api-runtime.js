@@ -52,6 +52,9 @@ function createUiApiRuntime(deps = {}) {
         getNaverLoginState,
         setNaverLoginState,
         runNaverLoginFlowForUi,
+        getNaverConnectionLoginStatus,
+        startNaverConnectionLogin,
+        logoutNaverConnection,
         parseBase64ImagePayload,
         resolveWritableConfigPath,
         tryResolveReadableConfigSource,
@@ -265,6 +268,7 @@ function createUiApiRuntime(deps = {}) {
                 fs,
                 path,
                 CONFIG,
+                License,
                 DEFAULT_HOST,
                 DEFAULT_PORT,
                 SHOPPING_IMAGE_SLOT_MAP,
@@ -507,7 +511,10 @@ function createUiApiRuntime(deps = {}) {
             getNaverLoginStatus,
             getNaverLoginState,
             setNaverLoginState,
-            runNaverLoginFlowForUi
+            runNaverLoginFlowForUi,
+            getNaverConnectionLoginStatus,
+            startNaverConnectionLogin,
+            logoutNaverConnection
         };
 
         const configDeps = {

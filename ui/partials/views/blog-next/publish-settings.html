@@ -18,14 +18,22 @@
         <input id="blog-next-target-site-hosting" name="blog-next-publish-target" data-draft-field="target-site-hosting" type="radio" value="site-hosting" aria-label="사이트" disabled>
         사이트
       </label>
-      <span class="ui-select-shell blog-next-site-hosting-inline" id="blog-next-site-hosting-field" aria-label="포스팅할 사이트">
-        <select id="blog-next-site-hosting-select" aria-label="포스팅할 사이트" aria-describedby="blog-next-site-hosting-message" disabled>
-          <option value="" selected>사이트를 선택하세요</option>
-        </select>
-      </span>
-      <button class="ui-refresh-action-icon blog-next-site-hosting-refresh" id="blog-next-site-hosting-retry" type="button" aria-label="사이트 목록 새로고침" title="사이트 목록 새로고침" aria-busy="false" disabled>
-        <svg aria-hidden="true"><use href="#ui-icon-refresh"></use></svg>
-      </button>
+      <div class="blog-next-target-picker" id="blog-next-target-picker">
+        <span class="ui-select-shell blog-next-target-picker-select-shell">
+          <select id="blog-next-destination-select" data-blog-next-setting-key="blog-next-destination-select" aria-label="포스팅 대상 선택"></select>
+        </span>
+        <button class="ui-refresh-action-icon blog-next-site-hosting-refresh" id="blog-next-site-hosting-retry" type="button" aria-label="사이트 목록 새로고침" title="사이트 목록 새로고침" aria-busy="false" disabled hidden>
+          <svg aria-hidden="true"><use href="#ui-icon-refresh"></use></svg>
+        </button>
+      </div>
+      <div class="blog-next-target-picker-backing" hidden aria-hidden="true">
+        <select id="blog-next-naver-connection-select" tabindex="-1"></select>
+        <span class="ui-select-shell blog-next-site-hosting-inline" id="blog-next-site-hosting-field">
+            <select id="blog-next-site-hosting-select" aria-label="포스팅할 사이트" aria-describedby="blog-next-site-hosting-message" disabled>
+              <option value="" selected>사이트를 선택하세요</option>
+            </select>
+        </span>
+      </div>
     </fieldset>
     <small class="blog-next-site-hosting-status" id="blog-next-site-hosting-message" role="status" aria-live="polite"></small>
     <div class="blog-next-field blog-next-category-field" id="blog-next-category-field">

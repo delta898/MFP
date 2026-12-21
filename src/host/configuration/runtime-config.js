@@ -258,6 +258,7 @@ const CONFIG = {
     LISTEN_HOST: structuredConfig.general?.listen_host || '127.0.0.1',
     LISTEN_PORT: structuredConfig.general?.listen_port || 4577,
     WORKSPACE_DIR: resolvedWorkspaceDir || DefaultRuntimePaths.WORKSPACE_DIR,
+    platforms: structuredConfig.platforms,
     LICENSE_KEY: productionLicenseEnvironmentOverride || licenseKeyInfo.value || '',
     LICENSE_KEY_FILE_PATH: resolvedLicenseKeyPath,
     LICENSE_KEY_USES_ENV_OVERRIDE: Boolean(productionLicenseEnvironmentOverride),

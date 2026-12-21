@@ -612,10 +612,9 @@ async function publishBlogNextDraft(type) {
   let settings = readBlogNextDraftSettings(type);
   let siteHostingTarget = isBlogNextSiteHostingTarget(type);
   const focusSitePicker = () => {
-    const picker = getBlogNextSettingsElement('blog-next-site-hosting-select');
+    const picker = getBlogNextSettingsElement('blog-next-destination-select');
     const disclosure = picker?.closest('details');
     if (disclosure) disclosure.open = true;
-    getBlogNextSettingsElement('blog-next-site-hosting-field').hidden = false;
     picker?.focus();
   };
   if (siteHostingTarget) {

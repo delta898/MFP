@@ -32,7 +32,27 @@ const naverAuthConfiguration = Object.freeze({
     writeUrl: CONFIG.WRITE_URL,
     browserChannel: CONFIG.BROWSER_CHANNEL
 });
-const checkAuthSessionValid = (options = {}) => NaverAuthSession.checkAuthSessionValid({ ...naverAuthConfiguration, ...options });
+const checkAuthSessionValid = (options = {}) => {
+    const connectionId = String(options.connectionId || CONFIG.platforms?.naver?.default_connection_id || '').trim();
+    const connection = connectionId
+        ? CONFIG.platforms?.naver?.connections?.find((item) => item.id === connectionId)
+        : null;
+    if (connectionId && !connection) {
+        return Promise.resolve({ ok: false, reason: 'connection_not_found', message: '네이버 연결을 찾을 수 없습니다.' });
+    }
+    const connectionAuth = connection?.legacy === true
+        ? { authPath: CONFIG.AUTH_FILE_PATH, naverId: connection.userId, writeUrl: CONFIG.WRITE_URL || `https://blog.naver.com/${connection.blogId}/postwrite` }
+        : connection
+            ? {
+                authPath: path.join(path.dirname(CONFIG.AUTH_FILE_PATH), `naver_auth_${connection.id}.json`),
+                naverId: connection.userId,
+                writeUrl: `https://blog.naver.com/${connection.blogId}/postwrite`
+            }
+            : {};
+    const forwarded = { ...options };
+    delete forwarded.connectionId;
+    return NaverAuthSession.checkAuthSessionValid({ ...naverAuthConfiguration, ...connectionAuth, ...forwarded });
+};
 const peekAuthSessionState = (options = {}) => NaverAuthSession.peekAuthSessionState({ ...naverAuthConfiguration, ...options });
 const clearAuthSession = (options = {}) => NaverAuthSession.clearAuthSession({ ...naverAuthConfiguration, ...options });
 const { createPlatformWorkspaceResolver } = require('../adapters/storage/workspaces/platform-workspace');
@@ -242,7 +262,10 @@ const {
     checkNaverSessionForUi,
     peekNaverSessionForUi,
     logoutNaverSessionForUi,
-    runNaverLoginFlowForUi
+    runNaverLoginFlowForUi,
+    getNaverConnectionLoginStatus,
+    startNaverConnectionLogin,
+    logoutNaverConnection
 } = uiSessionRuntime;
 const uiHttpUtils = createUiHttpUtils({
     fs,
@@ -1035,6 +1058,9 @@ const uiApiRouteRuntime = createUiApiRuntime({
     getNaverLoginState,
     setNaverLoginState,
     runNaverLoginFlowForUi,
+    getNaverConnectionLoginStatus,
+    startNaverConnectionLogin,
+    logoutNaverConnection,
     parseBase64ImagePayload,
     resolveWritableConfigPath,
     tryResolveReadableConfigSource,

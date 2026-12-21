@@ -20,6 +20,8 @@ function createHarness() {
             async getCoreConnectionSettings() {
                 return { fields: {} };
             },
+            async getNaverConnectionSettings() { return { connections: [], connectionLimit: 1 }; },
+            async saveNaverConnectionSettings(body) { calls.push(body); return { connections: body.connections, connectionLimit: 1 }; },
             async getAiRoleSettings() {
                 return { fields: {} };
             },
@@ -85,6 +87,16 @@ test('core connections route accepts scoped POST requests', async () => {
     }), true);
     assert.deepEqual(harness.calls, [requestBody]);
     assert.deepEqual(harness.responses[0].data, { scope: 'naver' });
+});
+
+test('Naver connections route exposes local catalog reads and saves', async () => {
+    const harness = createHarness();
+    const body = { defaultConnectionId: 'naver-one', connections: [{ id: 'naver-one', userId: 'one', blogId: 'one' }] };
+    await harness.handler({ pathname: '/api/v1/settings/naver-connections', method: 'GET', requestId: 'naver-get' });
+    assert.equal(harness.responses[0].data.connectionLimit, 1);
+    await harness.handler({ pathname: '/api/v1/settings/naver-connections', method: 'PUT', requestId: 'naver-put', requestBody: body });
+    assert.deepEqual(harness.calls, [body]);
+    assert.deepEqual(harness.responses[1].data.connections, body.connections);
 });
 
 test('optional services route exposes safe reads and scoped connection actions', async () => {

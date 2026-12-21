@@ -3,6 +3,7 @@ const BLOG_NEXT_PUBLISHING_DEFAULTS_STORAGE_KEY = 'blog_next_publishing_defaults
 const blogNextPublishSettingsByTarget = new Map();
 const blogNextPersistentPublishSettingsByTarget = new Map();
 let blogNextPersistentPublishingDefaults = null;
+let blogNextNaverConnectionsLoaded = false;
 try {
   const savedPublishSettings = JSON.parse(sessionStorage.getItem(BLOG_NEXT_PUBLISH_SETTINGS_SESSION_KEY) || '{}');
   if (savedPublishSettings && typeof savedPublishSettings === 'object' && !Array.isArray(savedPublishSettings)) {
@@ -11,7 +12,8 @@ try {
       blogNextPublishSettingsByTarget.set(key, {
         category: String(value.category || ''),
         postStatus: ['publish', 'draft', 'schedule'].includes(value.postStatus) ? value.postStatus : 'publish',
-        scheduleDate: String(value.scheduleDate || '')
+        scheduleDate: String(value.scheduleDate || ''),
+        naverConnectionId: String(value.naverConnectionId || '')
       });
     });
   }
@@ -29,14 +31,16 @@ try {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return;
       blogNextPersistentPublishSettingsByTarget.set(key, {
         category: String(value.category || ''),
-        postStatus: ['publish', 'draft', 'schedule'].includes(value.postStatus) ? value.postStatus : 'publish'
+        postStatus: ['publish', 'draft', 'schedule'].includes(value.postStatus) ? value.postStatus : 'publish',
+        naverConnectionId: String(value.naverConnectionId || '')
       });
     });
     blogNextPersistentPublishingDefaults = {
       targets: [...new Set(targets)],
       siteProjectId: String(savedDefaults.siteProjectId || ''),
       siteId: String(savedDefaults.siteId || ''),
-      headless: savedDefaults.headless !== false
+      headless: savedDefaults.headless !== false,
+      naverConnectionId: String(savedDefaults.naverConnectionId || '')
     };
   }
 } catch (_error) {
@@ -56,7 +60,8 @@ function persistBlogNextPublishingDefaults(type = 'ai', { clearMissingSite = fal
     targets,
     siteProjectId: siteOption?.dataset.projectId || (clearMissingSite ? '' : blogNextPersistentPublishingDefaults?.siteProjectId || ''),
     siteId: siteOption?.dataset.siteId || (clearMissingSite ? '' : blogNextPersistentPublishingDefaults?.siteId || ''),
-    headless: getBlogNextSettingsElement('blog-next-runner-headless')?.checked !== false
+    headless: getBlogNextSettingsElement('blog-next-runner-headless')?.checked !== false,
+    naverConnectionId: getBlogNextSettingsElement('blog-next-naver-connection-select')?.value || ''
   };
   try {
     localStorage.setItem(BLOG_NEXT_PUBLISHING_DEFAULTS_STORAGE_KEY, JSON.stringify({
@@ -79,6 +84,10 @@ function applyBlogNextPublishingDefaults() {
   if (siteHosting) siteHosting.checked = targets.includes('site-hosting');
   const headless = getBlogNextSettingsElement('blog-next-runner-headless');
   if (headless) headless.checked = blogNextPersistentPublishingDefaults.headless;
+  const naverConnection = getBlogNextSettingsElement('blog-next-naver-connection-select');
+  if (naverConnection && [...naverConnection.options].some((option) => option.value === blogNextPersistentPublishingDefaults.naverConnectionId)) {
+    naverConnection.value = blogNextPersistentPublishingDefaults.naverConnectionId;
+  }
   if (typeof syncBlogNextDraftProviderFields === 'function') syncBlogNextDraftProviderFields('ai');
 }
 
@@ -89,7 +98,8 @@ function beginBlogNextTopicEditingSettingsContext() {
   }
   const controls = ['blog-next-target-naver', 'blog-next-target-wordpress', 'blog-next-target-site-hosting',
     'blog-next-site-hosting-select', 'blog-next-category', 'blog-next-naver-category', 'blog-next-wordpress-category',
-    'blog-next-vault-folder-select', 'blog-next-post-status', 'blog-next-schedule-date', 'blog-next-runner-headless'];
+    'blog-next-vault-folder-select', 'blog-next-post-status', 'blog-next-schedule-date', 'blog-next-runner-headless',
+    'blog-next-naver-connection-select'];
   const values = {};
   controls.forEach((id) => {
     const element = document.getElementById(id);
@@ -153,6 +163,7 @@ function readBlogNextDraftSettings(type) {
       && vaultFolder.selectedOptions?.[0]?.value
       ? vaultFolder.value : '',
     naverCategory: targets.includes('naver') ? getBlogNextSettingsElement('blog-next-category')?.value?.trim() || '' : '',
+    naverConnectionId: targets.includes('naver') ? getBlogNextSettingsElement('blog-next-naver-connection-select')?.value || '' : '',
     wordpressCategory: targets.includes('wordpress') ? getBlogNextSettingsElement('blog-next-category')?.value?.trim() || '' : '',
     postStatus: blogNextDraftField(type, 'post-status')?.value || 'publish',
     scheduleDate: blogNextDraftField(type, 'schedule-date')?.value || '',
@@ -195,6 +206,7 @@ function captureBlogNextPublishingTargetSettings(type) {
   const category = getBlogNextSettingsElement('blog-next-category');
   const status = blogNextDraftField(type, 'post-status');
   const scheduleDate = blogNextDraftField(type, 'schedule-date');
+  const naverConnection = getBlogNextSettingsElement('blog-next-naver-connection-select');
   const current = blogNextPublishSettingsByTarget.get(blogNextActivePublishSettingsKey) || {};
   const captured = {
     ...current,
@@ -203,13 +215,15 @@ function captureBlogNextPublishingTargetSettings(type) {
         ? getBlogNextVaultFolderValue() || current.category || '' : getBlogNextSiteCategoryValue())
       : category?.value || '',
     postStatus: status?.value || 'publish',
-    scheduleDate: scheduleDate?.value || ''
+    scheduleDate: scheduleDate?.value || '',
+    naverConnectionId: naverConnection?.value || current.naverConnectionId || ''
   };
   blogNextPublishSettingsByTarget.set(blogNextActivePublishSettingsKey, captured);
   if (!blogNextTopicEditingSettingsContext && !(typeof blogNextEditingRowIndex !== 'undefined' && blogNextEditingRowIndex !== null)) {
     blogNextPersistentPublishSettingsByTarget.set(blogNextActivePublishSettingsKey, {
       category: captured.category,
-      postStatus: captured.postStatus
+      postStatus: captured.postStatus,
+      naverConnectionId: captured.naverConnectionId
     });
   }
   try {
@@ -244,6 +258,7 @@ function syncBlogNextPublishingTargetSettings(type, { force = false, restoreStor
   const vaultSelect = getBlogNextSettingsElement('blog-next-vault-folder-select');
   const status = blogNextDraftField(type, 'post-status');
   const scheduleDate = blogNextDraftField(type, 'schedule-date');
+  const naverConnection = getBlogNextSettingsElement('blog-next-naver-connection-select');
   const target = nextKey.startsWith('site-hosting:') ? 'site-hosting' : nextKey;
   const legacyCategory = target === 'naver' ? 'blog-next-naver-category'
     : target === 'wordpress' ? 'blog-next-wordpress-category' : '';
@@ -306,6 +321,10 @@ function syncBlogNextPublishingTargetSettings(type, { force = false, restoreStor
   const liveStatus = validStatuses.includes(status?.value) ? status.value : '';
   const desiredStatus = liveStatus || stored?.postStatus || 'publish';
   if (status) status.value = validStatuses.includes(desiredStatus) ? desiredStatus : 'publish';
+  if (target === 'naver' && naverConnection) {
+    const desiredConnectionId = stored?.naverConnectionId || blogNextPersistentPublishingDefaults?.naverConnectionId || '';
+    if ([...naverConnection.options].some((option) => option.value === desiredConnectionId)) naverConnection.value = desiredConnectionId;
+  }
   if (scheduleDate) scheduleDate.value = stored?.scheduleDate || (target === 'naver' && !blogNextActivePublishSettingsKey ? scheduleDate.value : '');
   blogNextActivePublishSettingsKey = nextKey;
   if (stored) {
@@ -315,7 +334,8 @@ function syncBlogNextPublishingTargetSettings(type, { force = false, restoreStor
     if (!blogNextTopicEditingSettingsContext && !(typeof blogNextEditingRowIndex !== 'undefined' && blogNextEditingRowIndex !== null)) {
       blogNextPersistentPublishSettingsByTarget.set(nextKey, {
         category: stored.category,
-        postStatus: stored.postStatus
+        postStatus: stored.postStatus,
+        naverConnectionId: stored.naverConnectionId || ''
       });
     }
     persistBlogNextPublishingDefaults(type);
@@ -646,16 +666,18 @@ function syncBlogNextDraftProviderFields(type) {
   const siteHostingOption = getBlogNextSettingsElement('blog-next-target-site-hosting-option');
   if (siteHostingOption) siteHostingOption.hidden = false;
   const siteSelected = blogNextDraftField(type, 'target-site-hosting')?.checked === true;
+  const naverSelected = blogNextDraftField(type, 'target-naver')?.checked === true;
+  const wordpressSelected = blogNextDraftField(type, 'target-wordpress')?.checked === true;
   const siteSelect = getBlogNextSettingsElement('blog-next-site-hosting-select');
   const siteRefresh = getBlogNextSettingsElement('blog-next-site-hosting-retry');
   if (siteSelect) siteSelect.required = siteSelected;
   if (siteRefresh) {
     const loading = siteRefresh.getAttribute('aria-busy') === 'true';
+    siteRefresh.hidden = !siteSelected;
     siteRefresh.disabled = loading || !siteSelected;
   }
-  const naverSelected = blogNextDraftField(type, 'target-naver')?.checked === true;
-  const wordpressSelected = blogNextDraftField(type, 'target-wordpress')?.checked === true;
   syncBlogNextPublishingTargetSettings(type);
+  syncBlogNextDestinationPicker(type);
   settings.querySelectorAll('[data-draft-provider-field]').forEach((field) => {
     const active = field.dataset.draftProviderField === 'naver' ? naverSelected : wordpressSelected;
     field.dataset.dependencyActive = String(active);
@@ -678,4 +700,52 @@ function syncBlogNextDraftProviderFields(type) {
   if (scheduleOption && siteActive) scheduleOption.disabled = true;
   syncBlogNextDraftSettingsSummary(type);
   syncBlogNextSiteHostingOptions(type);
+}
+
+function syncBlogNextDestinationPicker(type = 'ai') {
+  const destinationSelect = getBlogNextSettingsElement('blog-next-destination-select');
+  if (!destinationSelect) return;
+  const naverSelected = blogNextDraftField(type, 'target-naver')?.checked === true;
+  const wordpressSelected = blogNextDraftField(type, 'target-wordpress')?.checked === true;
+  const siteSelected = blogNextDraftField(type, 'target-site-hosting')?.checked === true;
+  const backingSelect = naverSelected
+    ? getBlogNextSettingsElement('blog-next-naver-connection-select')
+    : siteSelected ? getBlogNextSettingsElement('blog-next-site-hosting-select') : null;
+  if (backingSelect) {
+    destinationSelect.replaceChildren(...Array.from(backingSelect.options, (option) => option.cloneNode(true)));
+    destinationSelect.value = backingSelect.value;
+    destinationSelect.disabled = backingSelect.disabled;
+  } else if (wordpressSelected) {
+    destinationSelect.replaceChildren(new Option('설정된 워드프레스 사이트', 'wordpress-default'));
+    destinationSelect.value = 'wordpress-default';
+    destinationSelect.disabled = false;
+  } else {
+    destinationSelect.replaceChildren(new Option('대상을 선택하세요', '', true, true));
+    destinationSelect.disabled = true;
+  }
+}
+
+async function loadBlogNextNaverConnections() {
+  if (blogNextNaverConnectionsLoaded) return;
+  blogNextNaverConnectionsLoaded = true;
+  const select = getBlogNextSettingsElement('blog-next-naver-connection-select');
+  if (!select) return;
+  try {
+    const data = await fetchJson('/api/v1/settings/naver-connections');
+    select.replaceChildren();
+    const connections = Array.isArray(data.connections) ? data.connections : [];
+    connections.forEach((connection) => {
+      const option = new Option(connection.label || connection.blogId, connection.id);
+      option.disabled = connection.active === false;
+      select.add(option);
+    });
+    const preferred = blogNextPersistentPublishingDefaults?.naverConnectionId || data.defaultConnectionId || '';
+    if ([...select.options].some((option) => option.value === preferred)) select.value = preferred;
+    if (!connections.some((connection) => connection.active !== false)) select.disabled = true;
+    syncBlogNextDestinationPicker('ai');
+  } catch (_error) {
+    select.replaceChildren(new Option('네이버 연결을 불러오지 못했습니다.', '', true, true));
+    select.disabled = true;
+    syncBlogNextDestinationPicker('ai');
+  }
 }

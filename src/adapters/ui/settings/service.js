@@ -172,7 +172,8 @@ function createSettingsService(deps = {}) {
         aiGateway = null,
         codexRuntime = null,
         connectionVerification,
-        modelConfiguration
+        modelConfiguration,
+        License
     } = deps;
     if (!modelConfiguration) throw new TypeError('Settings service requires the AI model configuration service.');
     const {
@@ -279,7 +280,13 @@ function createSettingsService(deps = {}) {
     const coreConnectionsApplication = createSettingsCoreConnectionsApplication({
         config: CONFIG || {},
         configRepository: settingsConfigRepository,
-        buildMajorSettings
+        buildMajorSettings,
+        async getNaverConnectionLimit() {
+            if (!License?.checkLicenseStatus) return 1;
+            const status = await License.checkLicenseStatus({ quiet: true });
+            const limit = Number(status?.publishingConnectionLimits?.naver_blog);
+            return Number.isInteger(limit) && limit > 0 ? limit : 1;
+        }
     });
 
     const snsDistributionSettingsApplication = createSnsDistributionSettingsApplication({
@@ -422,6 +429,14 @@ function createSettingsService(deps = {}) {
 
         async getCoreConnectionSettings() {
             return coreConnectionsApplication.getSettings();
+        },
+
+        async getNaverConnectionSettings() {
+            return coreConnectionsApplication.getNaverConnectionSettings();
+        },
+
+        async saveNaverConnectionSettings(requestBody = {}) {
+            return coreConnectionsApplication.saveNaverConnectionSettings(requestBody);
         },
 
         async getAiRoleSettings() {

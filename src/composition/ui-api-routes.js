@@ -89,6 +89,9 @@ function createProductApiRouteHandler(deps = {}) {
         getNaverLoginState: deps.getNaverLoginState,
         setNaverLoginState: deps.setNaverLoginState,
         runNaverLoginFlowForUi: deps.runNaverLoginFlowForUi,
+        getNaverConnectionLoginStatus: deps.getNaverConnectionLoginStatus,
+        startNaverConnectionLogin: deps.startNaverConnectionLogin,
+        logoutNaverConnection: deps.logoutNaverConnection,
         blogPublishingApplication: deps.blogPublishingApplication,
         CONFIG: deps.CONFIG,
         recordWordPressVerification

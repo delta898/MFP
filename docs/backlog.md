@@ -233,6 +233,8 @@
      이관 완료했으며, 이미지 최적화는 기본 최적화·실패 시 원본 fallback으로 제공하고 설정 control을 만들지 않는다.
    - 블로그·쇼핑·SNS 자동 발행과 Buffer 발행 대상은 각 실제 기능의 자동화/발행 화면으로 옮긴다.
    - Trends·RSS·카드뉴스 source, 쇼핑 FTC·CTA는 각각 글감 관리·카드뉴스·쇼핑커넥트가 소유한다.
+   - 블로그 자동 공유와 카드뉴스 피드의 source 선택을 Naver ID·Blog ID 연결 목록과 WordPress 다중 연결에
+     맞게 확장한다. 기존 RSS source 식별자, 중복 방지와 저장된 설정 호환성을 확인한 뒤 각 Beta 화면에 연결한다.
    - legacy 설정은 교체 전까지 동일 canonical 값을 읽는 호환 surface로 유지하며, 두 화면의 writable owner가
      생기지 않게 단계별로 제거한다.
 

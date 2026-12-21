@@ -284,7 +284,7 @@ function createBlogManualPublishingApplication(deps = {}) {
         try {
             throwIfCanceled(signal);
             if (targets.includes('naver')) {
-                const session = await checkAuthSessionValid();
+                const session = await checkAuthSessionValid({ connectionId: context.naverConnectionId || '' });
                 throwIfCanceled(signal);
                 if (!session.ok) {
                     return {
@@ -299,6 +299,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                 const naverTopic = {
                     ...context,
                     category: context.naverCategory || context.category || '',
+                    naverConnectionId: context.naverConnectionId || '',
                     use_external_ref: context.useExternalRef,
                     content_guide: {
                         additional_instructions: context.instruction || '',
@@ -452,6 +453,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                 const naverRes = await publishNaver(results.naver.targetDir, {
                     headless,
                     category: context.naverCategory || context.category || '',
+                    naverConnectionId: context.naverConnectionId || '',
                     postStatus: context.postStatus || 'publish',
                     scheduleDate: context.scheduleDate || '',
                     isLast: options.isLast === true,
@@ -599,7 +601,7 @@ function createBlogManualPublishingApplication(deps = {}) {
         const imageGenerationFinal = session.imageGenerationRequested === true;
 
         if (selectedTargets.includes('naver')) {
-            const sessionCheck = await checkAuthSessionValid();
+            const sessionCheck = await checkAuthSessionValid({ connectionId: requestBody?.naverConnectionId || '' });
             if (!sessionCheck.ok) {
                 return {
                     success: false,
@@ -628,6 +630,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                 const naverRes = await publishNaver(session.targetDirs.naver, {
                     headless,
                     category: requestBody?.naverCategory || '',
+                    naverConnectionId: requestBody?.naverConnectionId || '',
                     postStatus,
                     scheduleDate,
                     isLast: !selectedTargets.includes('wordpress')
@@ -1027,6 +1030,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                 },
                 category: requestBody?.category || '',
                 naverCategory: requestBody?.naverCategory || '',
+                naverConnectionId: requestBody?.naverConnectionId || '',
                 wordpressCategory: requestBody?.wordpressCategory || '',
                 postStatus,
                 scheduleDate,
@@ -1489,6 +1493,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                 const naverRes = await publishNaver(workspace.tempDir, {
                     headless,
                     category: requestBody?.naverCategory || '',
+                    naverConnectionId: requestBody?.naverConnectionId || '',
                     postStatus,
                     scheduleDate,
                     isLast: !targets.includes('wordpress'),

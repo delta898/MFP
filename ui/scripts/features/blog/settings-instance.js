@@ -72,6 +72,18 @@ function bindBlogNextEditorSettingsInstance(editor) {
   editor.dataset.settingsBound = 'true';
   const onChange = (event) => {
     const id = event.target?.dataset.blogNextSettingKey || '';
+    if (id === 'blog-next-destination-select') {
+      const destination = event.target;
+      const naverSelected = getBlogNextSettingsElement('blog-next-target-naver')?.checked === true;
+      const siteSelected = getBlogNextSettingsElement('blog-next-target-site-hosting')?.checked === true;
+      const backingSelect = naverSelected
+        ? getBlogNextSettingsElement('blog-next-naver-connection-select')
+        : siteSelected ? getBlogNextSettingsElement('blog-next-site-hosting-select') : null;
+      if (backingSelect && !destination.disabled) {
+        backingSelect.value = destination.value;
+        backingSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
     if (id === 'blog-next-writing-auto') syncBlogNextWritingAutoState();
     if (['blog-next-target-naver', 'blog-next-target-wordpress', 'blog-next-target-site-hosting'].includes(id)) {
       syncBlogNextProviderDependentFields();

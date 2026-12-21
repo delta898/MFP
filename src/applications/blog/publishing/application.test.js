@@ -172,6 +172,7 @@ test('Naver publishing prepares typed Markdown blocks and WebP assets before cal
     const result = await app.publishNaver(directory, {
         postStatus: 'publish',
         category: 'Travel',
+        naverConnectionId: 'naver-account-two',
         signal,
         onProgress(event) { progress.push(event); }
     });
@@ -188,6 +189,7 @@ test('Naver publishing prepares typed Markdown blocks and WebP assets before cal
     assert.equal(published.request.assets[0].mimeType, 'image/webp');
     assert.equal(Buffer.from(published.request.assets[0].bytesBase64, 'base64').toString(), 'webp:pixels');
     assert.equal(published.request.category, 'Travel');
+    assert.equal(published.request.naverConnectionId, 'naver-account-two');
     assert.equal(published.context.signal, signal);
     published.context.reportProgress({ phase: 'working', stage: 'body', current: 1, total: 4 });
     assert.deepEqual(progress, [{ stage: 'body', current: 1, total: 4, postStatus: 'publish' }]);

@@ -1,7 +1,9 @@
 'use strict';
 
 const fsDefault = require('node:fs');
+const path = require('node:path');
 const NaverPublishingDefaults = require('../adapters/naver/publishing-defaults');
+const { normalizeConnectionCatalog, resolveConnection, createLegacyNaverConnection } = require('../services/publishing-connections/connection-catalog');
 const { getDefaultRuntimePaths } = require('../host/configuration/default-runtime-paths');
 const { createNaverPublisherAdapter } = require('../adapters/plugins/naver-publisher');
 const { createCorePluginRegistry } = require('./core-plugin-registry');
@@ -19,16 +21,38 @@ function createNaverPublishingSystem(options = {}) {
     const BrowserLauncher = options.BrowserLauncher || require('../utilities/browser/browser-launcher');
     const AuthSession = options.AuthSession || require('../adapters/naver/auth-session');
     const fs = options.fs || fsDefault;
+    function resolveNaverTarget(connectionId = '') {
+        const raw = CONFIG.platforms?.naver || {};
+        const catalog = normalizeConnectionCatalog({
+            connections: raw.connections,
+            defaultConnectionId: raw.default_connection_id || raw.defaultConnectionId
+        });
+        if (catalog.connections.length) return resolveConnection(catalog, connectionId);
+        const legacy = createLegacyNaverConnection(CONFIG.NAVER_ID);
+        if (!legacy || (connectionId && connectionId !== legacy.id)) {
+            const error = new Error('선택한 네이버 연결을 찾을 수 없습니다. 설정을 새로고침해 주세요.');
+            error.code = 'PUBLISH_CONNECTION_NOT_FOUND';
+            throw error;
+        }
+        return legacy;
+    }
+    function resolveNaverAuthPath(target) {
+        const legacyPath = String(CONFIG.AUTH_FILE_PATH || defaultRuntimePaths.AUTH_FILE_PATH).trim();
+        if (!target?.id || target.legacy) return legacyPath;
+        return path.join(path.dirname(legacyPath), `naver_auth_${target.id}.json`);
+    }
     const dependencies = options.pluginDependencies || {};
     const suppliedNaverDependencies = dependencies['naver-publisher'] || {};
     const pluginDependencies = {
         ...dependencies,
         'naver-publisher': {
-            getSettings: suppliedNaverDependencies.getSettings || (() => {
+            getSettings: suppliedNaverDependencies.getSettings || ((input = {}) => {
+                const target = resolveNaverTarget(input.naverConnectionId);
                 const speed = String(CONFIG.TYPING_SPEED || 'NORMAL').trim().toUpperCase();
                 const preset = NaverPublishingDefaults.TYPING_PRESETS[speed] || NaverPublishingDefaults.TYPING_PRESETS.NORMAL;
                 return {
-                    writeUrl: CONFIG.WRITE_URL || `https://blog.naver.com/${CONFIG.NAVER_ID}/postwrite`,
+                    writeUrl: target.legacy === true && target.blogId === String(CONFIG.NAVER_ID || '').trim() && CONFIG.WRITE_URL
+                        ? CONFIG.WRITE_URL : `https://blog.naver.com/${target.blogId}/postwrite`,
                     headless: CONFIG.HEADLESS,
                     editorReadyTimeoutMs: 45000,
                     waitUploadMs: CONFIG.WAIT_UPLOAD || NaverPublishingDefaults.WAIT.UPLOAD,
@@ -38,8 +62,9 @@ function createNaverPublishingSystem(options = {}) {
                     closeDelaySeconds: Number.parseInt(CONFIG.CLOSE_DELAY_SECONDS, 10) || 10
                 };
             }),
-            createAuthenticatedNaverSession: suppliedNaverDependencies.createAuthenticatedNaverSession || (async ({ headless, signal }) => {
-                const authPath = String(CONFIG.AUTH_FILE_PATH || defaultRuntimePaths.AUTH_FILE_PATH).trim();
+            createAuthenticatedNaverSession: suppliedNaverDependencies.createAuthenticatedNaverSession || (async ({ headless, signal, connectionId }) => {
+                const target = resolveNaverTarget(connectionId);
+                const authPath = resolveNaverAuthPath(target);
                 if (!authPath || !fs.existsSync(authPath)) {
                     const error = new Error('네이버 로그인 세션 파일을 찾을 수 없습니다. 설정에서 다시 로그인해 주세요.');
                     error.code = 'NAVER_SESSION_MISSING';
@@ -114,7 +139,8 @@ function createNaverPublishingSystem(options = {}) {
         corePluginRegistry: registry,
         corePluginRuntime: runtime,
         pluginHost: runtime.host,
-        publisher
+        publisher,
+        resolveNaverTarget
     });
 }
 

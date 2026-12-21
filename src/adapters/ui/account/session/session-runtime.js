@@ -1,3 +1,7 @@
+const path = require('node:path');
+const fs = require('node:fs');
+const { createLegacyNaverConnection } = require('../../../../services/publishing-connections/connection-catalog');
+
 function createUiSessionRuntime(deps = {}) {
     const {
         CONFIG,
@@ -20,6 +24,7 @@ function createUiSessionRuntime(deps = {}) {
         detectedBy: '',
         error: ''
     };
+    const naverConnectionLoginStates = new Map();
 
     const uiSheetsPreflightState = {
         inFlight: null,
@@ -50,6 +55,73 @@ function createUiSessionRuntime(deps = {}) {
             isRunning: naverLoginState.status === 'running',
             elapsedSeconds
         };
+    }
+
+    function getNaverConnectionAuthPath(connectionId) {
+        const id = String(connectionId || '').trim();
+        if (!/^[a-z0-9][a-z0-9_-]{2,79}$/.test(id)) {
+            const error = new Error('네이버 연결 ID를 확인해 주세요.');
+            error.code = 'NAVER_CONNECTION_ID_INVALID';
+            throw error;
+        }
+        const connection = CONFIG.platforms?.naver?.connections?.find((item) => item.id === id);
+        const legacy = createLegacyNaverConnection(CONFIG.platforms?.naver?.user_id || CONFIG.NAVER_ID);
+        if (!connection && legacy?.id === id) return CONFIG.AUTH_FILE_PATH;
+        if (!connection) {
+            const error = new Error('네이버 연결을 찾을 수 없습니다.');
+            error.code = 'PUBLISH_CONNECTION_NOT_FOUND';
+            throw error;
+        }
+        return connection.legacy === true
+            ? CONFIG.AUTH_FILE_PATH
+            : path.join(path.dirname(CONFIG.AUTH_FILE_PATH), `naver_auth_${id}.json`);
+    }
+
+    function getNaverConnectionLoginStatus(connectionId) {
+        const id = String(connectionId || '').trim();
+        let state = naverConnectionLoginStates.get(id);
+        if (!state) {
+            try {
+                const authPath = getNaverConnectionAuthPath(id);
+                state = fs.existsSync(authPath)
+                    ? { status: 'success', message: '로그인 완료', startedAt: null, finishedAt: null, detectedBy: 'stored', error: '' }
+                    : { status: 'idle', message: '로그인 필요', startedAt: null, finishedAt: null, detectedBy: '', error: '' };
+            } catch (_error) {
+                state = { status: 'idle', message: '로그인 필요', startedAt: null, finishedAt: null, detectedBy: '', error: '' };
+            }
+        }
+        const startedAtMs = state.startedAt ? new Date(state.startedAt).getTime() : null;
+        return { ...state, isRunning: state.status === 'running', elapsedSeconds: startedAtMs ? Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)) : 0 };
+    }
+
+    async function startNaverConnectionLogin(connectionId) {
+        const id = String(connectionId || '').trim();
+        const authPath = getNaverConnectionAuthPath(id);
+        if (getNaverConnectionLoginStatus(id).isRunning) {
+            const error = new Error('이미 로그인 진행 중입니다. 브라우저 창을 확인해 주세요.');
+            error.code = 'NAVER_LOGIN_ALREADY_RUNNING';
+            throw error;
+        }
+        naverConnectionLoginStates.set(id, { status: 'running', message: '브라우저 실행 중...', startedAt: new Date().toISOString(), finishedAt: null, detectedBy: '', error: '' });
+        Promise.resolve().then(() => runInteractiveNaverLoginFlow({
+            timeoutMs: 300000,
+            authPath,
+            onStateChange: ({ message = '' }) => {
+                if (message) naverConnectionLoginStates.set(id, { ...naverConnectionLoginStates.get(id), message });
+            }
+        })).then(({ detectedBy }) => {
+            naverConnectionLoginStates.set(id, { ...naverConnectionLoginStates.get(id), status: 'success', message: '로그인 완료', finishedAt: new Date().toISOString(), detectedBy, error: '' });
+        }).catch((error) => {
+            naverConnectionLoginStates.set(id, { ...naverConnectionLoginStates.get(id), status: 'failed', message: '로그인 실패', finishedAt: new Date().toISOString(), error: String(error?.message || error) });
+        });
+        return getNaverConnectionLoginStatus(id);
+    }
+
+    async function logoutNaverConnection(connectionId) {
+        const id = String(connectionId || '').trim();
+        const result = await clearAuthSession({ authPath: getNaverConnectionAuthPath(id) });
+        naverConnectionLoginStates.set(id, { status: 'idle', message: '로그아웃됨', startedAt: null, finishedAt: new Date().toISOString(), detectedBy: '', error: '' });
+        return result;
     }
 
     function getUiSheetsPreflightStatus() {
@@ -213,7 +285,10 @@ function createUiSessionRuntime(deps = {}) {
         checkNaverSessionForUi,
         peekNaverSessionForUi,
         logoutNaverSessionForUi,
-        runNaverLoginFlowForUi
+        runNaverLoginFlowForUi,
+        getNaverConnectionLoginStatus,
+        startNaverConnectionLogin,
+        logoutNaverConnection
     };
 }
 

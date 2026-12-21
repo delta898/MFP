@@ -89,6 +89,32 @@ test('UI session runtime clears persisted Naver auth and resets login flow state
     assert.equal(state.startedAt, null);
 });
 
+test('UI session runtime uses a connection-specific Naver auth file for login and logout', async () => {
+    let loginOptions = null;
+    let logoutOptions = null;
+    const runtime = createRuntime({
+        CONFIG: {
+            AUTH_FILE_PATH: '/tmp/naver-auth-test.json',
+            platforms: { naver: { connections: [{ id: 'naver-secondary', legacy: false }] } }
+        },
+        async runInteractiveNaverLoginFlow(options) {
+            loginOptions = options;
+            return { authPath: options.authPath, detectedBy: 'test' };
+        },
+        clearAuthSession(options) {
+            logoutOptions = options;
+            return { removed: true };
+        }
+    });
+    const running = await runtime.startNaverConnectionLogin('naver-secondary');
+    assert.equal(running.status, 'running');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(loginOptions.authPath, '/tmp/naver_auth_naver-secondary.json');
+    assert.equal(runtime.getNaverConnectionLoginStatus('naver-secondary').status, 'success');
+    await runtime.logoutNaverConnection('naver-secondary');
+    assert.deepEqual(logoutOptions, { authPath: '/tmp/naver_auth_naver-secondary.json' });
+});
+
 test('sheets preflight records verification for restart-safe status', async () => {
     const filePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sheets-verify-')), 'connection_verification.json');
     configureConnectionVerificationState({ fs, path, filePath });

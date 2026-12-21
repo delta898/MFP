@@ -11,6 +11,9 @@ function createSessionLicenseService(deps = {}) {
         getNaverLoginState,
         setNaverLoginState,
         runNaverLoginFlowForUi,
+        getNaverConnectionLoginStatus = () => ({ status: 'idle', isRunning: false }),
+        startNaverConnectionLogin = async () => { throw createApiError(503, 'NAVER_CONNECTION_LOGIN_UNAVAILABLE', '네이버 계정별 로그인을 사용할 수 없습니다.'); },
+        logoutNaverConnection = async () => { throw createApiError(503, 'NAVER_CONNECTION_LOGIN_UNAVAILABLE', '네이버 계정별 로그아웃을 사용할 수 없습니다.'); },
         blogPublishingApplication,
         CONFIG,
         recordWordPressVerification = () => null
@@ -145,6 +148,19 @@ function createSessionLicenseService(deps = {}) {
             });
 
             return getNaverLoginStatus();
+        },
+
+        async getNaverConnectionLoginStatus(connectionId) {
+            return getNaverConnectionLoginStatus(connectionId);
+        },
+
+        async startNaverConnectionLogin(connectionId) {
+            return startNaverConnectionLogin(connectionId);
+        },
+
+        async logoutNaverConnection(connectionId) {
+            const result = await logoutNaverConnection(connectionId);
+            return { loggedOut: true, removed: Boolean(result?.removed), message: '이 네이버 연결의 로그인 정보를 삭제했습니다.' };
         },
 
         async verifyWordPressAuth(requestBody = {}) {

@@ -1186,12 +1186,16 @@ function createPlugin(options = {}) {
 
     async function execute(input, context = {}) {
         const title = requireText(input.title, 'Title');
-        const settings = await options.getSettings();
+        const settings = await options.getSettings(input);
         const headless = input.headless ?? settings.headless ?? true;
         let session;
         try {
             throwIfAborted(context.signal);
-            session = await options.createAuthenticatedNaverSession({ headless, signal: context.signal });
+            session = await options.createAuthenticatedNaverSession({
+                headless,
+                signal: context.signal,
+                ...(input.naverConnectionId ? { connectionId: input.naverConnectionId } : {})
+            });
             if (!session?.page || typeof session.close !== 'function') {
                 throw new NaverPublisherError('네이버 브라우저 세션을 준비하지 못했습니다.', { code: 'NAVER_SESSION_UNAVAILABLE' });
             }

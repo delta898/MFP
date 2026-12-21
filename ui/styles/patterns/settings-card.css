@@ -76,6 +76,99 @@
   justify-content: space-between;
 }
 
+.settings-next-naver-connections {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ui-border, #c8dce6);
+}
+
+.settings-next-naver-connection-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.settings-next-naver-connection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--ui-border, #c8dce6);
+  border-radius: 0.75rem;
+}
+
+.settings-next-naver-connection-heading {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.65fr) minmax(0, 1.35fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.settings-next-naver-connection-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-next-naver-connection-name input {
+  min-height: 2rem;
+  padding: 0.25rem 0.55rem;
+  font-weight: 650;
+}
+
+.settings-next-naver-connection-ids {
+  margin: 0;
+  color: var(--ui-text-muted, #526b78);
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-next-naver-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.settings-next-naver-save-row {
+  justify-content: flex-end;
+}
+
+.settings-next-naver-connection-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.settings-next-naver-connection-controls button {
+  min-height: 2.35rem;
+  padding: 0.35rem 0.75rem;
+}
+
+@media (max-width: 760px) {
+  .settings-next-naver-add-row {
+    grid-template-columns: 1fr;
+  }
+  .settings-next-naver-connection-controls {
+    justify-content: flex-start;
+  }
+  .settings-next-naver-connection {
+    grid-template-columns: 1fr;
+  }
+  .settings-next-naver-connection-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .settings-next-naver-connection-ids {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 .ui-settings-card-title-row {
   display: flex;
   align-items: center;

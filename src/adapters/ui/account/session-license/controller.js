@@ -81,37 +81,44 @@ function createSessionLicenseController(deps = {}) {
             }
         },
 
-        async naverLoginStatus({ requestId, method, res }) {
+        async naverLoginStatus({ requestId, method, searchParams, res }) {
             if (method !== 'GET') {
                 return sendMethodNotAllowed(sendError, res, requestId);
             }
             try {
-                return sendSuccess(res, requestId, await service.getNaverLoginStatus());
+                const connectionId = String(searchParams?.get('connectionId') || '').trim();
+                return sendSuccess(res, requestId, connectionId
+                    ? await service.getNaverConnectionLoginStatus(connectionId)
+                    : await service.getNaverLoginStatus());
             } catch (e) {
                 return toErrorResponse(res, requestId, 'NAVER_LOGIN_STATUS_FAILED', '네이버 로그인 상태 조회에 실패했습니다.', e);
             }
         },
 
-        async naverLoginStart({ requestId, method, res }) {
+        async naverLoginStart({ requestId, method, requestBody, res }) {
             if (method !== 'POST') {
                 return sendMethodNotAllowed(sendError, res, requestId);
             }
             try {
                 logger.info('🔐 [UI] 네이버 로그인 시작 요청 수신');
-                const data = await service.startNaverLogin();
+                const connectionId = String(requestBody?.connectionId || '').trim();
+                const data = connectionId ? await service.startNaverConnectionLogin(connectionId) : await service.startNaverLogin();
                 return sendSuccess(res, requestId, data, 202);
             } catch (e) {
                 return toErrorResponse(res, requestId, 'NAVER_LOGIN_START_FAILED', '네이버 로그인 시작에 실패했습니다.', e);
             }
         },
 
-        async naverLoginLogout({ requestId, method, res }) {
+        async naverLoginLogout({ requestId, method, requestBody, res }) {
             if (method !== 'POST') {
                 return sendMethodNotAllowed(sendError, res, requestId);
             }
             try {
                 logger.info('🔓 [UI] 네이버 로그아웃 요청 수신');
-                return sendSuccess(res, requestId, await service.logoutNaverSession());
+                const connectionId = String(requestBody?.connectionId || '').trim();
+                return sendSuccess(res, requestId, connectionId
+                    ? await service.logoutNaverConnection(connectionId)
+                    : await service.logoutNaverSession());
             } catch (e) {
                 return toErrorResponse(res, requestId, 'NAVER_LOGOUT_FAILED', '네이버 로그아웃에 실패했습니다.', e);
             }

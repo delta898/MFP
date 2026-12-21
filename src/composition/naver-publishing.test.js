@@ -9,14 +9,16 @@ test('Naver publishing composition loads the bundled Plugin through the Host and
     let titleText = '';
     let titleFocused = false;
     let publishSettingsOpen = false;
+    let receivedConnectionId = '';
     const system = createNaverPublishingSystem({
         CONFIG: {},
         BrowserLauncher: {},
         AuthSession: {},
         pluginDependencies: {
             'naver-publisher': {
-                getSettings: () => ({ writeUrl: 'https://blog.naver.com/writer/postwrite', headless: true }),
-                async createAuthenticatedNaverSession() {
+                getSettings: (input) => ({ writeUrl: `https://blog.naver.com/${input.naverConnectionId || 'writer'}/postwrite`, headless: true }),
+                async createAuthenticatedNaverSession(options) {
+                    receivedConnectionId = options.connectionId || '';
                     return {
                         page: {
                             locator(selector) {
@@ -69,7 +71,24 @@ test('Naver publishing composition loads the bundled Plugin through the Host and
         { pluginId: 'naver-publisher', operationId: 'posts.publish' }
     ]);
     assert.deepEqual(await system.publisher.publish({
-        title: 'Title', blocks: [{ type: 'paragraph', text: 'Body' }], assets: [], status: 'draft'
+        title: 'Title', blocks: [{ type: 'paragraph', text: 'Body' }], assets: [], status: 'draft', naverConnectionId: 'naver-account-two'
     }), { status: 'draft', warnings: [] });
+    assert.equal(receivedConnectionId, 'naver-account-two');
     assert.ok(calls.some(([kind]) => kind === 'goto'));
+});
+
+test('Naver publishing composition resolves requested and default local destinations', () => {
+    const system = createNaverPublishingSystem({
+        CONFIG: {
+            platforms: { naver: {
+                default_connection_id: 'naver-one',
+                connections: [
+                    { id: 'naver-one', userId: 'login-one', blogId: 'blog-one' },
+                    { id: 'naver-two', userId: 'login-two', blogId: 'blog-two' }
+                ]
+            } }
+        }
+    });
+    assert.equal(system.resolveNaverTarget().id, 'naver-one');
+    assert.equal(system.resolveNaverTarget('naver-two').blogId, 'blog-two');
 });

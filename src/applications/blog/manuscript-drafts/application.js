@@ -102,6 +102,10 @@ function normalizeDraftSettings(input = {}, previous = {}) {
         && String(requestedTargets[0] || '').trim().toLowerCase() === 'site-hosting'
         ? ['site-hosting']
         : requireSinglePublishTarget(requestedTargets);
+    const naverConnectionId = String(input.naverConnectionId ?? previous.naverConnectionId ?? '').trim();
+    if (naverConnectionId && !/^[a-z0-9][a-z0-9_-]{2,79}$/i.test(naverConnectionId)) {
+        throw manuscriptError(400, 'NAVER_CONNECTION_ID_INVALID', '네이버 연결을 다시 선택해 주세요.');
+    }
     return {
         ...previous,
         targets,
@@ -109,6 +113,7 @@ function normalizeDraftSettings(input = {}, previous = {}) {
         scheduleDate: String(input.scheduleDate ?? previous.scheduleDate ?? ''),
         imageMode: 'prompt_only',
         naverCategory: String(input.naverCategory ?? previous.naverCategory ?? ''),
+        naverConnectionId,
         wordpressCategory: String(input.wordpressCategory ?? previous.wordpressCategory ?? ''),
         headless: input.headless === undefined ? previous.headless !== false : input.headless !== false
     };
@@ -493,6 +498,15 @@ function createManuscriptDraftService(options = {}) {
                 : [],
             publishedTargets: getPublishedTargets(manifest, contentVersion),
             sourceKind: manifest.source_kind,
+            settings: {
+                targets: [...manifest.settings.targets],
+                postStatus: manifest.settings.postStatus,
+                scheduleDate: manifest.settings.scheduleDate,
+                naverCategory: manifest.settings.naverCategory || '',
+                naverConnectionId: manifest.settings.naverConnectionId || '',
+                wordpressCategory: manifest.settings.wordpressCategory || '',
+                headless: manifest.settings.headless !== false
+            },
             relatedPosts: manifest.related_posts || defaultRelatedPostsState(manifest.settings?.targets, readContentsMarkdown(locations)),
             createdAt: manifest.created_at,
             updatedAt: manifest.updated_at,

@@ -1,5 +1,8 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
+const { normalizeConnectionCatalog, createLegacyNaverConnection, normalizeConnectionId } = require('../../../services/publishing-connections/connection-catalog');
+
 function createSettingsValidationError(code, message, status = 400) {
     return Object.assign(new Error(message), { code, status });
 }
@@ -82,7 +85,81 @@ function applyCoreConnectionSettings(structuredConfig = {}, normalized = {}) {
 }
 
 function createSettingsCoreConnectionsApplication(deps = {}) {
-    const { config = {}, configRepository, buildMajorSettings } = deps;
+    const { config = {}, configRepository, buildMajorSettings, getNaverConnectionLimit = () => 1 } = deps;
+
+    function readNaverConnectionCatalog(document = {}) {
+        const naver = document.platforms?.naver || {};
+        const configured = normalizeConnectionCatalog({
+            connections: naver.connections,
+            defaultConnectionId: naver.default_connection_id
+        });
+        if (configured.connections.length) return configured;
+        const legacy = createLegacyNaverConnection(naver.user_id || config.NAVER_ID);
+        return normalizeConnectionCatalog({
+            connections: legacy ? [legacy] : [],
+            defaultConnectionId: legacy?.id || ''
+        });
+    }
+
+    async function getNaverConnectionSettings() {
+        const { document } = configRepository.read();
+        const catalog = readNaverConnectionCatalog(document);
+        return { ...catalog, connectionLimit: Math.max(1, Number(await getNaverConnectionLimit()) || 1) };
+    }
+
+    async function saveNaverConnectionSettings(requestBody = {}) {
+        const connectionLimit = Math.max(1, Number(await getNaverConnectionLimit()) || 1);
+        const existingRead = configRepository.read();
+        const existingCatalog = readNaverConnectionCatalog(existingRead.document);
+        const submitted = Array.isArray(requestBody.connections) ? requestBody.connections : [];
+        const seen = new Set();
+        const connections = submitted.map((item) => {
+            const id = normalizeConnectionId(item?.id || '') || `naver-${randomUUID()}`;
+            if (!/^[a-z0-9][a-z0-9_-]{2,79}$/.test(id)) {
+                throw createSettingsValidationError('NAVER_CONNECTION_ID_INVALID', '네이버 연결 ID 형식이 올바르지 않습니다.');
+            }
+            const existing = existingCatalog.connections.find((connection) => connection.id === id);
+            const userId = existing ? existing.userId : String(item?.userId || '').trim();
+            const blogId = existing ? existing.blogId : String(item?.blogId || userId).trim();
+            const label = String(item?.label || blogId).trim().slice(0, 100);
+            if (!userId || !blogId) throw createSettingsValidationError('NAVER_CONNECTION_INVALID', '각 네이버 연결의 로그인 ID와 블로그 ID를 입력해 주세요.');
+            if (seen.has(id)) throw createSettingsValidationError('NAVER_CONNECTION_DUPLICATE', '중복된 네이버 연결이 있습니다.');
+            seen.add(id);
+            return { id, provider: 'naver', userId, blogId, label, active: item?.active !== false, isDefault: false,
+                legacy: existing?.legacy === true, createdAt: existing?.createdAt || new Date().toISOString() };
+        });
+        const activeCount = connections.filter((connection) => connection.active).length;
+        if (activeCount > connectionLimit) {
+            throw createSettingsValidationError('NAVER_CONNECTION_LIMIT_EXCEEDED', `현재 플랜에서는 네이버 연결을 ${connectionLimit}개까지 활성화할 수 있습니다.`);
+        }
+        const defaultConnectionId = String(requestBody.defaultConnectionId || '').trim();
+        if (defaultConnectionId && !connections.some((connection) => connection.id === defaultConnectionId && connection.active)) {
+            throw createSettingsValidationError('NAVER_DEFAULT_CONNECTION_INVALID', '기본 연결은 활성화된 네이버 연결 중에서 선택해 주세요.');
+        }
+        if (!connections.some((connection) => connection.active)) {
+            throw createSettingsValidationError('NAVER_ACTIVE_CONNECTION_REQUIRED', '활성화된 네이버 연결을 하나 이상 선택해 주세요.');
+        }
+        const selectedDefaultId = defaultConnectionId || connections.find((connection) => connection.active)?.id;
+        const normalized = normalizeConnectionCatalog({
+            connections: connections.map((connection) => ({ ...connection, isDefault: connection.id === selectedDefaultId })),
+            defaultConnectionId: selectedDefaultId
+        });
+        const { path: writablePath, document } = existingRead;
+        document.platforms = document.platforms && typeof document.platforms === 'object' ? document.platforms : {};
+        document.platforms.naver = document.platforms.naver && typeof document.platforms.naver === 'object' ? document.platforms.naver : {};
+        document.platforms.naver.connections = normalized.connections;
+        document.platforms.naver.default_connection_id = normalized.defaultConnectionId;
+        const defaultConnection = normalized.connections.find((item) => item.id === normalized.defaultConnectionId);
+        document.platforms.naver.user_id = defaultConnection.userId;
+        configRepository.write(writablePath, document);
+        config.platforms = config.platforms && typeof config.platforms === 'object' ? config.platforms : {};
+        config.platforms.naver = document.platforms.naver;
+        config.NAVER_ID = defaultConnection.userId;
+        config.CONFIG_READY = true;
+        config.CONFIG_SOURCE_TYPE = 'json';
+        config.CONFIG_SOURCE_PATH = writablePath;
+        return { ...normalized, connectionLimit };
+    }
 
     function getSettings() {
         const filePath = config.CONFIG_SOURCE_PATH || configRepository.resolvePath();
@@ -146,7 +223,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         return { scope: normalized.scope, message: '기본 연결 설정을 저장했습니다.', fields: safeFields };
     }
 
-    return { getSettings, saveSettings };
+    return { getSettings, saveSettings, getNaverConnectionSettings, saveNaverConnectionSettings };
 }
 
 module.exports = {

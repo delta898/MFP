@@ -9,6 +9,8 @@ let settingsNextMajorFields = {};
 let settingsNextAccountOverview = null;
 let settingsNextGoogleStatus = null;
 let settingsNextNaverStatus = null;
+let settingsNextNaverConnections = [];
+let settingsNextNaverConnectionLimit = 1;
 let settingsNextSheetVerification = null;
 let settingsNextBound = false;
 let settingsNextLoaded = false;
@@ -432,7 +434,7 @@ function settingsNextRenderReadiness() {
       ? '로그인됨'
       : (naverReason === 'check_failed'
         ? '상태 확인 실패'
-        : (naverReason === 'expired' ? '다시 로그인 필요' : (settingsNextMajorFields.NAVER_ID ? '로그인 필요' : '아이디 필요'))))
+      : (naverReason === 'expired' ? '다시 로그인 필요' : (settingsNextMajorFields.NAVER_ID ? '로그인 필요' : 'ID 필요'))))
   );
   settingsNextSetDot(document.getElementById('settings-next-naver-readiness-dot'), settingsNextStatusChecks.naver ? 'neutral' : (settingsNextStatusErrors.naver ? 'warning' : naverReadinessTone));
 
@@ -549,6 +551,7 @@ async function loadSettingsNext() {
   void settingsNextLoadStatuses();
   void settingsNextLoadWritingDefaults();
   void loadSettingsNextOptionalServices();
+    void settingsNextLoadNaverConnections();
   try {
     const results = await Promise.allSettled([
       fetchJson('/api/v1/settings/core-connections').then(settingsNextApplyMajorFields),
@@ -564,6 +567,164 @@ async function loadSettingsNext() {
   }
 }
 
+function settingsNextRenderNaverConnections() {
+  const list = document.getElementById('settings-next-naver-connections');
+  const limit = document.getElementById('settings-next-naver-limit');
+  if (!list) return;
+  const activeCount = settingsNextNaverConnections.filter((connection) => connection.active).length;
+  if (limit) limit.textContent = `활성 ${activeCount}개 · 플랜 한도 ${settingsNextNaverConnectionLimit}개`;
+  list.replaceChildren();
+  settingsNextNaverConnections.forEach((connection) => {
+    const row = document.createElement('article');
+    row.className = 'settings-next-naver-connection';
+    row.dataset.connectionId = connection.id;
+    const heading = document.createElement('div');
+    heading.className = 'settings-next-naver-connection-heading';
+    const label = document.createElement('label');
+    label.className = 'ui-settings-field settings-next-naver-connection-name';
+    label.setAttribute('aria-label', '표시 이름');
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.value = String(connection.label || '');
+    nameInput.dataset.connectionField = 'label';
+    label.append(nameInput);
+    const status = document.createElement('span');
+    status.className = 'ui-status-badge';
+    status.dataset.connectionStatus = 'true';
+    const loginState = connection.loginState || (connection.loginStatus === '로그인 완료' ? 'success' : 'idle');
+    status.dataset.state = loginState === 'success' ? 'success' : loginState === 'failed' ? 'danger' : 'neutral';
+    status.textContent = connection.loginStatus || (loginState === 'success' ? '로그인 완료' : '로그인 필요');
+    heading.append(label);
+    const identity = document.createElement('p');
+    identity.className = 'settings-next-naver-connection-ids';
+    identity.textContent = `네이버 ID ${connection.userId} · 블로그 ID ${connection.blogId}`;
+    heading.append(identity, status);
+    const controls = document.createElement('div');
+    controls.className = 'settings-next-naver-connection-controls';
+    const activeLabel = document.createElement('label');
+    const active = document.createElement('input');
+    active.type = 'checkbox';
+    active.checked = connection.active !== false;
+    active.dataset.connectionActive = 'true';
+    activeLabel.append(active, document.createTextNode(' 활성'));
+    const defaultLabel = document.createElement('label');
+    const isDefault = document.createElement('input');
+    isDefault.type = 'radio';
+    isDefault.name = 'settings-next-naver-default';
+    isDefault.checked = connection.isDefault === true;
+    isDefault.dataset.connectionDefault = 'true';
+    defaultLabel.append(isDefault, document.createTextNode(' 기본'));
+    const login = document.createElement('button');
+    login.type = 'button'; login.className = 'secondary'; login.dataset.connectionLogin = 'start'; login.textContent = '로그인';
+    login.disabled = loginState === 'success' || loginState === 'running';
+    const logout = document.createElement('button');
+    logout.type = 'button'; logout.className = 'ghost ui-danger-action'; logout.dataset.connectionLogin = 'logout'; logout.textContent = '로그아웃';
+    logout.disabled = loginState !== 'success' || loginState === 'running';
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'ghost ui-danger-action'; remove.dataset.connectionRemove = 'true'; remove.textContent = '삭제';
+    controls.append(activeLabel, defaultLabel, login, logout, remove);
+    row.append(heading, controls);
+    list.append(row);
+  });
+}
+
+function settingsNextSetNaverLoginStatus(connectionId, status = {}) {
+  const state = String(status.status || 'idle').toLowerCase();
+  const labels = { success: '로그인 완료', idle: '로그인 필요', running: '로그인 진행 중…', failed: '로그인 실패' };
+  const loginStatus = labels[state] || '로그인 상태 확인 필요';
+  settingsNextNaverConnections = settingsNextNaverConnections.map((connection) => connection.id === connectionId
+    ? { ...connection, loginState: state, loginStatus }
+    : connection);
+  const row = [...(document.getElementById('settings-next-naver-connections')?.querySelectorAll('[data-connection-id]') || [])]
+    .find((item) => item.dataset.connectionId === connectionId);
+  if (!row) return;
+  const statusElement = row.querySelector('[data-connection-status]');
+  const loginButton = row.querySelector('[data-connection-login="start"]');
+  const logoutButton = row.querySelector('[data-connection-login="logout"]');
+  if (statusElement) {
+    statusElement.textContent = status.message && state === 'running' ? status.message : loginStatus;
+    statusElement.dataset.state = state === 'success' ? 'success' : state === 'failed' ? 'danger' : 'neutral';
+  }
+  if (loginButton) loginButton.disabled = state === 'success' || state === 'running';
+  if (logoutButton) logoutButton.disabled = state !== 'success' || state === 'running';
+}
+
+async function settingsNextLoadNaverConnections() {
+  try {
+    const data = await fetchJson('/api/v1/settings/naver-connections');
+    settingsNextNaverConnections = Array.isArray(data.connections) ? data.connections.map((item) => ({ ...item })) : [];
+    settingsNextNaverConnectionLimit = Number(data.connectionLimit) || 1;
+    await Promise.all(settingsNextNaverConnections.map(async (connection) => {
+      try {
+        const status = await fetchJson(`/api/v1/session/naver-login?connectionId=${encodeURIComponent(connection.id)}`);
+        connection.loginState = status.status || 'idle';
+        connection.loginStatus = ({ success: '로그인 완료', idle: '로그인 필요', running: '로그인 진행 중…', failed: '로그인 실패' })[connection.loginState] || '로그인 상태 확인 필요';
+      } catch (_error) { connection.loginStatus = '로그인 확인 실패'; }
+    }));
+    settingsNextRenderNaverConnections();
+  } catch (error) {
+    settingsNextSetFeedback('settings-next-naver-feedback', error?.message || '네이버 연결을 불러오지 못했습니다.', 'danger');
+  }
+}
+
+async function settingsNextSaveNaverConnections() {
+  const rows = [...(document.getElementById('settings-next-naver-connections')?.querySelectorAll('[data-connection-id]') || [])];
+  const connections = rows.map((row) => {
+    const previous = settingsNextNaverConnections.find((item) => item.id === row.dataset.connectionId) || {};
+    const value = (field) => row.querySelector(`[data-connection-field="${field}"]`)?.value.trim() || '';
+    return {
+      id: previous.id,
+      userId: previous.userId,
+      blogId: previous.blogId,
+      label: value('label'),
+      active: row.querySelector('[data-connection-active]')?.checked === true,
+      isDefault: row.querySelector('[data-connection-default]')?.checked === true,
+      legacy: previous.legacy === true,
+      createdAt: previous.createdAt || ''
+    };
+  });
+    const defaultConnectionId = rows.find((row) => row.querySelector('[data-connection-default]')?.checked)?.dataset.connectionId || '';
+  const data = await putJson('/api/v1/settings/naver-connections', { connections, defaultConnectionId });
+  const previousLoginStatuses = new Map(settingsNextNaverConnections.map((connection) => [connection.id, {
+    loginState: connection.loginState,
+    loginStatus: connection.loginStatus
+  }]));
+  settingsNextNaverConnections = (data.connections || []).map((connection) => ({
+    ...connection,
+    ...(previousLoginStatuses.has(connection.id) ? previousLoginStatuses.get(connection.id) : {})
+  }));
+  settingsNextRenderNaverConnections();
+  settingsNextSetFeedback('settings-next-naver-feedback', '네이버 연결 설정을 저장했습니다.', 'success');
+}
+
+async function settingsNextNaverConnectionLogin(button, action) {
+  const row = button.closest('[data-connection-id]');
+  const connectionId = row?.dataset.connectionId;
+  if (!connectionId) return;
+  const status = row.querySelector('[data-connection-status]');
+  button.disabled = true;
+  try {
+    if (action === 'logout') {
+      await postJson('/api/v1/session/naver-login/logout', { connectionId });
+      settingsNextSetNaverLoginStatus(connectionId, { status: 'idle' });
+      return;
+    }
+    settingsNextSetNaverLoginStatus(connectionId, { status: 'running' });
+    await postJson('/api/v1/session/naver-login/start', { connectionId });
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const current = await fetchJson(`/api/v1/session/naver-login?connectionId=${encodeURIComponent(connectionId)}`);
+      settingsNextSetNaverLoginStatus(connectionId, current);
+      if (!current.isRunning) {
+        break;
+      }
+    }
+  } catch (error) {
+    settingsNextSetNaverLoginStatus(connectionId, { status: 'failed' });
+    if (status) status.textContent = error?.message || '로그인 처리 실패';
+  }
+}
+
 function settingsNextValidateScope(scope, values) {
   if (scope === 'content') {
     if (!values.GOOGLE_SHEET_URL) return 'Spreadsheet 주소를 입력해 주세요.';
@@ -571,7 +732,7 @@ function settingsNextValidateScope(scope, values) {
       return 'Google Spreadsheet의 HTTPS 주소를 입력해 주세요.';
     }
   }
-  if (scope === 'naver' && !values.NAVER_ID) return '네이버 아이디를 입력해 주세요.';
+  if (scope === 'naver' && !values.NAVER_ID) return '네이버 ID를 입력해 주세요.';
   if (scope === 'wordpress') {
     if (!values.WORDPRESS_URL || !values.WORDPRESS_USER_ID
       || (!values.WORDPRESS_APP_PASSWORD && !settingsNextMajorFields.WORDPRESS_APP_PASSWORD_CONFIGURED)) {
@@ -630,7 +791,7 @@ async function settingsNextSubmitNaver(event) {
     settingsNextSetScopeFeedback('naver', '');
     void settingsNextLoadStatuses({ force: true });
   } catch (error) {
-    const prefix = hadChanges ? '아이디는 반영되었습니다. ' : '';
+    const prefix = hadChanges ? 'ID는 반영되었습니다. ' : '';
     settingsNextSetScopeFeedback('naver', `${prefix}${error.message || '로그인하지 못했습니다.'}`, 'danger');
     void settingsNextLoadStatuses({ force: true });
   } finally {
@@ -773,9 +934,54 @@ function initSettingsNext() {
       if (settingsNextGoogleFlowAction === 'pick-sheet' && settingsNextGoogleFlowId) void settingsNextCancelGoogleFlow();
       else void settingsNextPickSpreadsheet();
     });
-    document.getElementById('settings-next-naver-form')?.addEventListener('submit', settingsNextSubmitNaver);
+    document.getElementById('settings-next-naver-form')?.addEventListener('submit', (event) => event.preventDefault());
     document.getElementById('settings-next-wordpress-form')?.addEventListener('submit', settingsNextSubmitWordpress);
-    document.getElementById('settings-next-naver-logout')?.addEventListener('click', () => void settingsNextLogoutNaver());
+    document.getElementById('settings-next-naver-add')?.addEventListener('click', () => {
+      const userId = document.getElementById('settings-next-naver-new-user-id')?.value.trim() || '';
+      const blogId = document.getElementById('settings-next-naver-new-blog-id')?.value.trim() || userId;
+      if (!userId || !blogId) {
+        settingsNextSetFeedback('settings-next-naver-feedback', '네이버 ID와 블로그 ID를 입력해 주세요.', 'danger');
+        return;
+      }
+      const previousConnections = settingsNextNaverConnections;
+      const generatedId = `naver-${globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+      settingsNextNaverConnections.push({ id: generatedId, provider: 'naver', userId, blogId, label: blogId, active: true, isDefault: settingsNextNaverConnections.length === 0, legacy: false });
+      settingsNextRenderNaverConnections();
+      void settingsNextSaveNaverConnections().then(() => {
+        document.getElementById('settings-next-naver-new-user-id').value = '';
+        document.getElementById('settings-next-naver-new-blog-id').value = '';
+      }).catch((error) => {
+        settingsNextNaverConnections = previousConnections;
+        settingsNextRenderNaverConnections();
+        settingsNextSetFeedback('settings-next-naver-feedback', error?.message || '네이버 연결을 추가하지 못했습니다.', 'danger');
+      });
+    });
+    document.getElementById('settings-next-naver-save-connections')?.addEventListener('click', () => {
+      void settingsNextSaveNaverConnections().catch((error) => settingsNextSetFeedback('settings-next-naver-feedback', error?.message || '네이버 연결을 저장하지 못했습니다.', 'danger'));
+    });
+    document.getElementById('settings-next-naver-connections')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-connection-login]');
+      if (button) void settingsNextNaverConnectionLogin(button, button.dataset.connectionLogin);
+      const removeButton = event.target.closest('[data-connection-remove]');
+      if (removeButton) {
+        const row = removeButton.closest('[data-connection-id]');
+        const connection = settingsNextNaverConnections.find((item) => item.id === row?.dataset.connectionId);
+        if (!connection || !window.confirm(`${connection.userId} 연결을 삭제할까요?`)) return;
+        if (settingsNextNaverConnections.length === 1) {
+          settingsNextSetFeedback('settings-next-naver-feedback', '네이버 연결은 하나 이상 유지해야 합니다.', 'danger');
+          return;
+        }
+        const previousConnections = settingsNextNaverConnections;
+        settingsNextNaverConnections = previousConnections.filter((item) => item.id !== connection.id);
+        if (connection.isDefault) settingsNextNaverConnections[0].isDefault = true;
+        settingsNextRenderNaverConnections();
+        void settingsNextSaveNaverConnections().catch((error) => {
+          settingsNextNaverConnections = previousConnections;
+          settingsNextRenderNaverConnections();
+          settingsNextSetFeedback('settings-next-naver-feedback', error?.message || '네이버 연결을 삭제하지 못했습니다.', 'danger');
+        });
+      }
+    });
     initOpaqueSettingsSecretToggles(document.getElementById('view-settings-next'));
     document.getElementById('settings-next-open-google-sheet')?.addEventListener('click', () => {
       const raw = document.getElementById('settings-next-google-sheet-url')?.value || '';

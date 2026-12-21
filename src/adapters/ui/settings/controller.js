@@ -123,6 +123,18 @@ function createSettingsController(deps = {}) {
             return sendMethodNotAllowed(sendError, res, requestId);
         },
 
+        async handleNaverConnections({ requestId, method, requestBody, res }) {
+            if (method === 'GET') {
+                try { return sendSuccess(res, requestId, await service.getNaverConnectionSettings()); }
+                catch (e) { return toErrorResponse(res, requestId, 'NAVER_CONNECTIONS_READ_FAILED', '네이버 연결을 읽지 못했습니다.', e); }
+            }
+            if (method === 'PUT') {
+                try { return sendSuccess(res, requestId, await service.saveNaverConnectionSettings(requestBody || {})); }
+                catch (e) { return toErrorResponse(res, requestId, 'NAVER_CONNECTIONS_SAVE_FAILED', '네이버 연결을 저장하지 못했습니다.', e); }
+            }
+            return sendMethodNotAllowed(sendError, res, requestId);
+        },
+
         async handleAiRoles({ requestId, method, requestBody, res }) {
             if (method === 'GET') {
                 try {

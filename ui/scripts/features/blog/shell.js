@@ -78,6 +78,7 @@ function activateBlogNextInputMode(modeName) {
 }
 
 function initBlogNextShell() {
+  if (typeof loadBlogNextNaverConnections === 'function') void loadBlogNextNaverConnections();
   if (typeof initBlogNextAiModelSelection === 'function') void initBlogNextAiModelSelection();
   if (typeof initBlogNextTrendPosting === 'function') initBlogNextTrendPosting();
   if (typeof initBlogNextSmartComment === 'function') initBlogNextSmartComment();
@@ -93,6 +94,11 @@ function initBlogNextShell() {
           activate: requestActivateBlogNextTab
         });
       });
+    });
+    document.getElementById('blog-next-naver-connection-select')?.addEventListener('change', () => {
+      if (typeof persistBlogNextPublishingDefaults === 'function') persistBlogNextPublishingDefaults('ai');
+      if (typeof captureBlogNextPublishingTargetSettings === 'function') captureBlogNextPublishingTargetSettings('ai');
+      if (typeof syncBlogNextDraftSettingsSummary === 'function') syncBlogNextDraftSettingsSummary('ai');
     });
     blogNextShellBound = true;
   }
