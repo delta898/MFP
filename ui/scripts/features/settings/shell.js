@@ -642,7 +642,7 @@ function settingsNextRenderWordPressConnections() {
   list.replaceChildren();
   settingsNextWordPressConnections.forEach((connection) => {
     const row = document.createElement('article');
-    row.className = 'settings-next-naver-connection';
+    row.className = 'settings-next-naver-connection settings-next-wordpress-connection';
     row.dataset.connectionId = connection.id;
     const heading = document.createElement('div');
     heading.className = 'settings-next-naver-connection-heading';
@@ -654,7 +654,7 @@ function settingsNextRenderWordPressConnections() {
     label.append(name);
     const identity = document.createElement('p');
     identity.className = 'settings-next-naver-connection-ids';
-    identity.textContent = `${connection.siteUrl} · ${connection.userId}`;
+    identity.textContent = `사용자 ID ${connection.userId}`;
     const status = document.createElement('span');
     status.className = 'ui-status-badge'; status.dataset.state = connection.verificationState === 'success' ? 'success' : connection.verificationState === 'failed' ? 'danger' : 'neutral'; status.textContent = connection.verificationMessage || '확인 전';
     heading.append(label, identity, status);

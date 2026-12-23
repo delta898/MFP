@@ -106,6 +106,10 @@
   gap: 0.75rem;
 }
 
+.settings-next-wordpress-connections .settings-next-wordpress-connection .settings-next-naver-connection-heading {
+  grid-template-columns: minmax(14rem, 1.6fr) minmax(5rem, 0.55fr) auto;
+}
+
 .settings-next-naver-connection-name {
   flex: 1;
   min-width: 0;
