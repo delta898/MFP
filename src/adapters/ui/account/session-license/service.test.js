@@ -139,6 +139,22 @@ test('WordPress verification records Host-owned connection settings and result',
     assert.deepEqual(inspected, { connectionId: 'wordpress-two', requirePublish: false, requireEdit: false });
 });
 
+test('WordPress verification rejects an unknown connection without recording against the default account', async () => {
+    let recorded = false;
+    const service = createService({
+        CONFIG: { platforms: { wordpress: { connections: [
+            { id: 'wordpress-known', siteUrl: 'https://blog.example', userId: 'editor', app_password: 'secret' }
+        ] } } },
+        recordWordPressVerification() { recorded = true; }
+    });
+
+    await assert.rejects(service.verifyWordPressAuth({ connectionId: 'wordpress-stale' }), {
+        apiCode: 'WORDPRESS_CONNECTION_NOT_FOUND',
+        status: 404
+    });
+    assert.equal(recorded, false);
+});
+
 test('WordPress verification rejects incomplete candidate credentials without invoking the Plugin', async () => {
     let inspectCalls = 0;
     const service = createService({

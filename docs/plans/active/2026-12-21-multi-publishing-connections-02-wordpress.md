@@ -5,7 +5,7 @@
 - Branch: `codex/multi-publishing-connections-wordpress`
 - Base/parent: `codex/multi-publishing-connections-main` (HEAD `23a0dd58` at branch creation)
 - Start date: 2026-12-21
-- Status: implementation in progress; Settings and Blog Beta connection selection are implemented, final regression and manual review pending
+- Status: implementation complete; reviewed and ready to merge into the parent feature branch
 
 ## User Need and Goal
 
@@ -15,7 +15,7 @@ The user wants WordPress publishing to support multiple configured destinations,
 
 - Support multiple WordPress site/user connections within the existing plan-based active connection limit.
 - Preserve a deterministic path from the current single WordPress configuration to a legacy/default connection.
-- Manage each connection's display name, active/default state, connection check, and deletion in Settings Beta.
+- Manage each connection's active/default state, connection check, credential changes, and deletion in Settings Beta; show the site URL as read-only identity text.
 - Resolve an opaque WordPress connection ID at the Host/composition boundary; keep application passwords and transport details Host-owned.
 - Reuse the shared Blog Beta destination dropdown so selecting WordPress displays its available connections in the same area used by Naver and Site.
 - Keep existing publishing and queued work behavior compatible when no connection ID is stored.
@@ -50,7 +50,7 @@ The user wants WordPress publishing to support multiple configured destinations,
 
 - Reuse the Naver connection management and compact-card visual pattern, while keeping WordPress credential verification and storage as a distinct flow.
 - Preserve the current single WordPress configuration as a legacy/default connection.
-- Keep each connection's site URL and user ID fixed after creation; edit the display name and rotate the app password, or delete/re-add to change the identity.
+- Keep each connection's site URL fixed; allow WordPress user ID and app password to be edited independently, with both fields optional in the edit form and the saved user ID always required. For Naver, keep login/blog IDs immutable and display the login ID as read-only.
 - Store WordPress app passwords in Host configuration only. Settings reads and Plugin/Application inputs expose no secret; operations receive only the opaque connection ID.
 - Keep Blog automatic-share, Card News, and Related Posts source selection out of this stage and track them in the existing backlog.
 
@@ -81,6 +81,8 @@ The user wants WordPress publishing to support multiple configured destinations,
 ## Progress
 
 - 2026-12-21: Created the feature branch from the parent after the Naver multi-connection stage was merged. Recorded the initial design and open decisions before implementation.
-- 2026-12-23: Implemented WordPress connection catalog read/save with legacy projection, plan-limit enforcement, immutable site/user identity, editable labels, per-connection Host-owned app passwords, and safe response redaction. Added the dedicated Settings API and compact connection management UI with active/default controls, deletion, credential rotation, and per-connection REST verification.
+- 2026-12-23: Implemented WordPress connection catalog read/save with legacy projection, plan-limit enforcement, immutable site identity, independently editable user ID and app password, per-connection Host-owned app passwords, and safe response redaction. Added the dedicated Settings API and compact connection management UI with active/default controls, deletion, credential changes, and per-connection REST verification.
 - 2026-12-23: Routed connection IDs through Blog Beta manuscript settings and WordPress publishing. WordPress Plugin operations now receive only the opaque ID and resolve credentials through the Host callback; direct secret-bearing Plugin operation inputs were removed.
 - 2026-12-23: Focused Plugin, settings, manuscript, publishing, session-license, and composition tests pass (85 tests). `npm run test:ui-blog-auto` and `npm run test:ui-settings` pass. Browser smoke reaches the app but fails at the existing Dashboard navigation check (`getComputedStyle` receives a non-Element) before this feature flow; manual UI review remains pending.
+- 2026-12-23: Follow-up UI work makes the Naver login ID read-only and clarifies the WordPress credential editor. WordPress verification status now reloads from the persisted credential-signature store after restart. Review also found and fixed handling for a stale WordPress connection ID so a failed check cannot overwrite the default account's verification record.
+- 2026-12-23: Final sub-feature checks passed: 29 focused session, publishing, and connection tests; `npm run test:ui-settings`; syntax checks; and `git diff --check`. Browser smoke remains blocked by the pre-existing Dashboard navigation error described above; final visual acceptance remains with the user.

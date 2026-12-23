@@ -170,7 +170,11 @@ function createSessionLicenseService(deps = {}) {
 
         async verifyWordPressAuth(requestBody = {}) {
             const connectionId = String(requestBody.connectionId || '').trim();
-            const selected = (CONFIG.platforms?.wordpress?.connections || []).find((connection) => connection.id === connectionId);
+            const configuredConnections = CONFIG.platforms?.wordpress?.connections || [];
+            const selected = configuredConnections.find((connection) => connection.id === connectionId);
+            if (connectionId && configuredConnections.length && !selected) {
+                throw createApiError(404, 'WORDPRESS_CONNECTION_NOT_FOUND', '워드프레스 연결을 찾을 수 없습니다.');
+            }
             const url = String(selected?.siteUrl || CONFIG.WORDPRESS_URL || '').trim();
             const userId = String(selected?.userId || CONFIG.WORDPRESS_USER_ID || '').trim();
             const appPassword = String(selected?.app_password || CONFIG.WORDPRESS_APP_PASSWORD || '').trim();
