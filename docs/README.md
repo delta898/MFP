@@ -148,6 +148,7 @@
 
 ## Archived Plans
 
+- `plans/archive/2026-12-21-multi-publishing-connections-02-wordpress.md` (WordPress multi-connection publishing, Settings management, and restart-safe connection verification; merged into the multi-publishing parent feature)
 - `plans/archive/2026-11-02-newsletter-development-readiness-workflow.md` (Dev collector completion signal and event-triggered readiness Workflow; integrated into newsletter parent feature)
 - `plans/archive/2026-11-03-trends-newsletter-recipient-delivery.md` (Development-only personalized subscriber delivery, allowlist enforcement, idempotent delivery ledger, and CI/CD deployment path)
 - `plans/archive/2026-11-03-newsletter-signal-revisions-static-copy.md` (revision-scoped resend history, shared signal policy, and deterministic edition copy)
