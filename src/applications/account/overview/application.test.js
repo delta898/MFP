@@ -20,6 +20,7 @@ function createService(overrides = {}) {
                     usageLimit: 15,
                     usageCount: 3,
                     remaining: 12,
+                    publishingConnectionLimits: { naver_blog: 1, wordpress_site: 1 },
                     features: {
                         cmd_batch: true,
                         cmd_trends: false,
@@ -105,11 +106,15 @@ test('account overview exposes subscription, usage, device, and connection read 
     });
     assert.deepEqual(overview.capabilities.items.map((item) => item.id), [
         'cmd_batch',
-        'cmd_trends',
         'cmd_shopping',
         'enable_related_posts_auto_link',
-        'enable_sns_distribution'
+        'enable_sns_distribution',
+        'publishing_connection_limit_naver_blog',
+        'publishing_connection_limit_wordpress_site'
     ]);
+    assert.equal(overview.capabilities.items.find((item) => item.id === 'publishing_connection_limit_naver_blog').label, '네이버 블로그 연결 (최대 1개)');
+    assert.equal(overview.capabilities.items.find((item) => item.id === 'publishing_connection_limit_wordpress_site').label, 'WordPress 블로그 연결 (최대 1개)');
+    assert.equal(overview.capabilities.items.some((item) => item.label === '트렌드 수집'), false);
     assert.equal(overview.actions.find((item) => item.id === 'upgrade').enabled, false);
     assert.equal(overview.actions.find((item) => item.id === 'change_plan').enabled, false);
     assert.equal(overview.actions.find((item) => item.id === 'purchase_credits').enabled, false);

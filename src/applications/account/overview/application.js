@@ -3,7 +3,6 @@ const { buildSetupReadiness } = require('../../../services/configuration-readine
 
 const FEATURE_LABELS = {
     cmd_batch: '일괄·자동 발행',
-    cmd_trends: '트렌드 수집',
     cmd_shopping: '쇼핑커넥트',
     enable_related_posts_auto_link: '연관 글 자동 연결',
     enable_sns_distribution: 'SNS 자동 발행'
@@ -32,7 +31,7 @@ function normalizeConnection(status, extra = {}) {
     };
 }
 
-function buildFeatureItems(features = {}) {
+function buildFeatureItems(features = {}, publishingConnectionLimits = null) {
     const items = [];
     Object.entries(FEATURE_LABELS).forEach(([key, label]) => {
         if (!Object.prototype.hasOwnProperty.call(features, key)) return;
@@ -42,6 +41,21 @@ function buildFeatureItems(features = {}) {
             label,
             enabled: raw === true || raw === 1 || String(raw).toLowerCase() === 'true',
             value: raw
+        });
+    });
+
+    const connectionLabels = [
+        ['naver_blog', '네이버 블로그 연결'],
+        ['wordpress_site', 'WordPress 블로그 연결']
+    ];
+    connectionLabels.forEach(([provider, label]) => {
+        const limit = publishingConnectionLimits?.[provider];
+        if (!Number.isSafeInteger(limit) || limit < 0) return;
+        items.push({
+            id: `publishing_connection_limit_${provider}`,
+            label: `${label} (최대 ${limit}개)`,
+            enabled: limit > 0,
+            value: limit
         });
     });
 
@@ -193,6 +207,7 @@ function createAccountOverviewService(deps = {}) {
             throw new Error(licenseStatus.message || '라이선스 기능 정책이 올바르지 않습니다.');
         }
         const features = toFeatureMap(licenseStatus?.features || {});
+        const publishingConnectionLimits = licenseStatus?.publishingConnectionLimits || null;
         const usage = normalizeUsageReadModel(licenseStatus);
         const planCode = String(licenseStatus?.planCode || '').trim().toLowerCase();
         const quotaCycle = normalizeQuotaCycle(licenseStatus, planCode);
@@ -269,7 +284,7 @@ function createAccountOverviewService(deps = {}) {
             },
             capabilities: {
                 features,
-                items: buildFeatureItems(features)
+                items: buildFeatureItems(features, publishingConnectionLimits)
             },
             smart_usage: {
                 cycle: String(smartUsageStatus?.cycle || 'monthly').trim() || 'monthly',

@@ -186,7 +186,7 @@ function createWritingProfileFixture(profile = getDefaultContentWritingProfile()
     };
 }
 
-function getApiFixture(pathname) {
+function getApiFixture(pathname, searchParams = new URLSearchParams()) {
     // Keep health versionless so config/status must initialize every version display.
     // This guards the startup race where health can be temporarily unavailable.
     if (pathname === '/api/v1/health') return { status: 'ok' };
@@ -516,6 +516,13 @@ function getApiFixture(pathname) {
             GOOGLE_SHEET_AUTHORIZED_FILE_ID: 'fixture-sheet-id'
         } };
     }
+    if (pathname === '/api/v1/settings/naver-connections') return { connectionLimit: 3, connections: [
+        { id: 'naver-ready', active: true }, { id: 'naver-expired', active: true }
+    ] };
+    if (pathname === '/api/v1/settings/wordpress-connections') return { connectionLimit: 3, connections: [
+        { id: 'wordpress-ready', active: true, verificationState: 'success' },
+        { id: 'wordpress-paused', active: false, verificationState: 'success' }
+    ] };
     if (pathname === '/api/v1/settings/ai-roles') {
         return {
             fields: {
@@ -568,6 +575,9 @@ function getApiFixture(pathname) {
             outline: { opening: '문제 제시', sections: [{ heading: '핵심', role: '설명' }], ending: '요약' },
             sample: '현재 기본값을 적용한 미리보기입니다.'
         };
+    }
+    if (pathname === '/api/v1/session/naver-login') {
+        return { status: searchParams.get('connectionId') === 'naver-expired' ? 'expired' : 'success' };
     }
     if (pathname === '/api/v1/session/naver') return { status: 'logged_in', valid: true };
     if (pathname === '/api/v1/session/wordpress-verify') return { success: true, message: '연동 성공' };
@@ -1748,7 +1758,7 @@ function startFixtureServer(requests) {
         }
 
         if (url.pathname.startsWith('/api/v1/')) {
-            let data = getApiFixture(url.pathname);
+            let data = getApiFixture(url.pathname, url.searchParams);
             if (url.pathname === '/api/v1/continuous-publishing/queue') {
                 data = buildContinuousQueueResponse();
             }
@@ -2321,8 +2331,12 @@ async function run() {
         assert.equal((await page.locator('#dashboard-readiness-items').textContent()).includes('Free · 이번 달 2/10회 사용 · 8회 남음'), true);
         const naverConnectionChip = page.locator('#dashboard-readiness-items [data-dashboard-channel="naver"]');
         assert.equal((await naverConnectionChip.locator('.dashboard-channel-name').textContent())?.trim(), '네이버 블로그');
-        assert.equal(await naverConnectionChip.locator('.dashboard-channel-status').textContent(), '');
-        assert.match(await naverConnectionChip.getAttribute('aria-label') || '', /네이버 로그인 확인됨/);
+        assert.deepEqual(await naverConnectionChip.locator('.dashboard-channel-slot').evaluateAll((dots) => dots.map((dot) => dot.dataset.state)), ['ready', 'attention', 'empty']);
+        const slotTooltipPattern = /활성 \d+ \/ 최대 \d+ · 정상 \d+개 · 확인 필요 \d+개 · 확인 실패 \d+개 · 비활성 \d+개 · 미연결 \d+개/;
+        assert.match(await naverConnectionChip.getAttribute('data-dashboard-tooltip') || '', slotTooltipPattern);
+        const wordpressConnectionChip = page.locator('#dashboard-readiness-items [data-dashboard-channel="wordpress"]');
+        assert.deepEqual(await wordpressConnectionChip.locator('.dashboard-channel-slot').evaluateAll((dots) => dots.map((dot) => dot.dataset.state)), ['ready', 'inactive', 'empty']);
+        assert.match(await wordpressConnectionChip.getAttribute('data-dashboard-tooltip') || '', slotTooltipPattern);
         const websiteConnectionChip = page.locator('#dashboard-readiness-items [data-dashboard-channel="site-hosting"]');
         assert.equal((await websiteConnectionChip.locator('.dashboard-channel-name').textContent())?.trim(), '웹사이트');
         assert.match(await websiteConnectionChip.getAttribute('aria-label') || '', /Cloudflare 연결 확인됨/);
@@ -2632,7 +2646,7 @@ async function run() {
         assert.equal(await page.locator('#settings-next-ai-text-form [data-ai-field="apiKey"]').getAttribute('placeholder'), '직접 입력 API Key 등록됨');
         assert.equal(
             await page.locator('#settings-next-ai-text-form [data-ai-field="provider"]').evaluate((element) => getComputedStyle(element.closest('.ui-settings-field')).fontSize),
-            await page.locator('#settings-next-naver-id').evaluate((element) => getComputedStyle(element.closest('.ui-settings-field')).fontSize)
+            await page.locator('#settings-next-naver-new-user-id').evaluate((element) => getComputedStyle(element.closest('.ui-settings-field')).fontSize)
         );
         await page.locator('#settings-next-ai-text-feedback').evaluate((element) => {
             element.textContent = '이전 연결 확인 결과';
@@ -2690,11 +2704,11 @@ async function run() {
         assert.equal(await page.locator('[data-settings-next-ai-fields="chat"]').isHidden(), false);
         assert.equal(
             await page.locator('#settings-next-ai-chat-form .ui-settings-choice-group legend').evaluate((element) => getComputedStyle(element).fontSize),
-            await page.locator('#settings-next-naver-id').evaluate((element) => getComputedStyle(element.closest('.ui-settings-field')).fontSize)
+            await page.locator('#settings-next-naver-new-user-id').evaluate((element) => getComputedStyle(element.closest('.ui-settings-field')).fontSize)
         );
         assert.equal(
             await page.locator('#settings-next-ai-chat-form .ui-settings-choice-group label').first().evaluate((element) => getComputedStyle(element).fontSize),
-            await page.locator('#settings-next-naver-id').evaluate((element) => getComputedStyle(element.closest('.ui-settings-field')).fontSize)
+            await page.locator('#settings-next-naver-new-user-id').evaluate((element) => getComputedStyle(element.closest('.ui-settings-field')).fontSize)
         );
         await page.locator('[data-settings-next-tab="writing"]').click();
         await page.waitForFunction(() => document.getElementById('settings-next-writing-voice-summary')?.textContent !== '불러오는 중');

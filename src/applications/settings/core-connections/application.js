@@ -129,7 +129,15 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
                 legacy: existing?.legacy === true, createdAt: existing?.createdAt || new Date().toISOString() };
         });
         const activeCount = connections.filter((connection) => connection.active).length;
-        if (activeCount > connectionLimit) {
+        const existingActiveCount = existingCatalog.connections.filter((connection) => connection.active).length;
+        const addedConnection = connections.some((connection) => !existingCatalog.connections.some((existing) => existing.id === connection.id));
+        const activatedConnection = connections.some((connection) => connection.active
+            && existingCatalog.connections.some((existing) => existing.id === connection.id && !existing.active));
+        const resolvingDowngradeOverage = existingActiveCount > connectionLimit
+            && !addedConnection
+            && !activatedConnection
+            && activeCount <= existingActiveCount;
+        if (activeCount > connectionLimit && !resolvingDowngradeOverage) {
             throw createSettingsValidationError('NAVER_CONNECTION_LIMIT_EXCEEDED', `현재 플랜에서는 네이버 연결을 ${connectionLimit}개까지 활성화할 수 있습니다.`);
         }
         const defaultConnectionId = String(requestBody.defaultConnectionId || '').trim();
@@ -224,7 +232,15 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
                 isDefault: false, legacy: existing?.legacy === true, createdAt: existing?.createdAt || new Date().toISOString(), appPassword };
         });
         const activeCount = connections.filter((connection) => connection.active).length;
-        if (activeCount > connectionLimit) {
+        const existingActiveCount = existingCatalog.connections.filter((connection) => connection.active).length;
+        const addedConnection = connections.some((connection) => !existingCatalog.connections.some((existing) => existing.id === connection.id));
+        const activatedConnection = connections.some((connection) => connection.active
+            && existingCatalog.connections.some((existing) => existing.id === connection.id && !existing.active));
+        const resolvingDowngradeOverage = existingActiveCount > connectionLimit
+            && !addedConnection
+            && !activatedConnection
+            && activeCount <= existingActiveCount;
+        if (activeCount > connectionLimit && !resolvingDowngradeOverage) {
             throw createSettingsValidationError('WORDPRESS_CONNECTION_LIMIT_EXCEEDED', `현재 플랜에서는 워드프레스 연결을 ${connectionLimit}개까지 활성화할 수 있습니다.`);
         }
         const requestedDefaultId = String(requestBody.defaultConnectionId || '').trim();

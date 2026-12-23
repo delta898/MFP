@@ -697,6 +697,23 @@ function settingsNextRenderWordPressConnections() {
   });
 }
 
+function settingsNextActiveConnectionCount(provider) {
+  const listId = provider === 'wordpress' ? 'settings-next-wordpress-connections' : 'settings-next-naver-connections';
+  const list = document.getElementById(listId);
+  if (!list) return 0;
+  return [...list.querySelectorAll('[data-connection-active]')].filter((input) => input.checked).length;
+}
+
+function settingsNextGuardConnectionActivation(event, provider, limit) {
+  if (!event.target.matches('[data-connection-active]') || !event.target.checked) return false;
+  if (settingsNextActiveConnectionCount(provider) <= limit) return false;
+  event.target.checked = false;
+  const title = provider === 'wordpress' ? '워드프레스' : '네이버';
+  const feedbackId = provider === 'wordpress' ? 'settings-next-wordpress-feedback' : 'settings-next-naver-feedback';
+  settingsNextSetFeedback(feedbackId, `현재 플랜에서는 ${title} 연결을 ${limit}개까지 활성화할 수 있습니다. 먼저 다른 연결을 비활성화하거나 플랜을 변경해 주세요.`, 'danger');
+  return true;
+}
+
 async function settingsNextLoadWordPressConnections() {
   try {
     const data = await fetchJson('/api/v1/settings/wordpress-connections');
@@ -1092,8 +1109,8 @@ function initSettingsNext() {
         settingsNextSetFeedback('settings-next-wordpress-feedback', '사이트 주소, 사용자 ID와 애플리케이션 비밀번호를 입력해 주세요.', 'danger');
         return;
       }
-      if (settingsNextWordPressConnections.filter((connection) => connection.active).length >= settingsNextWordPressConnectionLimit) {
-        settingsNextSetFeedback('settings-next-wordpress-feedback', `현재 플랜에서는 워드프레스 연결을 ${settingsNextWordPressConnectionLimit}개까지 활성화할 수 있습니다.`, 'danger');
+      if (settingsNextActiveConnectionCount('wordpress') >= settingsNextWordPressConnectionLimit) {
+        settingsNextSetFeedback('settings-next-wordpress-feedback', `현재 플랜에서는 워드프레스 연결을 ${settingsNextWordPressConnectionLimit}개까지 활성화할 수 있습니다. 먼저 기존 연결을 비활성화하거나 플랜을 변경해 주세요.`, 'danger');
         return;
       }
       const id = `wordpress-${globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
@@ -1180,6 +1197,8 @@ function initSettingsNext() {
     });
     ['input', 'change'].forEach((eventName) => {
       document.getElementById('settings-next-wordpress-connections')?.addEventListener(eventName, (event) => {
+        const blockedActivation = eventName === 'change' && settingsNextGuardConnectionActivation(event, 'wordpress', settingsNextWordPressConnectionLimit);
+        if (blockedActivation) return;
         if (event.target.matches('[data-connection-field="label"], [data-connection-active], [data-connection-default], [data-wordpress-user-id-input], [data-wordpress-password-input]')) {
           settingsNextMarkScopeDirty('wordpress-connections');
         }
@@ -1192,9 +1211,13 @@ function initSettingsNext() {
         settingsNextSetFeedback('settings-next-naver-feedback', '네이버 ID와 블로그 ID를 입력해 주세요.', 'danger');
         return;
       }
+      if (settingsNextActiveConnectionCount('naver') >= settingsNextNaverConnectionLimit) {
+        settingsNextSetFeedback('settings-next-naver-feedback', `현재 플랜에서는 네이버 연결을 ${settingsNextNaverConnectionLimit}개까지 활성화할 수 있습니다. 먼저 기존 연결을 비활성화하거나 플랜을 변경해 주세요.`, 'danger');
+        return;
+      }
       const previousConnections = settingsNextNaverConnections;
       const generatedId = `naver-${globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
-      settingsNextNaverConnections.push({ id: generatedId, provider: 'naver', userId, blogId, label: blogId, active: true, isDefault: settingsNextNaverConnections.length === 0, legacy: false });
+      settingsNextNaverConnections = [...previousConnections, { id: generatedId, provider: 'naver', userId, blogId, label: blogId, active: true, isDefault: previousConnections.length === 0, legacy: false }];
       settingsNextRenderNaverConnections();
       void settingsNextSaveNaverConnections().then(() => {
         document.getElementById('settings-next-naver-new-user-id').value = '';
@@ -1230,6 +1253,10 @@ function initSettingsNext() {
           settingsNextSetFeedback('settings-next-naver-feedback', error?.message || '네이버 연결을 삭제하지 못했습니다.', 'danger');
         });
       }
+    });
+    document.getElementById('settings-next-naver-connections')?.addEventListener('change', (event) => {
+      if (settingsNextGuardConnectionActivation(event, 'naver', settingsNextNaverConnectionLimit)) return;
+      if (event.target.matches('[data-connection-active], [data-connection-default]')) settingsNextMarkScopeDirty('naver-connections');
     });
     initOpaqueSettingsSecretToggles(document.getElementById('view-settings-next'));
     document.getElementById('settings-next-open-google-sheet')?.addEventListener('click', () => {

@@ -279,6 +279,46 @@ button[data-dashboard-channel="wordpress"] .dashboard-channel-icon {
   background: var(--dashboard-status-failed);
 }
 
+.dashboard-channel-slots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.dashboard-channel-slot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: var(--dashboard-status-muted);
+  box-shadow: inset 0 0 0 1px var(--ui-border-default);
+}
+
+.dashboard-channel-slot[data-state="ready"] {
+  background: var(--dashboard-status-ready);
+  box-shadow: none;
+}
+
+.dashboard-channel-slot[data-state="attention"] {
+  background: var(--dashboard-status-attention);
+  box-shadow: none;
+}
+
+.dashboard-channel-slot[data-state="failed"] {
+  background: var(--dashboard-status-failed);
+  box-shadow: none;
+}
+
+.dashboard-channel-slot[data-state="inactive"] {
+  background: var(--ui-text-muted);
+  box-shadow: none;
+}
+
+.dashboard-channel-slot[data-state="empty"] {
+  background: var(--ui-surface-muted);
+}
+
 button[data-dashboard-channel] {
   position: relative;
 }

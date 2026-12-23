@@ -89,7 +89,7 @@ const DASHBOARD_CHANNELS = Object.freeze([
   }
 ]);
 
-function createDashboardChannelButton(channel, state, label, reason = '', checkedAt = '') {
+function createDashboardChannelButton(channel, state, label, reason = '', checkedAt = '', slotSummary = null) {
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.dashboardState = state;
@@ -104,11 +104,11 @@ function createDashboardChannelButton(channel, state, label, reason = '', checke
   const normalizedReason = String(reason || '').trim();
   const normalizedCheckedAt = formatDashboardDateTime(checkedAt);
   const includeDiagnostics = state === 'ready' || state === 'muted';
-  const detail = [
+  const detail = (slotSummary?.tooltip ? [slotSummary.tooltip] : [
     label,
     includeDiagnostics ? normalizedReason : '',
     includeDiagnostics && normalizedCheckedAt ? `마지막 확인 ${normalizedCheckedAt}` : ''
-  ]
+  ])
     .filter(Boolean)
     .join(' · ');
   button.setAttribute('aria-label', `${channel.name}, ${detail}`);
@@ -121,15 +121,91 @@ function createDashboardChannelButton(channel, state, label, reason = '', checke
   const name = document.createElement('span');
   name.className = 'dashboard-channel-name';
   name.textContent = channel.name;
-  const status = document.createElement('span');
-  status.className = 'dashboard-channel-status';
-  status.dataset.state = state;
-  const dot = document.createElement('span');
-  dot.className = 'dashboard-state-dot';
-  dot.setAttribute('aria-hidden', 'true');
-  status.append(dot);
-  button.append(icon, name, status);
+  if (Array.isArray(slotSummary?.slots)) {
+    const slots = document.createElement('span');
+    slots.className = 'dashboard-channel-slots';
+    slots.setAttribute('aria-hidden', 'true');
+    slotSummary.slots.forEach((slotState) => {
+      const slot = document.createElement('span');
+      slot.className = 'dashboard-channel-slot';
+      slot.dataset.state = slotState;
+      slots.append(slot);
+    });
+    button.append(icon, name, slots);
+  } else {
+    const status = document.createElement('span');
+    status.className = 'dashboard-channel-status';
+    status.dataset.state = state;
+    const dot = document.createElement('span');
+    dot.className = 'dashboard-state-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    status.append(dot);
+    button.append(icon, name, status);
+  }
   return button;
+}
+
+function dashboardBuildConnectionSlots(provider, catalog, loginStates = new Map()) {
+  if (!catalog || !Number.isSafeInteger(Number(catalog.connectionLimit)) || Number(catalog.connectionLimit) < 0) return null;
+  const limit = Number(catalog.connectionLimit);
+  const connections = Array.isArray(catalog.connections) ? catalog.connections : [];
+  const active = connections.filter((connection) => connection.active !== false);
+  const inactive = connections.filter((connection) => connection.active === false);
+  const loginStateFor = (connection) => String(loginStates.get(connection.id)?.status || '').toLowerCase();
+  const statusFor = (connection) => {
+    if (provider === 'naver') {
+      const status = loginStateFor(connection);
+      return status === 'success' ? 'ready' : status === 'failed' ? 'failed' : 'attention';
+    }
+    const status = String(connection.verificationState || '').toLowerCase();
+    return status === 'success' ? 'ready' : status === 'failed' ? 'failed' : 'attention';
+  };
+  const slots = [
+    ...active.map(statusFor),
+    ...inactive.map(() => 'inactive'),
+    ...Array(Math.max(0, limit - connections.length)).fill('empty')
+  ];
+  const stateCounts = { ready: 0, attention: 0, failed: 0 };
+  active.forEach((connection) => {
+    const state = statusFor(connection);
+    stateCounts[state] += 1;
+  });
+  const emptyCount = Math.max(0, limit - connections.length);
+  const tooltip = [
+    `활성 ${active.length} / 최대 ${limit}`,
+    `정상 ${stateCounts.ready}개`,
+    `확인 필요 ${stateCounts.attention}개`,
+    `확인 실패 ${stateCounts.failed}개`,
+    `비활성 ${inactive.length}개`,
+    `미연결 ${emptyCount}개`
+  ].join(' · ');
+  return {
+    slots,
+    tooltip
+  };
+}
+
+async function loadDashboardPublishingConnections() {
+  const [naverResult, wordpressResult] = await Promise.allSettled([
+    fetchJson('/api/v1/settings/naver-connections'),
+    fetchJson('/api/v1/settings/wordpress-connections')
+  ]);
+  const result = {};
+  if (naverResult.status === 'fulfilled') {
+    const naver = naverResult.value;
+    const active = (Array.isArray(naver.connections) ? naver.connections : []).filter((connection) => connection.active !== false);
+    const statuses = await Promise.all(active.map(async (connection) => {
+      try {
+        const status = await fetchJson(`/api/v1/session/naver-login?connectionId=${encodeURIComponent(connection.id)}&verify=true`);
+        return [connection.id, status];
+      } catch (_error) { return [connection.id, { status: 'failed' }]; }
+    }));
+    result.naver = dashboardBuildConnectionSlots('naver', naver, new Map(statuses));
+  }
+  if (wordpressResult.status === 'fulfilled') {
+    result.wordpress = dashboardBuildConnectionSlots('wordpress', wordpressResult.value);
+  }
+  return result;
 }
 
 function dashboardCanShowSupportTeaser(accountOverview, operationsOverview) {
@@ -231,7 +307,7 @@ function renderDashboardOnboarding(setup = {}) {
   else delete action.dataset.settingsLocalTab;
 }
 
-function renderDashboardReadiness(overview, cloudflareStatus = null, cloudflareFailed = false) {
+function renderDashboardReadiness(overview, cloudflareStatus = null, cloudflareFailed = false, publishingSlots = {}) {
   const container = document.getElementById('dashboard-readiness-items');
   const error = document.getElementById('dashboard-readiness-error');
   if (!container) return;
@@ -258,7 +334,7 @@ function renderDashboardReadiness(overview, cloudflareStatus = null, cloudflareF
     const destination = channel.id === 'site-hosting' && state !== 'ready'
       ? { ...channel, nav: 'settings-next', form: 'settings-next-cloudflare-card', localTab: 'hosting' }
       : channel;
-    return createDashboardChannelButton(destination, state, label, reason, checkedAt);
+    return createDashboardChannelButton(destination, state, label, reason, checkedAt, publishingSlots[channel.id]);
   });
   const toOptionalNumber = (value) => (
     value === null || value === undefined || value === '' ? Number.NaN : Number(value)
@@ -687,9 +763,8 @@ async function loadDashboard(options = {}) {
           { source: 'dashboard-session-status', reason }
         );
       }
-      return fetchJson('/api/v1/site-hosting/cloudflare/status')
-        .then((cloudflareStatus) => renderDashboardReadiness(overview, cloudflareStatus))
-        .catch(() => renderDashboardReadiness(overview, null, true));
+      return Promise.all([loadDashboardPublishingConnections(), fetchJson('/api/v1/site-hosting/cloudflare/status').then((status) => ({ status, failed: false })).catch(() => ({ status: null, failed: true }))])
+        .then(([publishingSlots, cloudflare]) => renderDashboardReadiness(overview, cloudflare.status, cloudflare.failed, publishingSlots));
     })
     .catch(renderDashboardReadinessError);
   const operationsRequest = configRequest.then((setup) => {
