@@ -334,7 +334,7 @@ function settingsNextApplyMajorFields(data = {}) {
         : '등록된 값은 표시하지 않습니다. 새 비밀번호를 입력하세요.'
     );
   }
-  ['content', 'naver', 'wordpress'].forEach(settingsNextSyncScopeDirty);
+  ['content', 'naver'].forEach(settingsNextSyncScopeDirty);
   settingsNextRenderReadiness();
 }
 
@@ -650,13 +650,16 @@ function settingsNextRenderWordPressConnections() {
     label.className = 'ui-settings-field settings-next-naver-connection-name';
     label.setAttribute('aria-label', '표시 이름');
     const name = document.createElement('input');
-    name.type = 'text'; name.value = String(connection.label || ''); name.dataset.connectionField = 'label';
+    name.type = 'text'; name.value = String(connection.siteUrl || connection.label || ''); name.readOnly = true; name.setAttribute('aria-label', '사이트 주소');
     label.append(name);
     const identity = document.createElement('p');
     identity.className = 'settings-next-naver-connection-ids';
     identity.textContent = `사용자 ID ${connection.userId}`;
     const status = document.createElement('span');
-    status.className = 'ui-status-badge'; status.dataset.state = connection.verificationState === 'success' ? 'success' : connection.verificationState === 'failed' ? 'danger' : 'neutral'; status.textContent = connection.verificationMessage || '확인 전';
+    status.className = 'ui-status-badge'; status.dataset.state = connection.verificationState === 'success' ? 'success' : connection.verificationState === 'failed' ? 'danger' : 'neutral';
+    status.textContent = connection.verificationState === 'success'
+      ? '연동 성공'
+      : connection.verificationMessage || '확인 전';
     heading.append(label, identity, status);
     const controls = document.createElement('div');
     controls.className = 'settings-next-naver-connection-controls';
@@ -673,17 +676,21 @@ function settingsNextRenderWordPressConnections() {
     const verify = document.createElement('button');
     verify.type = 'button'; verify.className = 'secondary'; verify.dataset.wordpressConnectionVerify = 'true'; verify.textContent = '연결 확인';
     verify.disabled = connection.verificationRunning === true;
-    const editPassword = document.createElement('button');
-    editPassword.type = 'button'; editPassword.className = 'ghost'; editPassword.dataset.wordpressPasswordToggle = 'true'; editPassword.textContent = '앱 비밀번호 변경';
-    controls.append(activeLabel, defaultLabel, verify, editPassword, remove);
+    const editCredentials = document.createElement('button');
+    editCredentials.type = 'button'; editCredentials.className = 'ghost'; editCredentials.dataset.wordpressCredentialsToggle = 'true'; editCredentials.textContent = '연결 정보 변경';
+    controls.append(activeLabel, defaultLabel, verify, editCredentials, remove);
     const passwordEditor = document.createElement('div');
-    passwordEditor.className = 'ui-settings-field settings-next-naver-connection-password';
+    passwordEditor.className = 'ui-settings-field settings-next-naver-connection-password settings-next-wordpress-credentials';
     passwordEditor.hidden = true;
+    const userId = document.createElement('input');
+    userId.type = 'text'; userId.autocomplete = 'username'; userId.placeholder = `새 사용자 ID (현재: ${connection.userId || '없음'})`; userId.dataset.wordpressUserIdInput = 'true';
     const password = document.createElement('input');
-    password.type = 'password'; password.autocomplete = 'new-password'; password.placeholder = '새 애플리케이션 비밀번호'; password.dataset.wordpressPasswordInput = 'true';
-    const savePassword = document.createElement('button');
-    savePassword.type = 'button'; savePassword.className = 'secondary'; savePassword.dataset.wordpressPasswordSave = 'true'; savePassword.textContent = '비밀번호 저장';
-    passwordEditor.append(password, savePassword);
+    password.type = 'password'; password.autocomplete = 'new-password'; password.placeholder = '새 앱 비밀번호 (선택)'; password.dataset.wordpressPasswordInput = 'true';
+    const saveCredentials = document.createElement('button');
+    saveCredentials.type = 'button'; saveCredentials.className = 'secondary'; saveCredentials.dataset.wordpressCredentialsSave = 'true'; saveCredentials.textContent = '변경 저장';
+    const cancelCredentials = document.createElement('button');
+    cancelCredentials.type = 'button'; cancelCredentials.className = 'ghost'; cancelCredentials.dataset.wordpressCredentialsCancel = 'true'; cancelCredentials.textContent = '취소';
+    passwordEditor.append(userId, password, saveCredentials, cancelCredentials);
     row.append(heading, controls, passwordEditor);
     list.append(row);
   });
@@ -702,24 +709,41 @@ async function settingsNextLoadWordPressConnections() {
 
 async function settingsNextSaveWordPressConnections() {
   const rows = [...(document.getElementById('settings-next-wordpress-connections')?.querySelectorAll('[data-connection-id]') || [])];
+  const previousById = new Map(settingsNextWordPressConnections.map((connection) => [connection.id, connection]));
+  const credentialsChangedIds = new Set();
   const connections = rows.map((row) => {
-    const previous = settingsNextWordPressConnections.find((item) => item.id === row.dataset.connectionId) || {};
+    const previous = previousById.get(row.dataset.connectionId) || {};
+    const editedUserId = row.querySelector('[data-wordpress-user-id-input]')?.value.trim() || '';
+    const editedAppPassword = row.querySelector('[data-wordpress-password-input]')?.value.trim() || '';
+    const userId = editedUserId || previous.pendingUserId || previous.userId;
+    if (previous.id && (userId !== previous.userId || editedAppPassword || previous.pendingAppPassword)) {
+      credentialsChangedIds.add(previous.id);
+    }
     return {
       id: previous.id,
       siteUrl: previous.siteUrl,
-      userId: previous.userId,
+      userId,
       label: row.querySelector('[data-connection-field="label"]')?.value.trim() || '',
       active: row.querySelector('[data-connection-active]')?.checked === true,
       isDefault: row.querySelector('[data-connection-default]')?.checked === true,
       legacy: previous.legacy === true,
       createdAt: previous.createdAt || '',
-      ...(previous.pendingAppPassword ? { appPassword: previous.pendingAppPassword } : {})
+      ...((editedAppPassword || previous.pendingAppPassword) ? { appPassword: editedAppPassword || previous.pendingAppPassword } : {})
     };
   });
   const defaultConnectionId = rows.find((row) => row.querySelector('[data-connection-default]')?.checked)?.dataset.connectionId || '';
   const data = await putJson('/api/v1/settings/wordpress-connections', { connections, defaultConnectionId });
-  settingsNextWordPressConnections = (data.connections || []).map((connection) => ({ ...connection }));
+  settingsNextWordPressConnections = (data.connections || []).map((connection) => {
+    const previous = previousById.get(connection.id);
+    if (!previous || credentialsChangedIds.has(connection.id)) return { ...connection };
+    return {
+      ...connection,
+      verificationState: previous.verificationState,
+      verificationMessage: previous.verificationMessage
+    };
+  });
   settingsNextRenderWordPressConnections();
+  settingsNextClearScopeDirty('wordpress-connections');
   settingsNextSetFeedback('settings-next-wordpress-feedback', '워드프레스 연결 설정을 저장했습니다.', 'success');
 }
 
@@ -1042,8 +1066,7 @@ function initSettingsNext() {
     initSettingsNextAppEnvironment();
     const scopedInputs = {
       content: ['settings-next-google-sheet-url'],
-      naver: ['settings-next-naver-id'],
-      wordpress: ['settings-next-wordpress-url', 'settings-next-wordpress-user-id', 'settings-next-wordpress-app-password']
+      naver: ['settings-next-naver-id']
     };
     Object.entries(scopedInputs).forEach(([scope, ids]) => {
       ids.forEach((id) => document.getElementById(id)?.addEventListener('input', () => {
@@ -1094,26 +1117,41 @@ function initSettingsNext() {
     document.getElementById('settings-next-wordpress-save-connections')?.addEventListener('click', () => {
       void settingsNextSaveWordPressConnections().catch((error) => settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결 설정을 저장하지 못했습니다.', 'danger'));
     });
-    document.getElementById('settings-next-wordpress-connections')?.addEventListener('click', (event) => {
-      const togglePassword = event.target.closest('[data-wordpress-password-toggle]');
-      if (togglePassword) {
-        const editor = togglePassword.closest('[data-connection-id]')?.querySelector('.settings-next-naver-connection-password');
+    document.getElementById('settings-next-wordpress-connections')?.addEventListener('click', async (event) => {
+      const toggleCredentials = event.target.closest('[data-wordpress-credentials-toggle]');
+      if (toggleCredentials) {
+        const editor = toggleCredentials.closest('[data-connection-id]')?.querySelector('.settings-next-wordpress-credentials');
         if (editor) editor.hidden = !editor.hidden;
         return;
       }
-      const savePasswordButton = event.target.closest('[data-wordpress-password-save]');
-      if (savePasswordButton) {
-        const row = savePasswordButton.closest('[data-connection-id]');
+      const saveCredentialsButton = event.target.closest('[data-wordpress-credentials-save]');
+      if (saveCredentialsButton) {
+        const row = saveCredentialsButton.closest('[data-connection-id]');
         const connectionId = row?.dataset.connectionId;
+        const userId = row?.querySelector('[data-wordpress-user-id-input]')?.value.trim() || '';
         const password = row?.querySelector('[data-wordpress-password-input]')?.value.trim() || '';
-        if (!connectionId || !password) {
-          settingsNextSetFeedback('settings-next-wordpress-feedback', '새 애플리케이션 비밀번호를 입력해 주세요.', 'danger');
+        if (!connectionId || (!userId && !password)) {
+          settingsNextSetFeedback('settings-next-wordpress-feedback', '변경할 사용자 ID 또는 새 앱 비밀번호를 입력해 주세요.', 'danger');
           return;
         }
         settingsNextWordPressConnections = settingsNextWordPressConnections.map((connection) => connection.id === connectionId
-          ? { ...connection, pendingAppPassword: password }
+          ? { ...connection, ...(userId ? { pendingUserId: userId } : {}), ...(password ? { pendingAppPassword: password } : {}) }
           : connection);
-        void settingsNextSaveWordPressConnections().catch((error) => settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '앱 비밀번호를 저장하지 못했습니다.', 'danger'));
+        void settingsNextSaveWordPressConnections().then(() => {
+          const editor = row?.querySelector('.settings-next-wordpress-credentials');
+          if (editor) editor.hidden = true;
+        }).catch((error) => settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '연결 정보를 저장하지 못했습니다.', 'danger'));
+        return;
+      }
+      const cancelCredentialsButton = event.target.closest('[data-wordpress-credentials-cancel]');
+      if (cancelCredentialsButton) {
+        const row = cancelCredentialsButton.closest('[data-connection-id]');
+        const editor = row?.querySelector('.settings-next-wordpress-credentials');
+        if (editor) {
+          editor.querySelector('[data-wordpress-user-id-input]').value = '';
+          editor.querySelector('[data-wordpress-password-input]').value = '';
+          editor.hidden = true;
+        }
         return;
       }
       const verifyButton = event.target.closest('[data-wordpress-connection-verify]');
@@ -1125,7 +1163,7 @@ function initSettingsNext() {
       if (!button) return;
       const row = button.closest('[data-connection-id]');
       const connection = settingsNextWordPressConnections.find((item) => item.id === row?.dataset.connectionId);
-      if (!connection || !window.confirm(`${connection.label || connection.siteUrl} 연결을 삭제할까요?`)) return;
+      if (!connection || await showUiConfirm(`${connection.label || connection.siteUrl} 연결을 삭제할까요?`, { title: '워드프레스 연결 삭제', confirmText: '삭제', cancelText: '취소' }) !== true) return;
       if (settingsNextWordPressConnections.length <= 1) {
         settingsNextSetFeedback('settings-next-wordpress-feedback', '워드프레스 연결은 하나 이상 유지해야 합니다.', 'danger');
         return;
@@ -1138,6 +1176,13 @@ function initSettingsNext() {
         settingsNextWordPressConnections = previousConnections;
         settingsNextRenderWordPressConnections();
         settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결을 삭제하지 못했습니다.', 'danger');
+      });
+    });
+    ['input', 'change'].forEach((eventName) => {
+      document.getElementById('settings-next-wordpress-connections')?.addEventListener(eventName, (event) => {
+        if (event.target.matches('[data-connection-field="label"], [data-connection-active], [data-connection-default], [data-wordpress-user-id-input], [data-wordpress-password-input]')) {
+          settingsNextMarkScopeDirty('wordpress-connections');
+        }
       });
     });
     document.getElementById('settings-next-naver-add')?.addEventListener('click', () => {

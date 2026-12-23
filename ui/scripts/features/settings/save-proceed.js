@@ -2,7 +2,7 @@ function settingsNextDirtyLabels() {
   const labels = {
     content: '콘텐츠 공간',
     naver: '네이버 블로그',
-    wordpress: '워드프레스',
+    'wordpress-connections': '워드프레스 연결',
     'ai-text': '글쓰기 모델',
     'ai-image': '이미지 모델',
     'ai-chat': '보조 대화 모델',
@@ -17,8 +17,12 @@ function settingsNextDirtyLabels() {
 
 async function saveDirtySettingsNextScope(scope) {
   try {
-    if (scope === 'content' || scope === 'naver' || scope === 'wordpress') {
+    if (scope === 'content' || scope === 'naver') {
       return (await settingsNextSaveScope(scope)) === true;
+    }
+    if (scope === 'wordpress-connections') {
+      await settingsNextSaveWordPressConnections();
+      return !settingsNextDirtyScopes.has(scope);
     }
     if (scope === 'writing') {
       if (typeof settingsNextWritingApply !== 'function') return false;
@@ -54,8 +58,12 @@ async function saveAllDirtySettingsNext() {
 
 function discardAllDirtySettingsNextChanges() {
   const dirtyScopes = new Set(settingsNextDirtyScopes);
-  if (['content', 'naver', 'wordpress'].some((scope) => dirtyScopes.has(scope))) {
+  if (['content', 'naver'].some((scope) => dirtyScopes.has(scope))) {
     settingsNextApplyMajorFields(settingsNextMajorFields);
+  }
+  if (dirtyScopes.has('wordpress-connections')) {
+    settingsNextDirtyScopes.delete('wordpress-connections');
+    void settingsNextLoadWordPressConnections();
   }
   ['text', 'image', 'chat'].forEach((role) => {
     if (dirtyScopes.has(`ai-${role}`) && typeof settingsNextAiDiscardRoleChanges === 'function') {

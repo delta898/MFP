@@ -1,6 +1,6 @@
 'use strict';
 
-const { createConnectionSignature, isVerificationTrusted } = require('./policy');
+const { createConnectionSignature, createWordPressSignature, isVerificationTrusted } = require('./policy');
 
 function createConnectionVerificationService({ repository, aiTransport } = {}) {
     if (!repository || typeof repository.read !== 'function'
@@ -46,6 +46,11 @@ function createConnectionVerificationService({ repository, aiTransport } = {}) {
         });
     }
 
+    function getWordPressVerification(config = {}) {
+        const signature = createWordPressSignature(config);
+        return signature ? repository.read('wordpress', signature) : null;
+    }
+
     return Object.freeze({
         createSignature: createConnectionSignature,
         isTrusted: isVerificationTrusted,
@@ -54,7 +59,8 @@ function createConnectionVerificationService({ repository, aiTransport } = {}) {
         list: repository.list,
         createAiModelSignature,
         getTrustedAiModelVerification,
-        recordAiModelVerification
+        recordAiModelVerification,
+        getWordPressVerification
     });
 }
 

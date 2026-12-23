@@ -107,7 +107,13 @@
 }
 
 .settings-next-wordpress-connections .settings-next-wordpress-connection .settings-next-naver-connection-heading {
-  grid-template-columns: minmax(14rem, 1.6fr) minmax(5rem, 0.55fr) auto;
+  grid-template-columns: minmax(20rem, 1.7fr) minmax(8rem, 0.65fr) auto;
+}
+
+.settings-next-naver-connection-password.settings-next-wordpress-credentials {
+  display: grid;
+  grid-template-columns: minmax(10rem, 0.8fr) minmax(14rem, 1.2fr) auto auto;
+  width: 100%;
 }
 
 .settings-next-naver-connection-name {
@@ -186,6 +192,9 @@
   .settings-next-naver-connection-ids {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  .settings-next-naver-connection-password.settings-next-wordpress-credentials {
+    grid-template-columns: 1fr;
   }
 }
 

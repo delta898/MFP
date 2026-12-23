@@ -85,7 +85,7 @@ function applyCoreConnectionSettings(structuredConfig = {}, normalized = {}) {
 }
 
 function createSettingsCoreConnectionsApplication(deps = {}) {
-    const { config = {}, configRepository, buildMajorSettings, getNaverConnectionLimit = () => 1, getWordPressConnectionLimit = () => 1 } = deps;
+    const { config = {}, configRepository, buildMajorSettings, getNaverConnectionLimit = () => 1, getWordPressConnectionLimit = () => 1, getWordPressVerification = () => null } = deps;
 
     function readNaverConnectionCatalog(document = {}) {
         const naver = document.platforms?.naver || {};
@@ -178,7 +178,17 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
     async function getWordPressConnectionSettings() {
         const { document } = configRepository.read();
         const catalog = readWordPressConnectionCatalog(document);
-        return { ...catalog, connectionLimit: Math.max(1, Number(await getWordPressConnectionLimit()) || 1) };
+        const connections = catalog.connections.map((connection) => {
+            const appPassword = String(document.platforms?.wordpress?.connections?.find((item) => item.id === connection.id)?.app_password || '')
+                || (connection.legacy ? String(document.platforms?.wordpress?.app_password || config.WORDPRESS_APP_PASSWORD || '') : '');
+            const verification = getWordPressVerification({ url: connection.siteUrl, userId: connection.userId, appPassword });
+            return verification ? {
+                ...connection,
+                verificationState: verification.status === 'connected' ? 'success' : verification.status === 'failed' ? 'failed' : undefined,
+                verificationMessage: verification.message || (verification.status === 'connected' ? '연동 성공' : '확인 실패')
+            } : connection;
+        });
+        return { ...catalog, connections, connectionLimit: Math.max(1, Number(await getWordPressConnectionLimit()) || 1) };
     }
 
     async function saveWordPressConnectionSettings(requestBody = {}) {
@@ -194,7 +204,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
             }
             const existing = existingCatalog.connections.find((connection) => connection.id === id);
             const siteUrl = existing ? existing.siteUrl : String(item?.siteUrl || '').trim().replace(/\/+$/, '');
-            const userId = existing ? existing.userId : String(item?.userId || '').trim();
+            const userId = String(item?.userId || existing?.userId || '').trim();
             const label = String(item?.label || siteUrl).trim().slice(0, 100);
             const appPassword = String(item?.appPassword || '').trim()
                 || String(existingRead.document?.platforms?.wordpress?.connections?.find((entry) => entry.id === id)?.app_password || '')

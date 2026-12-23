@@ -292,7 +292,8 @@ function createSettingsService(deps = {}) {
             const status = await License.checkLicenseStatus({ quiet: true });
             const limit = Number(status?.publishingConnectionLimits?.wordpress_site);
             return Number.isInteger(limit) && limit > 0 ? limit : 1;
-        }
+        },
+        getWordPressVerification: (credentials) => connectionVerification?.getWordPressVerification?.(credentials) || null
     });
 
     const snsDistributionSettingsApplication = createSnsDistributionSettingsApplication({
