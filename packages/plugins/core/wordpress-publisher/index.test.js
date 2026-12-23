@@ -39,8 +39,9 @@ test('plugin uses injected credentials and fetch for WordPress REST operations',
     const calls = [];
     let credentialReads = 0;
     const host = createHost({
-        async getCredentials() {
+        async getCredentials({ connectionId } = {}) {
             credentialReads += 1;
+            assert.equal(connectionId || '', '');
             return { url: 'https://example.test/', userId: 'editor', appPassword: 'secret-app-password' };
         },
         async fetch(url, init) {
@@ -69,17 +70,19 @@ test('plugin uses injected credentials and fetch for WordPress REST operations',
     assert.equal(inspected.canPublish, false);
     assert.deepEqual(categories, [{ id: 4, name: 'Travel', slug: 'travel' }]);
     assert.deepEqual(post, { id: 99, url: 'https://example.test/post/99' });
-    assert.equal(credentialReads, 4);
+    assert.equal(credentialReads, 5);
     assert.match(calls[1].init.headers.Authorization, /^Basic /);
     assert.equal(calls[1].init.body instanceof FormData, true);
     assert.equal(JSON.parse(calls.at(-1).init.body).featured_media, 12);
     assert.equal(JSON.stringify(calls).includes('secret-app-password'), false);
 });
 
-test('connection inspection accepts temporary candidate credentials without persisting or returning them', async () => {
+test('connection inspection resolves credentials by opaque connection ID from the Host', async () => {
     const calls = [];
     const host = createHost({
-        getCredentials: async () => ({ url: 'https://saved.test', userId: 'saved', appPassword: 'saved-secret' }),
+        getCredentials: async ({ connectionId } = {}) => connectionId === 'wordpress-candidate'
+            ? ({ url: 'https://candidate.test', userId: 'candidate', appPassword: 'candidate-secret' })
+            : ({ url: 'https://saved.test', userId: 'saved', appPassword: 'saved-secret' }),
         async fetch(url, init) {
             calls.push({ url, init });
             return response({ id: 9, name: 'Author', roles: ['author'], capabilities: { edit_posts: true, publish_posts: true } });
@@ -87,7 +90,7 @@ test('connection inspection accepts temporary candidate credentials without pers
     });
     const result = await host.execute('wordpress-publisher', 'connection.inspect', {
         requirePublish: true,
-        credentials: { url: 'https://candidate.test', userId: 'candidate', appPassword: 'candidate-secret' }
+        connectionId: 'wordpress-candidate'
     });
 
     assert.equal(result.success, true);

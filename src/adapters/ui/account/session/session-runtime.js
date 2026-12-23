@@ -84,7 +84,7 @@ function createUiSessionRuntime(deps = {}) {
             try {
                 const authPath = getNaverConnectionAuthPath(id);
                 state = fs.existsSync(authPath)
-                    ? { status: 'success', message: '로그인 완료', startedAt: null, finishedAt: null, detectedBy: 'stored', error: '' }
+                    ? { status: 'unchecked', message: '세션 확인 필요', startedAt: null, finishedAt: null, detectedBy: 'stored', error: '' }
                     : { status: 'idle', message: '로그인 필요', startedAt: null, finishedAt: null, detectedBy: '', error: '' };
             } catch (_error) {
                 state = { status: 'idle', message: '로그인 필요', startedAt: null, finishedAt: null, detectedBy: '', error: '' };
@@ -92,6 +92,18 @@ function createUiSessionRuntime(deps = {}) {
         }
         const startedAtMs = state.startedAt ? new Date(state.startedAt).getTime() : null;
         return { ...state, isRunning: state.status === 'running', elapsedSeconds: startedAtMs ? Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)) : 0 };
+    }
+
+    async function checkNaverConnectionSessionForUi(connectionId) {
+        const id = String(connectionId || '').trim();
+        const current = getNaverConnectionLoginStatus(id);
+        if (current.isRunning) return current;
+        const result = await checkAuthSessionValid({ connectionId: id, forceRefresh: true, cacheTtlMs: 0 });
+        const status = result?.ok === true ? 'success' : result?.reason === 'expired' ? 'expired' : result?.reason === 'missing_auth' ? 'idle' : 'failed';
+        const message = status === 'success' ? '로그인 완료' : status === 'expired' ? '로그인 만료' : status === 'idle' ? '로그인 필요' : (result?.message || '로그인 상태 확인 실패');
+        const state = { status, message, startedAt: current.startedAt || null, finishedAt: new Date().toISOString(), detectedBy: current.detectedBy || '', error: status === 'failed' ? message : '' };
+        naverConnectionLoginStates.set(id, state);
+        return { ...state, isRunning: false, elapsedSeconds: 0 };
     }
 
     async function startNaverConnectionLogin(connectionId) {
@@ -287,6 +299,7 @@ function createUiSessionRuntime(deps = {}) {
         logoutNaverSessionForUi,
         runNaverLoginFlowForUi,
         getNaverConnectionLoginStatus,
+        checkNaverConnectionSessionForUi,
         startNaverConnectionLogin,
         logoutNaverConnection
     };

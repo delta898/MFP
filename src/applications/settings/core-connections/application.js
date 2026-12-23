@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { normalizeConnectionCatalog, createLegacyNaverConnection, normalizeConnectionId } = require('../../../services/publishing-connections/connection-catalog');
+const { normalizeConnectionCatalog, createLegacyNaverConnection, createLegacyWordPressConnection, normalizeConnectionId } = require('../../../services/publishing-connections/connection-catalog');
 
 function createSettingsValidationError(code, message, status = 400) {
     return Object.assign(new Error(message), { code, status });
@@ -85,7 +85,7 @@ function applyCoreConnectionSettings(structuredConfig = {}, normalized = {}) {
 }
 
 function createSettingsCoreConnectionsApplication(deps = {}) {
-    const { config = {}, configRepository, buildMajorSettings, getNaverConnectionLimit = () => 1 } = deps;
+    const { config = {}, configRepository, buildMajorSettings, getNaverConnectionLimit = () => 1, getWordPressConnectionLimit = () => 1 } = deps;
 
     function readNaverConnectionCatalog(document = {}) {
         const naver = document.platforms?.naver || {};
@@ -161,6 +161,96 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         return { ...normalized, connectionLimit };
     }
 
+    function readWordPressConnectionCatalog(document = {}) {
+        const wordpress = document.platforms?.wordpress || {};
+        const configured = normalizeConnectionCatalog({
+            connections: wordpress.connections,
+            defaultConnectionId: wordpress.default_connection_id
+        }, 'wordpress');
+        if (configured.connections.length) return configured;
+        const legacy = createLegacyWordPressConnection(wordpress.url || config.WORDPRESS_URL, wordpress.user_id || config.WORDPRESS_USER_ID);
+        return normalizeConnectionCatalog({
+            connections: legacy ? [legacy] : [],
+            defaultConnectionId: legacy?.id || ''
+        }, 'wordpress');
+    }
+
+    async function getWordPressConnectionSettings() {
+        const { document } = configRepository.read();
+        const catalog = readWordPressConnectionCatalog(document);
+        return { ...catalog, connectionLimit: Math.max(1, Number(await getWordPressConnectionLimit()) || 1) };
+    }
+
+    async function saveWordPressConnectionSettings(requestBody = {}) {
+        const connectionLimit = Math.max(1, Number(await getWordPressConnectionLimit()) || 1);
+        const existingRead = configRepository.read();
+        const existingCatalog = readWordPressConnectionCatalog(existingRead.document);
+        const submitted = Array.isArray(requestBody.connections) ? requestBody.connections : [];
+        const seen = new Set();
+        const connections = submitted.map((item) => {
+            const id = normalizeConnectionId(item?.id || '') || `wordpress-${randomUUID()}`;
+            if (!/^[a-z0-9][a-z0-9_-]{2,79}$/.test(id)) {
+                throw createSettingsValidationError('WORDPRESS_CONNECTION_ID_INVALID', '워드프레스 연결 ID 형식이 올바르지 않습니다.');
+            }
+            const existing = existingCatalog.connections.find((connection) => connection.id === id);
+            const siteUrl = existing ? existing.siteUrl : String(item?.siteUrl || '').trim().replace(/\/+$/, '');
+            const userId = existing ? existing.userId : String(item?.userId || '').trim();
+            const label = String(item?.label || siteUrl).trim().slice(0, 100);
+            const appPassword = String(item?.appPassword || '').trim()
+                || String(existingRead.document?.platforms?.wordpress?.connections?.find((entry) => entry.id === id)?.app_password || '')
+                || (existing?.legacy ? String(existingRead.document?.platforms?.wordpress?.app_password || config.WORDPRESS_APP_PASSWORD || '') : '');
+            if (!siteUrl || !userId || !appPassword) {
+                throw createSettingsValidationError('WORDPRESS_CONNECTION_INVALID', '사이트 주소, 사용자 ID와 애플리케이션 비밀번호를 입력해 주세요.');
+            }
+            try {
+                const parsed = new URL(siteUrl);
+                if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error('invalid');
+            } catch (_error) {
+                throw createSettingsValidationError('WORDPRESS_URL_INVALID', '올바른 워드프레스 사이트 주소를 입력해 주세요.');
+            }
+            if (seen.has(id)) throw createSettingsValidationError('WORDPRESS_CONNECTION_DUPLICATE', '중복된 워드프레스 연결이 있습니다.');
+            seen.add(id);
+            return { id, provider: 'wordpress', siteUrl, userId, label, active: item?.active !== false,
+                isDefault: false, legacy: existing?.legacy === true, createdAt: existing?.createdAt || new Date().toISOString(), appPassword };
+        });
+        const activeCount = connections.filter((connection) => connection.active).length;
+        if (activeCount > connectionLimit) {
+            throw createSettingsValidationError('WORDPRESS_CONNECTION_LIMIT_EXCEEDED', `현재 플랜에서는 워드프레스 연결을 ${connectionLimit}개까지 활성화할 수 있습니다.`);
+        }
+        const requestedDefaultId = String(requestBody.defaultConnectionId || '').trim();
+        if (!connections.some((connection) => connection.active)) {
+            throw createSettingsValidationError('WORDPRESS_ACTIVE_CONNECTION_REQUIRED', '활성화된 워드프레스 연결을 하나 이상 선택해 주세요.');
+        }
+        if (requestedDefaultId && !connections.some((connection) => connection.id === requestedDefaultId && connection.active)) {
+            throw createSettingsValidationError('WORDPRESS_DEFAULT_CONNECTION_INVALID', '기본 연결은 활성화된 워드프레스 연결 중에서 선택해 주세요.');
+        }
+        const defaultConnectionId = requestedDefaultId || connections.find((connection) => connection.active)?.id;
+        const normalized = normalizeConnectionCatalog({
+            connections: connections.map(({ appPassword, ...connection }) => ({ ...connection, isDefault: connection.id === defaultConnectionId })),
+            defaultConnectionId
+        }, 'wordpress');
+        const secrets = new Map(connections.map((connection) => [connection.id, connection.appPassword]));
+        const { path: writablePath, document } = existingRead;
+        document.platforms = document.platforms && typeof document.platforms === 'object' ? document.platforms : {};
+        document.platforms.wordpress = document.platforms.wordpress && typeof document.platforms.wordpress === 'object' ? document.platforms.wordpress : {};
+        document.platforms.wordpress.connections = normalized.connections.map((connection) => ({ ...connection, app_password: secrets.get(connection.id) }));
+        document.platforms.wordpress.default_connection_id = normalized.defaultConnectionId;
+        const defaultConnection = normalized.connections.find((connection) => connection.id === normalized.defaultConnectionId);
+        document.platforms.wordpress.url = defaultConnection.siteUrl;
+        document.platforms.wordpress.user_id = defaultConnection.userId;
+        document.platforms.wordpress.app_password = secrets.get(defaultConnection.id);
+        configRepository.write(writablePath, document);
+        config.platforms = config.platforms && typeof config.platforms === 'object' ? config.platforms : {};
+        config.platforms.wordpress = document.platforms.wordpress;
+        config.WORDPRESS_URL = defaultConnection.siteUrl;
+        config.WORDPRESS_USER_ID = defaultConnection.userId;
+        config.WORDPRESS_APP_PASSWORD = secrets.get(defaultConnection.id);
+        config.CONFIG_READY = true;
+        config.CONFIG_SOURCE_TYPE = 'json';
+        config.CONFIG_SOURCE_PATH = writablePath;
+        return { ...normalized, connectionLimit };
+    }
+
     function getSettings() {
         const filePath = config.CONFIG_SOURCE_PATH || configRepository.resolvePath();
         const major = buildMajorSettings(null, { path: filePath, sourceType: config.CONFIG_SOURCE_TYPE });
@@ -223,7 +313,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         return { scope: normalized.scope, message: '기본 연결 설정을 저장했습니다.', fields: safeFields };
     }
 
-    return { getSettings, saveSettings, getNaverConnectionSettings, saveNaverConnectionSettings };
+    return { getSettings, saveSettings, getNaverConnectionSettings, saveNaverConnectionSettings, getWordPressConnectionSettings, saveWordPressConnectionSettings };
 }
 
 module.exports = {

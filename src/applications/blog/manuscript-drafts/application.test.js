@@ -51,6 +51,16 @@ test('persists an opaque Naver connection ID with manuscript publish settings', 
     assert.equal(service.getDraft(created.draftId).settings.naverConnectionId, 'naver-account-two');
 });
 
+test('persists an opaque WordPress connection ID with manuscript publish settings', () => {
+    const { service } = fixture();
+    const created = service.createPasteDraft({
+        markdownText: '# 제목\n\n본문',
+        targets: ['wordpress'],
+        wordpressConnectionId: 'wordpress-site-two'
+    });
+    assert.equal(service.getDraft(created.draftId).settings.wordpressConnectionId, 'wordpress-site-two');
+});
+
 test('creates a folder draft with stable slots and private image URLs', () => {
     const { workspaceDir, service, input } = fixture();
     try {

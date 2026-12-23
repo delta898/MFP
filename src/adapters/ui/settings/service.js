@@ -286,6 +286,12 @@ function createSettingsService(deps = {}) {
             const status = await License.checkLicenseStatus({ quiet: true });
             const limit = Number(status?.publishingConnectionLimits?.naver_blog);
             return Number.isInteger(limit) && limit > 0 ? limit : 1;
+        },
+        async getWordPressConnectionLimit() {
+            if (!License?.checkLicenseStatus) return 1;
+            const status = await License.checkLicenseStatus({ quiet: true });
+            const limit = Number(status?.publishingConnectionLimits?.wordpress_site);
+            return Number.isInteger(limit) && limit > 0 ? limit : 1;
         }
     });
 
@@ -437,6 +443,14 @@ function createSettingsService(deps = {}) {
 
         async saveNaverConnectionSettings(requestBody = {}) {
             return coreConnectionsApplication.saveNaverConnectionSettings(requestBody);
+        },
+
+        async getWordPressConnectionSettings() {
+            return coreConnectionsApplication.getWordPressConnectionSettings();
+        },
+
+        async saveWordPressConnectionSettings(requestBody = {}) {
+            return coreConnectionsApplication.saveWordPressConnectionSettings(requestBody);
         },
 
         async getAiRoleSettings() {

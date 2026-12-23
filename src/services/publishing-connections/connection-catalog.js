@@ -24,8 +24,22 @@ function normalizeConnectionRecord(record = {}, provider = 'naver') {
         normalized.userId = String(record.userId || '').trim().slice(0, 100);
         normalized.blogId = String(record.blogId || record.userId || '').trim().slice(0, 100);
         if (!normalized.userId || !normalized.blogId) return null;
+    } else if (providerKey === 'wordpress') {
+        normalized.siteUrl = String(record.siteUrl || '').trim().slice(0, 500);
+        normalized.userId = String(record.userId || '').trim().slice(0, 100);
+        if (!normalized.siteUrl || !normalized.userId) return null;
     }
     return normalized;
+}
+
+function createLegacyWordPressConnection(siteUrl, userId) {
+    const normalizedSiteUrl = String(siteUrl || '').trim();
+    const normalizedUserId = String(userId || '').trim();
+    if (!normalizedSiteUrl || !normalizedUserId) return null;
+    return {
+        id: 'wordpress-legacy', provider: 'wordpress', siteUrl: normalizedSiteUrl, userId: normalizedUserId,
+        label: normalizedSiteUrl, active: true, isDefault: true, legacy: true, createdAt: ''
+    };
 }
 
 function createLegacyNaverConnection(userId) {
@@ -88,4 +102,4 @@ function resolveConnection(catalog, requestedId = '') {
     return connection;
 }
 
-module.exports = { PROVIDERS, normalizeConnectionId, normalizeConnectionRecord, normalizeConnectionCatalog, resolveConnection, createLegacyNaverConnection };
+module.exports = { PROVIDERS, normalizeConnectionId, normalizeConnectionRecord, normalizeConnectionCatalog, resolveConnection, createLegacyNaverConnection, createLegacyWordPressConnection };

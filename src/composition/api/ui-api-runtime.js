@@ -53,6 +53,7 @@ function createUiApiRuntime(deps = {}) {
         setNaverLoginState,
         runNaverLoginFlowForUi,
         getNaverConnectionLoginStatus,
+        checkNaverConnectionSessionForUi,
         startNaverConnectionLogin,
         logoutNaverConnection,
         parseBase64ImagePayload,
@@ -513,6 +514,7 @@ function createUiApiRuntime(deps = {}) {
             setNaverLoginState,
             runNaverLoginFlowForUi,
             getNaverConnectionLoginStatus,
+            checkNaverConnectionSessionForUi,
             startNaverConnectionLogin,
             logoutNaverConnection
         };

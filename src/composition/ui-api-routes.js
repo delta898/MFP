@@ -90,6 +90,7 @@ function createProductApiRouteHandler(deps = {}) {
         setNaverLoginState: deps.setNaverLoginState,
         runNaverLoginFlowForUi: deps.runNaverLoginFlowForUi,
         getNaverConnectionLoginStatus: deps.getNaverConnectionLoginStatus,
+        checkNaverConnectionSessionForUi: deps.checkNaverConnectionSessionForUi,
         startNaverConnectionLogin: deps.startNaverConnectionLogin,
         logoutNaverConnection: deps.logoutNaverConnection,
         blogPublishingApplication: deps.blogPublishingApplication,

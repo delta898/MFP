@@ -22,6 +22,8 @@ function createHarness() {
             },
             async getNaverConnectionSettings() { return { connections: [], connectionLimit: 1 }; },
             async saveNaverConnectionSettings(body) { calls.push(body); return { connections: body.connections, connectionLimit: 1 }; },
+            async getWordPressConnectionSettings() { return { connections: [], connectionLimit: 1 }; },
+            async saveWordPressConnectionSettings(body) { calls.push(body); return { connections: body.connections, connectionLimit: 1 }; },
             async getAiRoleSettings() {
                 return { fields: {} };
             },
@@ -87,6 +89,16 @@ test('core connections route accepts scoped POST requests', async () => {
     }), true);
     assert.deepEqual(harness.calls, [requestBody]);
     assert.deepEqual(harness.responses[0].data, { scope: 'naver' });
+});
+
+test('WordPress connections route exposes catalog reads and saves', async () => {
+    const harness = createHarness();
+    const body = { defaultConnectionId: 'wordpress-one', connections: [{ id: 'wordpress-one', siteUrl: 'https://one.example', userId: 'editor', appPassword: 'secret' }] };
+    await harness.handler({ pathname: '/api/v1/settings/wordpress-connections', method: 'GET', requestId: 'wp-get' });
+    assert.equal(harness.responses[0].data.connectionLimit, 1);
+    await harness.handler({ pathname: '/api/v1/settings/wordpress-connections', method: 'PUT', requestId: 'wp-put', requestBody: body });
+    assert.deepEqual(harness.calls, [body]);
+    assert.deepEqual(harness.responses[1].data.connections, body.connections);
 });
 
 test('Naver connections route exposes local catalog reads and saves', async () => {

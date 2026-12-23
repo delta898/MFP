@@ -42,9 +42,9 @@ function createPlugin(options = {}) {
     const fetchImpl = options.fetch || globalThis.fetch;
     if (typeof fetchImpl !== 'function') throw new TypeError('WordPress Plugin requires fetch().');
 
-    async function createRequestContext(signal, credentialsOverride = null) {
+    async function createRequestContext(signal, connectionId = '') {
         let suppliedCredentials;
-        try { suppliedCredentials = credentialsOverride || await options.getCredentials(); }
+        try { suppliedCredentials = await options.getCredentials({ connectionId: String(connectionId || '').trim() }); }
         catch (_) {
             throw new WordPressPublisherError('WordPress credentials could not be loaded.', {
                 code: 'CREDENTIALS_UNAVAILABLE'
@@ -105,18 +105,16 @@ function createPlugin(options = {}) {
     }
 
     async function inspectConnection(input, context = {}) {
-        let credentials = input.credentials || null;
-        if (!credentials) {
-            try { credentials = await options.getCredentials(); }
-            catch (_) {
-                return { success: false, configured: false, connected: false, canEdit: false, canPublish: false, message: '워드프레스 설정을 불러오지 못했습니다.' };
-            }
+        let credentials;
+        try { credentials = await options.getCredentials({ connectionId: String(input.connectionId || '').trim() }); }
+        catch (_) {
+            return { success: false, configured: false, connected: false, canEdit: false, canPublish: false, message: '워드프레스 설정을 불러오지 못했습니다.' };
         }
         if (!credentials?.url || !credentials?.userId || !credentials?.appPassword) {
             return { success: false, configured: false, connected: false, canEdit: false, canPublish: false, message: '워드프레스 설정(URL, 사용자 ID, 앱 비밀번호)이 누락되었습니다.' };
         }
         let requestContext;
-        try { requestContext = await createRequestContext(context.signal, credentials); }
+        try { requestContext = await createRequestContext(context.signal, input.connectionId); }
         catch (error) {
             return { success: false, configured: false, connected: false, canEdit: false, canPublish: false, message: `워드프레스 설정을 확인해 주세요: ${String(error?.message || error)}` };
         }
@@ -168,7 +166,7 @@ function createPlugin(options = {}) {
             'connection.inspect': Object.freeze({ execute: inspectConnection }),
             'media.upload': Object.freeze({
                 async execute(input, context = {}) {
-                    const requestContext = await createRequestContext(context.signal);
+                    const requestContext = await createRequestContext(context.signal, input.connectionId);
                     const form = new FormData();
                     form.append('file', new Blob([Buffer.from(input.bytesBase64, 'base64')], { type: input.mimeType }), input.filename);
                     const uploaded = await request(requestContext, '/media', { method: 'POST', body: form });
@@ -195,7 +193,7 @@ function createPlugin(options = {}) {
             }),
             'categories.list': Object.freeze({
                 async execute(input, context = {}) {
-                    const requestContext = await createRequestContext(context.signal);
+                    const requestContext = await createRequestContext(context.signal, input.connectionId);
                     const query = new URLSearchParams({ per_page: '100' });
                     if (input.search?.trim()) query.set('search', input.search.trim());
                     const result = await request(requestContext, `/categories?${query}`, { method: 'GET' });
@@ -218,7 +216,7 @@ function createPlugin(options = {}) {
             }),
             'posts.create': Object.freeze({
                 async execute(input, context = {}) {
-                    const requestContext = await createRequestContext(context.signal);
+                    const requestContext = await createRequestContext(context.signal, input.connectionId);
                     const post = {
                         title: input.title,
                         content: input.content,

@@ -103,10 +103,10 @@ test('WordPress verification requires publish permission for public or scheduled
         { requirePublish: true, requireEdit: false },
         { requirePublish: true, requireEdit: false }
     ]);
-    assert.ok(received.every((item) => item.credentials?.appPassword === 'app-password'));
+    assert.ok(received.every((item) => !Object.hasOwn(item, 'credentials')));
 });
 
-test('WordPress verification records the checked candidate settings and result', async () => {
+test('WordPress verification records Host-owned connection settings and result', async () => {
     let recorded = null;
     let inspected = null;
     const service = createService({
@@ -116,29 +116,27 @@ test('WordPress verification records the checked candidate settings and result',
                 return { success: false, connected: false, message: '인증 실패' };
             }
         },
+        CONFIG: {
+            WORDPRESS_URL: 'https://legacy.example', WORDPRESS_USER_ID: 'legacy', WORDPRESS_APP_PASSWORD: 'legacy-secret',
+            platforms: { wordpress: { connections: [{ id: 'wordpress-two', siteUrl: 'https://blog.example', userId: 'editor', app_password: 'stored-secret' }] } }
+        },
         recordWordPressVerification(config, result) {
             recorded = { config, result };
         }
     });
 
-    const result = await service.verifyWordPressAuth({
-        wordpressUrl: 'https://blog.example',
-        wordpressUserId: 'editor',
-        wordpressAppPassword: 'wrong-password'
-    });
+    const result = await service.verifyWordPressAuth({ connectionId: 'wordpress-two' });
 
     assert.equal(result.success, false);
     assert.deepEqual(recorded, {
         config: {
             url: 'https://blog.example',
             userId: 'editor',
-            appPassword: 'wrong-password'
+            appPassword: 'stored-secret'
         },
         result: { success: false, connected: false, message: '인증 실패' }
     });
-    assert.deepEqual(inspected.credentials, {
-        url: 'https://blog.example', userId: 'editor', appPassword: 'wrong-password'
-    });
+    assert.deepEqual(inspected, { connectionId: 'wordpress-two', requirePublish: false, requireEdit: false });
 });
 
 test('WordPress verification rejects incomplete candidate credentials without invoking the Plugin', async () => {

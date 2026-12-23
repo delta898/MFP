@@ -75,10 +75,12 @@ function bindBlogNextEditorSettingsInstance(editor) {
     if (id === 'blog-next-destination-select') {
       const destination = event.target;
       const naverSelected = getBlogNextSettingsElement('blog-next-target-naver')?.checked === true;
+      const wordpressSelected = getBlogNextSettingsElement('blog-next-target-wordpress')?.checked === true;
       const siteSelected = getBlogNextSettingsElement('blog-next-target-site-hosting')?.checked === true;
       const backingSelect = naverSelected
         ? getBlogNextSettingsElement('blog-next-naver-connection-select')
-        : siteSelected ? getBlogNextSettingsElement('blog-next-site-hosting-select') : null;
+        : wordpressSelected ? getBlogNextSettingsElement('blog-next-wordpress-connection-select')
+          : siteSelected ? getBlogNextSettingsElement('blog-next-site-hosting-select') : null;
       if (backingSelect && !destination.disabled) {
         backingSelect.value = destination.value;
         backingSelect.dispatchEvent(new Event('change', { bubbles: true }));

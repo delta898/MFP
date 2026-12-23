@@ -22,18 +22,9 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "connectionId": { "type": "string", "maxLength": 80 },
             "requireEdit": { "type": "boolean" },
-            "requirePublish": { "type": "boolean" },
-            "credentials": {
-              "type": "object",
-              "properties": {
-                "url": { "type": "string", "minLength": 1, "pattern": "\\S" },
-                "userId": { "type": "string", "minLength": 1, "pattern": "\\S" },
-                "appPassword": { "type": "string", "minLength": 1, "pattern": "\\S" }
-              },
-              "required": ["url", "userId", "appPassword"],
-              "additionalProperties": false
-            }
+            "requirePublish": { "type": "boolean" }
           },
           "additionalProperties": false
         },
@@ -67,6 +58,7 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "connectionId": { "type": "string", "maxLength": 80 },
             "bytesBase64": {
               "type": "string",
               "minLength": 4,
@@ -95,7 +87,7 @@
         "description": "List WordPress categories, optionally filtered by search text.",
         "inputSchema": {
           "type": "object",
-          "properties": { "search": { "type": "string" } },
+          "properties": { "connectionId": { "type": "string", "maxLength": 80 }, "search": { "type": "string" } },
           "additionalProperties": false
         },
         "outputSchema": {
@@ -118,6 +110,7 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "connectionId": { "type": "string", "maxLength": 80 },
             "title": { "type": "string", "minLength": 1, "pattern": "\\S" },
             "content": { "type": "string", "minLength": 1, "pattern": "\\S" },
             "status": { "enum": ["draft", "publish", "future", "pending", "private"] },

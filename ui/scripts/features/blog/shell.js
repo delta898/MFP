@@ -79,6 +79,7 @@ function activateBlogNextInputMode(modeName) {
 
 function initBlogNextShell() {
   if (typeof loadBlogNextNaverConnections === 'function') void loadBlogNextNaverConnections();
+  if (typeof loadBlogNextWordPressConnections === 'function') void loadBlogNextWordPressConnections();
   if (typeof initBlogNextAiModelSelection === 'function') void initBlogNextAiModelSelection();
   if (typeof initBlogNextTrendPosting === 'function') initBlogNextTrendPosting();
   if (typeof initBlogNextSmartComment === 'function') initBlogNextSmartComment();
@@ -96,6 +97,11 @@ function initBlogNextShell() {
       });
     });
     document.getElementById('blog-next-naver-connection-select')?.addEventListener('change', () => {
+      if (typeof persistBlogNextPublishingDefaults === 'function') persistBlogNextPublishingDefaults('ai');
+      if (typeof captureBlogNextPublishingTargetSettings === 'function') captureBlogNextPublishingTargetSettings('ai');
+      if (typeof syncBlogNextDraftSettingsSummary === 'function') syncBlogNextDraftSettingsSummary('ai');
+    });
+    document.getElementById('blog-next-wordpress-connection-select')?.addEventListener('change', () => {
       if (typeof persistBlogNextPublishingDefaults === 'function') persistBlogNextPublishingDefaults('ai');
       if (typeof captureBlogNextPublishingTargetSettings === 'function') captureBlogNextPublishingTargetSettings('ai');
       if (typeof syncBlogNextDraftSettingsSummary === 'function') syncBlogNextDraftSettingsSummary('ai');

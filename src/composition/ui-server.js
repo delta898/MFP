@@ -264,6 +264,7 @@ const {
     logoutNaverSessionForUi,
     runNaverLoginFlowForUi,
     getNaverConnectionLoginStatus,
+    checkNaverConnectionSessionForUi,
     startNaverConnectionLogin,
     logoutNaverConnection
 } = uiSessionRuntime;
@@ -1059,6 +1060,7 @@ const uiApiRouteRuntime = createUiApiRuntime({
     setNaverLoginState,
     runNaverLoginFlowForUi,
     getNaverConnectionLoginStatus,
+    checkNaverConnectionSessionForUi,
     startNaverConnectionLogin,
     logoutNaverConnection,
     parseBase64ImagePayload,

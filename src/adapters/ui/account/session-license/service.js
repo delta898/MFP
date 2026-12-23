@@ -12,6 +12,7 @@ function createSessionLicenseService(deps = {}) {
         setNaverLoginState,
         runNaverLoginFlowForUi,
         getNaverConnectionLoginStatus = () => ({ status: 'idle', isRunning: false }),
+        checkNaverConnectionSessionForUi = async (connectionId) => getNaverConnectionLoginStatus(connectionId),
         startNaverConnectionLogin = async () => { throw createApiError(503, 'NAVER_CONNECTION_LOGIN_UNAVAILABLE', '네이버 계정별 로그인을 사용할 수 없습니다.'); },
         logoutNaverConnection = async () => { throw createApiError(503, 'NAVER_CONNECTION_LOGIN_UNAVAILABLE', '네이버 계정별 로그아웃을 사용할 수 없습니다.'); },
         blogPublishingApplication,
@@ -154,6 +155,10 @@ function createSessionLicenseService(deps = {}) {
             return getNaverConnectionLoginStatus(connectionId);
         },
 
+        async checkNaverConnectionSession(connectionId) {
+            return checkNaverConnectionSessionForUi(connectionId);
+        },
+
         async startNaverConnectionLogin(connectionId) {
             return startNaverConnectionLogin(connectionId);
         },
@@ -164,9 +169,11 @@ function createSessionLicenseService(deps = {}) {
         },
 
         async verifyWordPressAuth(requestBody = {}) {
-            const url = String(requestBody.wordpressUrl || CONFIG.WORDPRESS_URL || '').trim();
-            const userId = String(requestBody.wordpressUserId || CONFIG.WORDPRESS_USER_ID || '').trim();
-            const appPassword = String(requestBody.wordpressAppPassword || CONFIG.WORDPRESS_APP_PASSWORD || '').trim();
+            const connectionId = String(requestBody.connectionId || '').trim();
+            const selected = (CONFIG.platforms?.wordpress?.connections || []).find((connection) => connection.id === connectionId);
+            const url = String(selected?.siteUrl || CONFIG.WORDPRESS_URL || '').trim();
+            const userId = String(selected?.userId || CONFIG.WORDPRESS_USER_ID || '').trim();
+            const appPassword = String(selected?.app_password || CONFIG.WORDPRESS_APP_PASSWORD || '').trim();
             if (typeof blogPublishingApplication?.inspectWordPressConnection !== 'function') {
                 throw createApiError(503, 'BLOG_PUBLISHING_APPLICATION_UNAVAILABLE', 'WordPress 연결 확인 기능을 사용할 수 없습니다.');
             }
@@ -184,9 +191,9 @@ function createSessionLicenseService(deps = {}) {
             }
             const postStatus = String(requestBody.postStatus || '').trim().toLowerCase();
             const result = await blogPublishingApplication.inspectWordPressConnection({
+                ...(connectionId ? { connectionId } : {}),
                 requirePublish: ['publish', 'schedule'].includes(postStatus),
-                requireEdit: postStatus === 'draft',
-                credentials: { url, userId, appPassword }
+                requireEdit: postStatus === 'draft'
             });
             recordWordPressVerification({ url, userId, appPassword }, result);
             return result;

@@ -284,6 +284,7 @@ function createBlogPublishingApplication(options = {}) {
             status: warnings.length ? 'draft' : requestedStatus,
             ...(requestedStatus === 'schedule' && !warnings.length ? { date: request.wpScheduleDate } : {}),
             category: request.category || '',
+            wordpressConnectionId: String(request.wordpressConnectionId || '').trim(),
             featuredAsset,
             assets
         }, {

@@ -87,8 +87,9 @@ function createSessionLicenseController(deps = {}) {
             }
             try {
                 const connectionId = String(searchParams?.get('connectionId') || '').trim();
+                const verify = String(searchParams?.get('verify') || '').toLowerCase() === 'true';
                 return sendSuccess(res, requestId, connectionId
-                    ? await service.getNaverConnectionLoginStatus(connectionId)
+                    ? await (verify ? service.checkNaverConnectionSession(connectionId) : service.getNaverConnectionLoginStatus(connectionId))
                     : await service.getNaverLoginStatus());
             } catch (e) {
                 return toErrorResponse(res, requestId, 'NAVER_LOGIN_STATUS_FAILED', '네이버 로그인 상태 조회에 실패했습니다.', e);

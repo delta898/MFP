@@ -44,6 +44,11 @@ function createSettingsRouteHandler(deps = {}) {
             return true;
         }
 
+        if (pathname === '/api/v1/settings/wordpress-connections') {
+            await controller.handleWordPressConnections(ctx);
+            return true;
+        }
+
         if (pathname === '/api/v1/settings/ai-roles') {
             await controller.handleAiRoles(ctx);
             return true;

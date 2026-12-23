@@ -25,10 +25,14 @@ function injectedWordPressRegistration(handlers = {}) {
 
 test('Application composes media, category, and post Plugin operations', async () => {
     const calls = [];
+    const credentialConnectionIds = [];
     const system = createWordPressPublishingSystem({
         pluginDependencies: {
             'wordpress-publisher': {
-                getCredentials: async () => ({ url: 'https://site.test', userId: 'author', appPassword: 'injected-secret' }),
+                getCredentials: async ({ connectionId } = {}) => {
+                    credentialConnectionIds.push(connectionId || '');
+                    return { url: 'https://site.test', userId: 'author', appPassword: 'injected-secret' };
+                },
                 async fetch(url, init) {
                     calls.push({ url, init });
                     if (url.endsWith('/media')) return { ok: true, status: 201, async json() { return { id: 8, source_url: 'https://site.test/photo.png' }; } };
@@ -52,6 +56,7 @@ test('Application composes media, category, and post Plugin operations', async (
         status: 'schedule',
         date: '2026-11-01T09:00:00',
         category: 'Travel',
+        wordpressConnectionId: 'wordpress-site-two',
         featuredAsset: 'hero',
         assets: [{ key: 'hero', bytes: Buffer.from('image'), filename: 'hero.png', mimeType: 'image/png', altText: 'Sea' }]
     });
@@ -69,14 +74,17 @@ test('Application composes media, category, and post Plugin operations', async (
     assert.deepEqual(postPayload.categories, [5]);
     assert.equal(postPayload.featured_media, 8);
     assert.equal(postPayload.date, '2026-11-01T09:00:00');
+    assert.ok(credentialConnectionIds.length >= 3);
+    assert.ok(credentialConnectionIds.every((id) => id === 'wordpress-site-two'));
 });
 
-test('Application delegates WordPress connection inspection to its Plugin capability', async () => {
-    const candidate = { url: 'https://candidate.test', userId: 'author', appPassword: 'temporary-secret' };
+test('Application delegates WordPress connection inspection to its Plugin capability by connection ID', async () => {
     const { application } = createWordPressPublishingSystem({
         pluginDependencies: {
             'wordpress-publisher': {
-                getCredentials: async () => ({ url: 'https://saved.test', userId: 'saved', appPassword: 'saved-secret' }),
+                getCredentials: async ({ connectionId } = {}) => connectionId === 'wordpress-candidate'
+                    ? ({ url: 'https://candidate.test', userId: 'author', appPassword: 'host-secret' })
+                    : ({ url: 'https://saved.test', userId: 'saved', appPassword: 'saved-secret' }),
                 async fetch(url, init) {
                     assert.equal(url, 'https://candidate.test/wp-json/wp/v2/users/me?context=edit');
                     assert.match(init.headers.Authorization, /^Basic /);
@@ -86,11 +94,11 @@ test('Application delegates WordPress connection inspection to its Plugin capabi
         }
     });
 
-    const result = await application.inspectConnection({ requirePublish: true, credentials: candidate });
+    const result = await application.inspectConnection({ requirePublish: true, connectionId: 'wordpress-candidate' });
 
     assert.equal(result.success, true);
     assert.equal(result.canPublish, true);
-    assert.equal(JSON.stringify(result).includes(candidate.appPassword), false);
+    assert.equal(JSON.stringify(result).includes('host-secret'), false);
 });
 
 test('Application falls back to draft for media or category issues and removes unresolved asset references', async () => {

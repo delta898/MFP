@@ -50,6 +50,7 @@ function normalizeRequest(request, options = {}) {
     if (!options.allowMissingContent && !content) throw new TypeError('Content must be a non-empty string.');
     return {
         title: requireText(request.title, 'Title'),
+        connectionId: String(request.wordpressConnectionId || request.connectionId || '').trim(),
         ...(content ? { content } : {}),
         status,
         date,
@@ -88,6 +89,7 @@ function createWordPressPublishingApplication(options = {}) {
         },
         async publish(request, executionContext = {}) {
             const input = normalizeRequest(request);
+            const connectionContext = { ...executionContext, wordpressConnectionId: input.connectionId };
             assertNotAborted(executionContext);
             const warnings = [];
             const uploadedAssets = new Map();
@@ -96,7 +98,7 @@ function createWordPressPublishingApplication(options = {}) {
             for (const asset of input.assets) {
                 try {
                     assertNotAborted(executionContext);
-                    const uploaded = await publisher.uploadMedia(asset, executionContext);
+                    const uploaded = await publisher.uploadMedia(asset, connectionContext);
                     uploadedAssets.set(asset.key, uploaded);
                     if (input.featuredAsset === asset.key && featuredMedia === null) featuredMedia = uploaded.id;
                     if (typeof executionContext?.onAssetUploaded === 'function') {
@@ -112,7 +114,7 @@ function createWordPressPublishingApplication(options = {}) {
             if (input.category) {
                 try {
                     assertNotAborted(executionContext);
-                    const found = await publisher.listCategories(input.category, executionContext);
+                    const found = await publisher.listCategories(input.category, connectionContext);
                     const target = input.category.toLowerCase();
                     const match = found.find((category) => (
                         String(category.id).toLowerCase() === target
@@ -147,7 +149,7 @@ function createWordPressPublishingApplication(options = {}) {
                 categories,
                 featuredMedia,
                 ...(finalStatus === 'future' && input.date ? { date: input.date } : {})
-            }, executionContext);
+            }, connectionContext);
 
             return {
                 success: true,

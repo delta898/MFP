@@ -66,3 +66,57 @@ test('Naver connection identifiers cannot be changed through settings save while
     assert.equal(result.connections[0].blogId, 'blog-one');
     assert.equal(result.connections[0].label, 'New label');
 });
+
+function createWordPressHarness({ limit = 3, document = { platforms: { wordpress: {
+    url: 'https://old.example/', user_id: 'editor', app_password: 'legacy-secret'
+} } } } = {}) {
+    let saved = structuredClone(document);
+    const config = { WORDPRESS_URL: 'https://old.example/', WORDPRESS_USER_ID: 'editor', WORDPRESS_APP_PASSWORD: 'legacy-secret' };
+    const app = createSettingsCoreConnectionsApplication({
+        config,
+        configRepository: {
+            resolvePath: () => '/tmp/config.json',
+            read: () => ({ path: '/tmp/config.json', document: structuredClone(saved) }),
+            write(_path, value) { saved = structuredClone(value); }
+        },
+        buildMajorSettings: () => ({ fields: {} }),
+        getWordPressConnectionLimit: () => limit
+    });
+    return { app, config, getDocument: () => saved };
+}
+
+test('WordPress connection settings expose legacy metadata without its application password', async () => {
+    const { app, getDocument } = createWordPressHarness();
+    const result = await app.getWordPressConnectionSettings();
+    assert.equal(result.connections.length, 1);
+    assert.equal(result.connections[0].legacy, true);
+    assert.equal(result.connections[0].siteUrl, 'https://old.example/');
+    assert.equal(Object.hasOwn(result.connections[0], 'appPassword'), false);
+    assert.equal(getDocument().platforms.wordpress.connections, undefined);
+});
+
+test('WordPress connection save stores secrets in host config and returns only safe metadata', async () => {
+    const { app, config, getDocument } = createWordPressHarness();
+    const result = await app.saveWordPressConnectionSettings({ connections: [
+        { id: 'wordpress-legacy', label: 'Old blog', active: true, isDefault: true }
+    ] });
+    assert.equal(result.connections[0].label, 'Old blog');
+    assert.equal(Object.hasOwn(result.connections[0], 'appPassword'), false);
+    assert.equal(getDocument().platforms.wordpress.connections[0].app_password, 'legacy-secret');
+    assert.equal(config.WORDPRESS_APP_PASSWORD, 'legacy-secret');
+});
+
+test('WordPress connection save validates limits and preserves identifiers while allowing label edits', async () => {
+    const { app, getDocument } = createWordPressHarness({ limit: 1 });
+    await assert.rejects(app.saveWordPressConnectionSettings({ connections: [
+        { id: 'wordpress-one', siteUrl: 'https://one.example', userId: 'one', appPassword: 'secret-one' },
+        { id: 'wordpress-two', siteUrl: 'https://two.example', userId: 'two', appPassword: 'secret-two' }
+    ] }), { code: 'WORDPRESS_CONNECTION_LIMIT_EXCEEDED' });
+    assert.equal(getDocument().platforms.wordpress.connections, undefined);
+    const result = await app.saveWordPressConnectionSettings({ connections: [
+        { id: 'wordpress-legacy', siteUrl: 'https://changed.example', userId: 'other', label: 'Renamed', active: true }
+    ] });
+    assert.equal(result.connections[0].siteUrl, 'https://old.example/');
+    assert.equal(result.connections[0].userId, 'editor');
+    assert.equal(result.connections[0].label, 'Renamed');
+});

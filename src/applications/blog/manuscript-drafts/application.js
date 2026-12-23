@@ -106,6 +106,10 @@ function normalizeDraftSettings(input = {}, previous = {}) {
     if (naverConnectionId && !/^[a-z0-9][a-z0-9_-]{2,79}$/i.test(naverConnectionId)) {
         throw manuscriptError(400, 'NAVER_CONNECTION_ID_INVALID', '네이버 연결을 다시 선택해 주세요.');
     }
+    const wordpressConnectionId = String(input.wordpressConnectionId ?? previous.wordpressConnectionId ?? '').trim();
+    if (wordpressConnectionId && !/^[a-z0-9][a-z0-9_-]{2,79}$/i.test(wordpressConnectionId)) {
+        throw manuscriptError(400, 'WORDPRESS_CONNECTION_ID_INVALID', '워드프레스 연결을 다시 선택해 주세요.');
+    }
     return {
         ...previous,
         targets,
@@ -114,6 +118,7 @@ function normalizeDraftSettings(input = {}, previous = {}) {
         imageMode: 'prompt_only',
         naverCategory: String(input.naverCategory ?? previous.naverCategory ?? ''),
         naverConnectionId,
+        wordpressConnectionId,
         wordpressCategory: String(input.wordpressCategory ?? previous.wordpressCategory ?? ''),
         headless: input.headless === undefined ? previous.headless !== false : input.headless !== false
     };
@@ -504,6 +509,7 @@ function createManuscriptDraftService(options = {}) {
                 scheduleDate: manifest.settings.scheduleDate,
                 naverCategory: manifest.settings.naverCategory || '',
                 naverConnectionId: manifest.settings.naverConnectionId || '',
+                wordpressConnectionId: manifest.settings.wordpressConnectionId || '',
                 wordpressCategory: manifest.settings.wordpressCategory || '',
                 headless: manifest.settings.headless !== false
             },

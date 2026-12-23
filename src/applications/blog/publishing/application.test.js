@@ -124,7 +124,7 @@ test('WordPress manuscript publication assembles local image blocks into the Plu
         }
     });
 
-    const result = await app.publishWordPressManuscript(directory, { postStatus: 'schedule', wpScheduleDate: '2026-11-01T09:00:00' });
+    const result = await app.publishWordPressManuscript(directory, { postStatus: 'schedule', wpScheduleDate: '2026-11-01T09:00:00', wordpressConnectionId: 'wordpress-site-two' });
     const plugin = calls.find((call) => call.operation === 'plugin');
 
     assert.equal(plugin.request.title, 'Trip');
@@ -133,6 +133,7 @@ test('WordPress manuscript publication assembles local image blocks into the Plu
     assert.equal(plugin.request.status, 'schedule');
     assert.equal(plugin.request.date, '2026-11-01T09:00:00');
     assert.equal(plugin.request.featuredAsset, 'image-0');
+    assert.equal(plugin.request.wordpressConnectionId, 'wordpress-site-two');
     assert.equal(plugin.request.assets[0].mimeType, 'image/avif');
     assert.equal(result.status, 'schedule');
 });

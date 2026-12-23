@@ -115,6 +115,24 @@ test('UI session runtime uses a connection-specific Naver auth file for login an
     assert.deepEqual(logoutOptions, { authPath: '/tmp/naver_auth_naver-secondary.json' });
 });
 
+test('UI session runtime verifies the selected Naver connection and records its expired state', async () => {
+    let receivedOptions = null;
+    const runtime = createRuntime({
+        CONFIG: { AUTH_FILE_PATH: '/tmp/naver-auth-test.json', platforms: { naver: { connections: [{ id: 'naver-secondary', legacy: false }] } } },
+        async checkAuthSessionValid(options) {
+            receivedOptions = options;
+            return { ok: false, reason: 'expired', message: '세션이 만료되었습니다.' };
+        }
+    });
+
+    const status = await runtime.checkNaverConnectionSessionForUi('naver-secondary');
+
+    assert.equal(receivedOptions.connectionId, 'naver-secondary');
+    assert.equal(receivedOptions.forceRefresh, true);
+    assert.equal(status.status, 'expired');
+    assert.equal(runtime.getNaverConnectionLoginStatus('naver-secondary').message, '로그인 만료');
+});
+
 test('sheets preflight records verification for restart-safe status', async () => {
     const filePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sheets-verify-')), 'connection_verification.json');
     configureConnectionVerificationState({ fs, path, filePath });

@@ -11,6 +11,8 @@ let settingsNextGoogleStatus = null;
 let settingsNextNaverStatus = null;
 let settingsNextNaverConnections = [];
 let settingsNextNaverConnectionLimit = 1;
+let settingsNextWordPressConnections = [];
+let settingsNextWordPressConnectionLimit = 1;
 let settingsNextSheetVerification = null;
 let settingsNextBound = false;
 let settingsNextLoaded = false;
@@ -425,18 +427,20 @@ function settingsNextRenderReadiness() {
   const wordpressConfigured = Boolean(settingsNextMajorFields.WORDPRESS_URL
     && settingsNextMajorFields.WORDPRESS_USER_ID
     && settingsNextMajorFields.WORDPRESS_APP_PASSWORD_CONFIGURED);
-  const naverReason = String(settingsNextNaverStatus?.reason || '').trim().toLowerCase();
-  const naverValid = settingsNextNaverStatus?.valid === true;
+  const defaultNaverConnection = settingsNextNaverConnections.find((connection) => connection.isDefault === true);
+  const naverReason = defaultNaverConnection?.loginState === 'expired' ? 'expired' : String(settingsNextNaverStatus?.reason || '').trim().toLowerCase();
+  const naverValid = defaultNaverConnection ? defaultNaverConnection.loginState === 'success' : settingsNextNaverStatus?.valid === true;
+  const naverCheckFailed = Boolean(defaultNaverConnection && defaultNaverConnection.loginState === 'failed');
   const naverReadinessTone = naverValid ? 'success' : (naverReason === 'expired' ? 'warning' : 'danger');
   settingsNextSetText(
     'settings-next-naver-readiness',
-    settingsNextStatusChecks.naver ? '확인 중…' : (settingsNextStatusErrors.naver ? '확인 실패 · 이전 상태 유지' : naverValid
+    settingsNextStatusChecks.naver ? '확인 중…' : (naverCheckFailed ? '상태 확인 실패' : (defaultNaverConnection ? (naverValid ? '로그인됨' : (naverReason === 'expired' ? '다시 로그인 필요' : '로그인 필요')) : settingsNextStatusErrors.naver ? '확인 실패 · 이전 상태 유지' : naverValid
       ? '로그인됨'
       : (naverReason === 'check_failed'
         ? '상태 확인 실패'
-      : (naverReason === 'expired' ? '다시 로그인 필요' : (settingsNextMajorFields.NAVER_ID ? '로그인 필요' : 'ID 필요'))))
+      : (naverReason === 'expired' ? '다시 로그인 필요' : (settingsNextMajorFields.NAVER_ID ? '로그인 필요' : 'ID 필요')))))
   );
-  settingsNextSetDot(document.getElementById('settings-next-naver-readiness-dot'), settingsNextStatusChecks.naver ? 'neutral' : (settingsNextStatusErrors.naver ? 'warning' : naverReadinessTone));
+  settingsNextSetDot(document.getElementById('settings-next-naver-readiness-dot'), settingsNextStatusChecks.naver ? 'neutral' : (naverCheckFailed ? 'warning' : (defaultNaverConnection ? naverReadinessTone : (settingsNextStatusErrors.naver ? 'warning' : naverReadinessTone))));
 
   const wordpressStatusUnavailable = settingsNextAccountOverviewError && !settingsNextAccountOverview;
   settingsNextSetText(
@@ -551,7 +555,8 @@ async function loadSettingsNext() {
   void settingsNextLoadStatuses();
   void settingsNextLoadWritingDefaults();
   void loadSettingsNextOptionalServices();
-    void settingsNextLoadNaverConnections();
+  void settingsNextLoadNaverConnections();
+  void settingsNextLoadWordPressConnections();
   try {
     const results = await Promise.allSettled([
       fetchJson('/api/v1/settings/core-connections').then(settingsNextApplyMajorFields),
@@ -619,7 +624,7 @@ function settingsNextRenderNaverConnections() {
     login.disabled = loginState === 'success' || loginState === 'running';
     const logout = document.createElement('button');
     logout.type = 'button'; logout.className = 'ghost ui-danger-action'; logout.dataset.connectionLogin = 'logout'; logout.textContent = '로그아웃';
-    logout.disabled = loginState !== 'success' || loginState === 'running';
+    logout.disabled = !['success', 'expired', 'failed', 'unchecked'].includes(loginState) || loginState === 'running';
     const remove = document.createElement('button');
     remove.type = 'button'; remove.className = 'ghost ui-danger-action'; remove.dataset.connectionRemove = 'true'; remove.textContent = '삭제';
     controls.append(activeLabel, defaultLabel, login, logout, remove);
@@ -628,9 +633,127 @@ function settingsNextRenderNaverConnections() {
   });
 }
 
+function settingsNextRenderWordPressConnections() {
+  const list = document.getElementById('settings-next-wordpress-connections');
+  const limit = document.getElementById('settings-next-wordpress-limit');
+  if (!list) return;
+  const activeCount = settingsNextWordPressConnections.filter((connection) => connection.active).length;
+  if (limit) limit.textContent = `활성 ${activeCount}개 · 플랜 한도 ${settingsNextWordPressConnectionLimit}개`;
+  list.replaceChildren();
+  settingsNextWordPressConnections.forEach((connection) => {
+    const row = document.createElement('article');
+    row.className = 'settings-next-naver-connection';
+    row.dataset.connectionId = connection.id;
+    const heading = document.createElement('div');
+    heading.className = 'settings-next-naver-connection-heading';
+    const label = document.createElement('label');
+    label.className = 'ui-settings-field settings-next-naver-connection-name';
+    label.setAttribute('aria-label', '표시 이름');
+    const name = document.createElement('input');
+    name.type = 'text'; name.value = String(connection.label || ''); name.dataset.connectionField = 'label';
+    label.append(name);
+    const identity = document.createElement('p');
+    identity.className = 'settings-next-naver-connection-ids';
+    identity.textContent = `${connection.siteUrl} · ${connection.userId}`;
+    const status = document.createElement('span');
+    status.className = 'ui-status-badge'; status.dataset.state = connection.verificationState === 'success' ? 'success' : connection.verificationState === 'failed' ? 'danger' : 'neutral'; status.textContent = connection.verificationMessage || '확인 전';
+    heading.append(label, identity, status);
+    const controls = document.createElement('div');
+    controls.className = 'settings-next-naver-connection-controls';
+    const activeLabel = document.createElement('label');
+    const active = document.createElement('input');
+    active.type = 'checkbox'; active.checked = connection.active !== false; active.dataset.connectionActive = 'true';
+    activeLabel.append(active, document.createTextNode(' 활성'));
+    const defaultLabel = document.createElement('label');
+    const isDefault = document.createElement('input');
+    isDefault.type = 'radio'; isDefault.name = 'settings-next-wordpress-default'; isDefault.checked = connection.isDefault === true; isDefault.dataset.connectionDefault = 'true';
+    defaultLabel.append(isDefault, document.createTextNode(' 기본'));
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'ghost ui-danger-action'; remove.dataset.wordpressConnectionRemove = 'true'; remove.textContent = '삭제';
+    const verify = document.createElement('button');
+    verify.type = 'button'; verify.className = 'secondary'; verify.dataset.wordpressConnectionVerify = 'true'; verify.textContent = '연결 확인';
+    verify.disabled = connection.verificationRunning === true;
+    const editPassword = document.createElement('button');
+    editPassword.type = 'button'; editPassword.className = 'ghost'; editPassword.dataset.wordpressPasswordToggle = 'true'; editPassword.textContent = '앱 비밀번호 변경';
+    controls.append(activeLabel, defaultLabel, verify, editPassword, remove);
+    const passwordEditor = document.createElement('div');
+    passwordEditor.className = 'ui-settings-field settings-next-naver-connection-password';
+    passwordEditor.hidden = true;
+    const password = document.createElement('input');
+    password.type = 'password'; password.autocomplete = 'new-password'; password.placeholder = '새 애플리케이션 비밀번호'; password.dataset.wordpressPasswordInput = 'true';
+    const savePassword = document.createElement('button');
+    savePassword.type = 'button'; savePassword.className = 'secondary'; savePassword.dataset.wordpressPasswordSave = 'true'; savePassword.textContent = '비밀번호 저장';
+    passwordEditor.append(password, savePassword);
+    row.append(heading, controls, passwordEditor);
+    list.append(row);
+  });
+}
+
+async function settingsNextLoadWordPressConnections() {
+  try {
+    const data = await fetchJson('/api/v1/settings/wordpress-connections');
+    settingsNextWordPressConnections = Array.isArray(data.connections) ? data.connections.map((item) => ({ ...item })) : [];
+    settingsNextWordPressConnectionLimit = Number(data.connectionLimit) || 1;
+    settingsNextRenderWordPressConnections();
+  } catch (error) {
+    settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결을 불러오지 못했습니다.', 'danger');
+  }
+}
+
+async function settingsNextSaveWordPressConnections() {
+  const rows = [...(document.getElementById('settings-next-wordpress-connections')?.querySelectorAll('[data-connection-id]') || [])];
+  const connections = rows.map((row) => {
+    const previous = settingsNextWordPressConnections.find((item) => item.id === row.dataset.connectionId) || {};
+    return {
+      id: previous.id,
+      siteUrl: previous.siteUrl,
+      userId: previous.userId,
+      label: row.querySelector('[data-connection-field="label"]')?.value.trim() || '',
+      active: row.querySelector('[data-connection-active]')?.checked === true,
+      isDefault: row.querySelector('[data-connection-default]')?.checked === true,
+      legacy: previous.legacy === true,
+      createdAt: previous.createdAt || '',
+      ...(previous.pendingAppPassword ? { appPassword: previous.pendingAppPassword } : {})
+    };
+  });
+  const defaultConnectionId = rows.find((row) => row.querySelector('[data-connection-default]')?.checked)?.dataset.connectionId || '';
+  const data = await putJson('/api/v1/settings/wordpress-connections', { connections, defaultConnectionId });
+  settingsNextWordPressConnections = (data.connections || []).map((connection) => ({ ...connection }));
+  settingsNextRenderWordPressConnections();
+  settingsNextSetFeedback('settings-next-wordpress-feedback', '워드프레스 연결 설정을 저장했습니다.', 'success');
+}
+
+async function settingsNextVerifyWordPressConnection(button) {
+  const row = button.closest('[data-connection-id]');
+  const connectionId = row?.dataset.connectionId;
+  if (!connectionId) return;
+  const connection = settingsNextWordPressConnections.find((item) => item.id === connectionId);
+  if (!connection) return;
+  connection.verificationRunning = true;
+  connection.verificationMessage = '확인 중…';
+  settingsNextRenderWordPressConnections();
+  const activeRow = [...(document.getElementById('settings-next-wordpress-connections')?.querySelectorAll('[data-connection-id]') || [])]
+    .find((item) => item.dataset.connectionId === connectionId);
+  const verifyButton = activeRow?.querySelector('[data-wordpress-connection-verify]');
+  if (verifyButton) verifyButton.disabled = true;
+  try {
+    const result = await postJson('/api/v1/session/wordpress-verify', { connectionId });
+    settingsNextWordPressConnections = settingsNextWordPressConnections.map((item) => item.id === connectionId
+      ? { ...item, verificationRunning: false, verificationState: result.success ? 'success' : 'failed', verificationMessage: result.message || (result.success ? '연결됨' : '연결 실패') }
+      : item);
+    settingsNextSetFeedback('settings-next-wordpress-feedback', result.message || (result.success ? '워드프레스 연결이 확인됐습니다.' : '워드프레스 연결 확인에 실패했습니다.'), result.success ? 'success' : 'danger');
+  } catch (error) {
+    settingsNextWordPressConnections = settingsNextWordPressConnections.map((item) => item.id === connectionId
+      ? { ...item, verificationRunning: false, verificationState: 'failed', verificationMessage: '확인 실패' }
+      : item);
+    settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결 확인에 실패했습니다.', 'danger');
+  }
+  settingsNextRenderWordPressConnections();
+}
+
 function settingsNextSetNaverLoginStatus(connectionId, status = {}) {
   const state = String(status.status || 'idle').toLowerCase();
-  const labels = { success: '로그인 완료', idle: '로그인 필요', running: '로그인 진행 중…', failed: '로그인 실패' };
+  const labels = { success: '로그인 완료', expired: '로그인 만료', idle: '로그인 필요', unchecked: '확인 필요', running: '로그인 진행 중…', failed: '로그인 실패' };
   const loginStatus = labels[state] || '로그인 상태 확인 필요';
   settingsNextNaverConnections = settingsNextNaverConnections.map((connection) => connection.id === connectionId
     ? { ...connection, loginState: state, loginStatus }
@@ -643,10 +766,11 @@ function settingsNextSetNaverLoginStatus(connectionId, status = {}) {
   const logoutButton = row.querySelector('[data-connection-login="logout"]');
   if (statusElement) {
     statusElement.textContent = status.message && state === 'running' ? status.message : loginStatus;
-    statusElement.dataset.state = state === 'success' ? 'success' : state === 'failed' ? 'danger' : 'neutral';
+    statusElement.dataset.state = state === 'success' ? 'success' : state === 'failed' || state === 'expired' ? 'warning' : 'neutral';
   }
   if (loginButton) loginButton.disabled = state === 'success' || state === 'running';
-  if (logoutButton) logoutButton.disabled = state !== 'success' || state === 'running';
+  if (logoutButton) logoutButton.disabled = !['success', 'expired', 'failed', 'unchecked'].includes(state) || state === 'running';
+  settingsNextRenderReadiness();
 }
 
 async function settingsNextLoadNaverConnections() {
@@ -656,12 +780,13 @@ async function settingsNextLoadNaverConnections() {
     settingsNextNaverConnectionLimit = Number(data.connectionLimit) || 1;
     await Promise.all(settingsNextNaverConnections.map(async (connection) => {
       try {
-        const status = await fetchJson(`/api/v1/session/naver-login?connectionId=${encodeURIComponent(connection.id)}`);
+        const status = await fetchJson(`/api/v1/session/naver-login?connectionId=${encodeURIComponent(connection.id)}&verify=true`);
         connection.loginState = status.status || 'idle';
-        connection.loginStatus = ({ success: '로그인 완료', idle: '로그인 필요', running: '로그인 진행 중…', failed: '로그인 실패' })[connection.loginState] || '로그인 상태 확인 필요';
+        connection.loginStatus = ({ success: '로그인 완료', expired: '로그인 만료', idle: '로그인 필요', unchecked: '확인 필요', running: '로그인 진행 중…', failed: '상태 확인 실패' })[connection.loginState] || '로그인 상태 확인 필요';
       } catch (_error) { connection.loginStatus = '로그인 확인 실패'; }
     }));
     settingsNextRenderNaverConnections();
+    settingsNextRenderReadiness();
   } catch (error) {
     settingsNextSetFeedback('settings-next-naver-feedback', error?.message || '네이버 연결을 불러오지 못했습니다.', 'danger');
   }
@@ -935,7 +1060,86 @@ function initSettingsNext() {
       else void settingsNextPickSpreadsheet();
     });
     document.getElementById('settings-next-naver-form')?.addEventListener('submit', (event) => event.preventDefault());
-    document.getElementById('settings-next-wordpress-form')?.addEventListener('submit', settingsNextSubmitWordpress);
+    document.getElementById('settings-next-wordpress-form')?.addEventListener('submit', (event) => event.preventDefault());
+    document.getElementById('settings-next-wordpress-add')?.addEventListener('click', () => {
+      const siteUrl = document.getElementById('settings-next-wordpress-new-url')?.value.trim() || '';
+      const userId = document.getElementById('settings-next-wordpress-new-user-id')?.value.trim() || '';
+      const appPassword = document.getElementById('settings-next-wordpress-new-password')?.value.trim() || '';
+      if (!siteUrl || !userId || !appPassword) {
+        settingsNextSetFeedback('settings-next-wordpress-feedback', '사이트 주소, 사용자 ID와 애플리케이션 비밀번호를 입력해 주세요.', 'danger');
+        return;
+      }
+      if (settingsNextWordPressConnections.filter((connection) => connection.active).length >= settingsNextWordPressConnectionLimit) {
+        settingsNextSetFeedback('settings-next-wordpress-feedback', `현재 플랜에서는 워드프레스 연결을 ${settingsNextWordPressConnectionLimit}개까지 활성화할 수 있습니다.`, 'danger');
+        return;
+      }
+      const id = `wordpress-${globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+      const isDefault = settingsNextWordPressConnections.length === 0;
+      const previousConnections = settingsNextWordPressConnections;
+      settingsNextWordPressConnections = [...previousConnections, {
+        id, provider: 'wordpress', siteUrl, userId, label: siteUrl, active: true, isDefault, legacy: false,
+        pendingAppPassword: appPassword
+      }];
+      settingsNextRenderWordPressConnections();
+      void settingsNextSaveWordPressConnections().then(() => {
+        document.getElementById('settings-next-wordpress-new-url').value = '';
+        document.getElementById('settings-next-wordpress-new-user-id').value = '';
+        document.getElementById('settings-next-wordpress-new-password').value = '';
+      }).catch((error) => {
+        settingsNextWordPressConnections = previousConnections;
+        settingsNextRenderWordPressConnections();
+        settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결을 추가하지 못했습니다.', 'danger');
+      });
+    });
+    document.getElementById('settings-next-wordpress-save-connections')?.addEventListener('click', () => {
+      void settingsNextSaveWordPressConnections().catch((error) => settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결 설정을 저장하지 못했습니다.', 'danger'));
+    });
+    document.getElementById('settings-next-wordpress-connections')?.addEventListener('click', (event) => {
+      const togglePassword = event.target.closest('[data-wordpress-password-toggle]');
+      if (togglePassword) {
+        const editor = togglePassword.closest('[data-connection-id]')?.querySelector('.settings-next-naver-connection-password');
+        if (editor) editor.hidden = !editor.hidden;
+        return;
+      }
+      const savePasswordButton = event.target.closest('[data-wordpress-password-save]');
+      if (savePasswordButton) {
+        const row = savePasswordButton.closest('[data-connection-id]');
+        const connectionId = row?.dataset.connectionId;
+        const password = row?.querySelector('[data-wordpress-password-input]')?.value.trim() || '';
+        if (!connectionId || !password) {
+          settingsNextSetFeedback('settings-next-wordpress-feedback', '새 애플리케이션 비밀번호를 입력해 주세요.', 'danger');
+          return;
+        }
+        settingsNextWordPressConnections = settingsNextWordPressConnections.map((connection) => connection.id === connectionId
+          ? { ...connection, pendingAppPassword: password }
+          : connection);
+        void settingsNextSaveWordPressConnections().catch((error) => settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '앱 비밀번호를 저장하지 못했습니다.', 'danger'));
+        return;
+      }
+      const verifyButton = event.target.closest('[data-wordpress-connection-verify]');
+      if (verifyButton) {
+        void settingsNextVerifyWordPressConnection(verifyButton);
+        return;
+      }
+      const button = event.target.closest('[data-wordpress-connection-remove]');
+      if (!button) return;
+      const row = button.closest('[data-connection-id]');
+      const connection = settingsNextWordPressConnections.find((item) => item.id === row?.dataset.connectionId);
+      if (!connection || !window.confirm(`${connection.label || connection.siteUrl} 연결을 삭제할까요?`)) return;
+      if (settingsNextWordPressConnections.length <= 1) {
+        settingsNextSetFeedback('settings-next-wordpress-feedback', '워드프레스 연결은 하나 이상 유지해야 합니다.', 'danger');
+        return;
+      }
+      const previousConnections = settingsNextWordPressConnections;
+      settingsNextWordPressConnections = previousConnections.filter((item) => item.id !== connection.id);
+      if (connection.isDefault) settingsNextWordPressConnections[0].isDefault = true;
+      settingsNextRenderWordPressConnections();
+      void settingsNextSaveWordPressConnections().catch((error) => {
+        settingsNextWordPressConnections = previousConnections;
+        settingsNextRenderWordPressConnections();
+        settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결을 삭제하지 못했습니다.', 'danger');
+      });
+    });
     document.getElementById('settings-next-naver-add')?.addEventListener('click', () => {
       const userId = document.getElementById('settings-next-naver-new-user-id')?.value.trim() || '';
       const blogId = document.getElementById('settings-next-naver-new-blog-id')?.value.trim() || userId;

@@ -135,6 +135,18 @@ function createSettingsController(deps = {}) {
             return sendMethodNotAllowed(sendError, res, requestId);
         },
 
+        async handleWordPressConnections({ requestId, method, requestBody, res }) {
+            if (method === 'GET') {
+                try { return sendSuccess(res, requestId, await service.getWordPressConnectionSettings()); }
+                catch (e) { return toErrorResponse(res, requestId, 'WORDPRESS_CONNECTIONS_READ_FAILED', '워드프레스 연결을 읽지 못했습니다.', e); }
+            }
+            if (method === 'PUT') {
+                try { return sendSuccess(res, requestId, await service.saveWordPressConnectionSettings(requestBody || {})); }
+                catch (e) { return toErrorResponse(res, requestId, 'WORDPRESS_CONNECTIONS_SAVE_FAILED', '워드프레스 연결을 저장하지 못했습니다.', e); }
+            }
+            return sendMethodNotAllowed(sendError, res, requestId);
+        },
+
         async handleAiRoles({ requestId, method, requestBody, res }) {
             if (method === 'GET') {
                 try {

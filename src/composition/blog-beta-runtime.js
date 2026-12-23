@@ -103,11 +103,23 @@ function createBlogBetaRuntimeComposition(options = {}) {
             catalog: catalogService
         },
         'wordpress-publisher': {
-            getCredentials: async () => ({
-                url: CONFIG.WORDPRESS_URL,
-                userId: CONFIG.WORDPRESS_USER_ID,
-                appPassword: CONFIG.WORDPRESS_APP_PASSWORD
-            })
+            getCredentials: async ({ connectionId = '' } = {}) => {
+                const wordpress = CONFIG.platforms?.wordpress || {};
+                const connections = Array.isArray(wordpress.connections) ? wordpress.connections : [];
+                const requestedId = String(connectionId || wordpress.default_connection_id
+                    || connections.find((item) => item.isDefault && item.active !== false)?.id
+                    || connections.find((item) => item.active !== false)?.id || '').trim();
+                if (connections.length) {
+                    const connection = connections.find((item) => item.id === requestedId);
+                    if (!connection) throw Object.assign(new Error('워드프레스 연결을 찾을 수 없습니다.'), { code: 'PUBLISH_CONNECTION_NOT_FOUND' });
+                    if (connection.active === false) throw Object.assign(new Error('선택한 워드프레스 연결은 일시 중지되어 있습니다.'), { code: 'PUBLISH_CONNECTION_PAUSED' });
+                    return { url: connection.siteUrl, userId: connection.userId, appPassword: connection.app_password };
+                }
+                if (connectionId && requestedId !== 'wordpress-legacy') {
+                    throw Object.assign(new Error('워드프레스 연결을 찾을 수 없습니다.'), { code: 'PUBLISH_CONNECTION_NOT_FOUND' });
+                }
+                return { url: CONFIG.WORDPRESS_URL, userId: CONFIG.WORDPRESS_USER_ID, appPassword: CONFIG.WORDPRESS_APP_PASSWORD };
+            }
         }
     };
     const aiGenerationSystem = createAiGenerationSystem({

@@ -150,6 +150,22 @@
   padding: 0.35rem 0.75rem;
 }
 
+.settings-next-naver-connection-password {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+}
+
+.settings-next-naver-connection-password[hidden] {
+  display: none;
+}
+
+.settings-next-naver-connection-password input {
+  min-width: 16rem;
+  flex: 1;
+}
+
 @media (max-width: 760px) {
   .settings-next-naver-add-row {
     grid-template-columns: 1fr;

@@ -11,6 +11,7 @@ function createWordPressPublisherAdapter(options = {}) {
         },
         uploadMedia(asset, executionContext = {}) {
             return executeOperation('wordpress-publisher', 'media.upload', {
+                ...(executionContext.wordpressConnectionId ? { connectionId: executionContext.wordpressConnectionId } : {}),
                 bytesBase64: asset.bytes.toString('base64'),
                 filename: asset.filename,
                 mimeType: asset.mimeType,
@@ -19,11 +20,15 @@ function createWordPressPublisherAdapter(options = {}) {
         },
         listCategories(search = '', executionContext = {}) {
             return executeOperation('wordpress-publisher', 'categories.list', {
+                ...(executionContext.wordpressConnectionId ? { connectionId: executionContext.wordpressConnectionId } : {}),
                 search: typeof search === 'string' ? search.trim() : ''
             }, executionContext);
         },
         createPost(request, executionContext = {}) {
-            return executeOperation('wordpress-publisher', 'posts.create', request, executionContext);
+            return executeOperation('wordpress-publisher', 'posts.create', {
+                ...(executionContext.wordpressConnectionId ? { connectionId: executionContext.wordpressConnectionId } : {}),
+                ...request
+            }, executionContext);
         }
     });
 }
