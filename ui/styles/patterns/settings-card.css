@@ -127,6 +127,11 @@
   font-weight: 650;
 }
 
+.settings-next-naver-connection-name input[readonly] {
+  color: var(--ui-text, #173947);
+  cursor: default;
+}
+
 .settings-next-naver-connection-ids {
   margin: 0;
   color: var(--ui-text-muted, #526b78);

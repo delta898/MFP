@@ -587,11 +587,12 @@ function settingsNextRenderNaverConnections() {
     heading.className = 'settings-next-naver-connection-heading';
     const label = document.createElement('label');
     label.className = 'ui-settings-field settings-next-naver-connection-name';
-    label.setAttribute('aria-label', '표시 이름');
+    label.setAttribute('aria-label', '네이버 ID');
     const nameInput = document.createElement('input');
     nameInput.type = 'text';
-    nameInput.value = String(connection.label || '');
-    nameInput.dataset.connectionField = 'label';
+    nameInput.value = String(connection.userId || '');
+    nameInput.readOnly = true;
+    nameInput.dataset.naverConnectionUserId = 'true';
     label.append(nameInput);
     const status = document.createElement('span');
     status.className = 'ui-status-badge';
@@ -602,7 +603,7 @@ function settingsNextRenderNaverConnections() {
     heading.append(label);
     const identity = document.createElement('p');
     identity.className = 'settings-next-naver-connection-ids';
-    identity.textContent = `네이버 ID ${connection.userId} · 블로그 ID ${connection.blogId}`;
+    identity.textContent = `블로그 ID ${connection.blogId}`;
     heading.append(identity, status);
     const controls = document.createElement('div');
     controls.className = 'settings-next-naver-connection-controls';
@@ -820,12 +821,11 @@ async function settingsNextSaveNaverConnections() {
   const rows = [...(document.getElementById('settings-next-naver-connections')?.querySelectorAll('[data-connection-id]') || [])];
   const connections = rows.map((row) => {
     const previous = settingsNextNaverConnections.find((item) => item.id === row.dataset.connectionId) || {};
-    const value = (field) => row.querySelector(`[data-connection-field="${field}"]`)?.value.trim() || '';
     return {
       id: previous.id,
       userId: previous.userId,
       blogId: previous.blogId,
-      label: value('label'),
+      label: previous.label || previous.blogId || previous.userId || '',
       active: row.querySelector('[data-connection-active]')?.checked === true,
       isDefault: row.querySelector('[data-connection-default]')?.checked === true,
       legacy: previous.legacy === true,
