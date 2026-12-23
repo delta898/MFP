@@ -3102,9 +3102,10 @@ async function run() {
         await page.evaluate(() => {
             renderCardNewsArticles({
                 configured_sources: ['naver'],
-                feed_sources: [{ source_platform: 'naver', label: '네이버' }],
+                feed_sources: [{ id: 'naver', source_platform: 'naver', label: '네이버' }],
                 articles: [{
                     kind: 'feed_item',
+                    feed_id: 'naver',
                     item_key: 'existing-source',
                     title: '기존 카드뉴스 원문',
                     source_platform: 'naver',
@@ -3152,9 +3153,9 @@ async function run() {
         });
         await page.evaluate(() => renderCardNewsArticles({
             configured_sources: ['naver'],
-            feed_sources: [{ source_platform: 'naver', label: '네이버' }],
+            feed_sources: [{ id: 'naver', source_platform: 'naver', label: '네이버' }],
             articles: [{
-                kind: 'feed_item', item_key: 'existing-source', title: '기존 카드뉴스 원문',
+                kind: 'feed_item', feed_id: 'naver', item_key: 'existing-source', title: '기존 카드뉴스 원문',
                 source_platform: 'naver'
             }]
         }));

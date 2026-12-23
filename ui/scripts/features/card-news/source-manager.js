@@ -3,7 +3,9 @@ const cardNewsSourceManagerState = {
   initialized: false,
   loading: false,
   saving: false,
-  rssSources: []
+  rssSources: [],
+  connections: [],
+  selectedConnectionIds: []
 };
 
 function normalizeCardNewsSourceManagerRss(items = []) {
@@ -81,6 +83,25 @@ function renderCardNewsSourceManagerRss() {
   });
 }
 
+function renderCardNewsBlogConnections() {
+  const list = document.getElementById('card-news-blog-connections');
+  if (!list) return;
+  if (!cardNewsSourceManagerState.connections.length) {
+    list.innerHTML = '<div class="card-news-source-manager-empty">활성화된 블로그 연결이 없습니다.</div>';
+    return;
+  }
+  list.innerHTML = ['naver', 'wordpress'].map((provider) => {
+    const connections = cardNewsSourceManagerState.connections.filter((connection) => connection.provider === provider);
+    if (!connections.length) return '';
+    const title = provider === 'naver' ? '네이버' : 'WordPress';
+    return `<section class="card-news-blog-provider" aria-label="${title}"><h3>${title}</h3>${connections.map((connection) => `
+      <label class="card-news-blog-connection">
+        <input type="checkbox" data-card-news-connection-id="${escapeHtml(connection.id)}" ${cardNewsSourceManagerState.selectedConnectionIds.includes(connection.id) ? 'checked' : ''}>
+        <span>${escapeHtml(connection.label || connection.id)}</span>
+      </label>`).join('')}</section>`;
+  }).join('');
+}
+
 function updateCardNewsSourceManagerRss(event) {
   const row = event.currentTarget.closest('[data-card-news-source-index]');
   const source = cardNewsSourceManagerState.rssSources[Number(row?.dataset.cardNewsSourceIndex)];
@@ -104,10 +125,18 @@ async function openCardNewsSourceManager() {
   try {
     const result = await fetchJson('/api/v1/settings/card-news-sources');
     const fields = result?.fields || {};
-    const builtins = new Set(Array.isArray(fields.CARD_NEWS_BUILTIN_SOURCES) ? fields.CARD_NEWS_BUILTIN_SOURCES : []);
-    document.querySelectorAll('[data-card-news-builtin-source]').forEach((input) => {
-      input.checked = builtins.has(input.value);
-    });
+    cardNewsSourceManagerState.connections = Array.isArray(fields.CARD_NEWS_AVAILABLE_CONNECTIONS)
+      ? fields.CARD_NEWS_AVAILABLE_CONNECTIONS.filter((connection) => connection?.id && ['naver', 'wordpress'].includes(connection.provider))
+      : [];
+    if (Array.isArray(fields.CARD_NEWS_CONNECTION_IDS)) {
+      cardNewsSourceManagerState.selectedConnectionIds = fields.CARD_NEWS_CONNECTION_IDS;
+    } else {
+      const builtins = new Set(Array.isArray(fields.CARD_NEWS_BUILTIN_SOURCES) ? fields.CARD_NEWS_BUILTIN_SOURCES : ['naver', 'wordpress']);
+      cardNewsSourceManagerState.selectedConnectionIds = cardNewsSourceManagerState.connections
+        .filter((connection) => builtins.has(connection.provider) && connection.isDefault === true)
+        .map((connection) => connection.id);
+    }
+    renderCardNewsBlogConnections();
     cardNewsSourceManagerState.rssSources = normalizeCardNewsSourceManagerRss(fields.CARD_NEWS_RSS_SOURCES);
     renderCardNewsSourceManagerRss();
   } catch (error) {
@@ -128,7 +157,7 @@ async function saveCardNewsSourceManager(event) {
   try {
     await postJson('/api/v1/settings/card-news-sources', {
       values: {
-        CARD_NEWS_BUILTIN_SOURCES: [...document.querySelectorAll('[data-card-news-builtin-source]:checked')].map((input) => input.value),
+        CARD_NEWS_CONNECTION_IDS: [...document.querySelectorAll('[data-card-news-connection-id]:checked')].map((input) => input.dataset.cardNewsConnectionId),
         CARD_NEWS_RSS_SOURCES: cardNewsSourceManagerState.rssSources
       }
     });
@@ -154,5 +183,12 @@ function bindCardNewsSourceManager() {
     renderCardNewsSourceManagerRss();
     const rows = document.querySelectorAll('[data-card-news-source-index]');
     rows[rows.length - 1]?.querySelector('[data-card-news-source-field="name"]')?.focus();
+  });
+  document.getElementById('card-news-blog-connections')?.addEventListener('change', (event) => {
+    if (!event.target.matches('[data-card-news-connection-id]')) return;
+    const id = event.target.dataset.cardNewsConnectionId;
+    cardNewsSourceManagerState.selectedConnectionIds = event.target.checked
+      ? [...new Set([...cardNewsSourceManagerState.selectedConnectionIds, id])]
+      : cardNewsSourceManagerState.selectedConnectionIds.filter((item) => item !== id);
   });
 }

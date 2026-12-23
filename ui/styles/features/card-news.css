@@ -187,6 +187,17 @@
   white-space: nowrap;
 }
 
+.card-news-entry-source {
+  flex: 0 0 auto;
+  max-width: 10rem;
+  overflow: hidden;
+  color: var(--ui-text-muted);
+  font-size: var(--ui-type-caption-size);
+  font-weight: var(--ui-weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .card-news-entry-date {
   grid-area: date;
   color: var(--ui-text-muted);
@@ -422,6 +433,45 @@
   display: grid;
 }
 
+.card-news-blog-connections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-4);
+  width: 100%;
+}
+
+.card-news-blog-provider {
+  display: grid;
+  align-content: start;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+
+.card-news-blog-provider h3 {
+  margin: 0 0 var(--ui-space-1);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-caption-size);
+  font-weight: var(--ui-weight-semibold);
+}
+
+.card-news-blog-connection {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 38px;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.card-news-blog-connection span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .card-news-source-manager-list {
   display: grid;
   gap: var(--ui-space-3);
@@ -468,6 +518,10 @@
 }
 
 @media (max-width: 768px) {
+  .card-news-blog-connections {
+    grid-template-columns: 1fr;
+  }
+
   .card-news-entry-item {
     height: 92px;
     grid-template-columns: minmax(0, 1fr) auto;

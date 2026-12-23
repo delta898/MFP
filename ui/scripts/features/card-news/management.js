@@ -1,10 +1,13 @@
 function getCardNewsPlatformLabel(platform) {
-  const feedSource = cardNewsViewState.feedSources.find((source) => source.source_platform === platform);
-  if (feedSource?.label) return feedSource.label;
   if (platform === 'wordpress') return 'WordPress';
   if (platform === 'naver') return '네이버';
   if (platform === 'local') return '로컬 작업';
   return platform || '직접 입력';
+}
+
+function getCardNewsFeedLabel(feedId) {
+  const feedSource = cardNewsViewState.feedSources.find((source) => source.id === feedId);
+  return feedSource?.label || getCardNewsPlatformLabel(feedSource?.source_platform || feedId);
 }
 
 function hasCardNewsGeneration(article = {}) {
@@ -82,7 +85,7 @@ function refreshCardNewsSourcesAfterGeneration(generation = {}) {
 function visibleCardNewsArticlesForPlatform(platform = '') {
   return cardNewsViewState.articles
     .map((article, index) => ({ article, index }))
-    .filter(({ article }) => !platform || article.source_platform === platform)
+    .filter(({ article }) => !platform || article.feed_id === platform)
     .filter(({ article }) => !isCardNewsSourceManaged(article));
 }
 
@@ -96,10 +99,10 @@ function renderCardNewsPlatformTabs() {
     container.innerHTML = '';
     return;
   }
-  container.innerHTML = sources.map((platform) => {
-    const count = visibleCardNewsArticlesForPlatform(platform).length;
-    const selected = platform === cardNewsViewState.activePlatform;
-    return `<button type="button" role="tab" class="card-news-platform-tab ui-segmented-tab${selected ? ' active' : ''}" data-card-news-platform="${escapeHtml(platform)}" aria-selected="${selected ? 'true' : 'false'}">${escapeHtml(getCardNewsPlatformLabel(platform))}<span class="ui-count-badge">${count}</span></button>`;
+  container.innerHTML = sources.map((feedId) => {
+    const count = visibleCardNewsArticlesForPlatform(feedId).length;
+    const selected = feedId === cardNewsViewState.activePlatform;
+    return `<button type="button" role="tab" class="card-news-platform-tab ui-segmented-tab${selected ? ' active' : ''}" data-card-news-platform="${escapeHtml(feedId)}" aria-selected="${selected ? 'true' : 'false'}">${escapeHtml(getCardNewsFeedLabel(feedId))}<span class="ui-count-badge">${count}</span></button>`;
   }).join('');
   container.querySelectorAll('[data-card-news-platform]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -123,16 +126,16 @@ function renderCardNewsVisibleArticles() {
   const note = document.getElementById('card-news-feed-note');
   if (!list || !note) return;
   const sources = cardNewsViewState.configuredSources;
-  const activePlatform = sources.length > 1 ? cardNewsViewState.activePlatform : (sources[0] || '');
-  const platformArticles = cardNewsViewState.articles.filter((article) => !activePlatform || article.source_platform === activePlatform);
-  const visibleArticles = visibleCardNewsArticlesForPlatform(activePlatform);
-  const visibleFailures = cardNewsViewState.failures.filter((failure) => !activePlatform || failure.source_platform === activePlatform);
+  const activeFeedId = sources.length > 1 ? cardNewsViewState.activePlatform : (sources[0] || '');
+  const platformArticles = cardNewsViewState.articles.filter((article) => !activeFeedId || article.feed_id === activeFeedId);
+  const visibleArticles = visibleCardNewsArticlesForPlatform(activeFeedId);
+  const visibleFailures = cardNewsViewState.failures.filter((failure) => !activeFeedId || failure.feed_id === activeFeedId);
 
   if (!visibleArticles.length) {
     const hasConfiguredSource = sources.length > 0;
     const onlyManaged = platformArticles.length > 0 && platformArticles.every(isCardNewsSourceManaged);
     const title = visibleFailures.length
-      ? `${getCardNewsPlatformLabel(activePlatform)} 글을 불러오지 못했습니다.`
+      ? `${getCardNewsFeedLabel(activeFeedId)} 글을 불러오지 못했습니다.`
       : (onlyManaged ? '새 카드뉴스를 만들 수 있는 글이 없습니다.' : (hasConfiguredSource ? '공개된 글을 찾지 못했습니다.' : '등록된 피드가 없습니다.'));
     const message = visibleFailures.length
       ? '잠시 후 새로고침해 주세요.'
@@ -146,7 +149,7 @@ function renderCardNewsVisibleArticles() {
       const statusTone = article.management?.status_tone || 'neutral';
       return `
       <button class="card-news-feed-item card-news-entry-item" type="button" data-card-news-article-index="${index}" aria-pressed="false">
-        <span class="card-news-entry-title"><strong>${escapeHtml(article.title || '제목 없는 글')}</strong></span>
+        <span class="card-news-entry-title"><strong>${escapeHtml(article.title || '제목 없는 글')}</strong><small class="card-news-entry-source">${escapeHtml(article.feed_label || getCardNewsPlatformLabel(article.source_platform))}</small></span>
         <span class="card-news-entry-status">${status ? `<span class="ui-status-badge" data-state="${escapeHtml(statusTone)}">${escapeHtml(status)}</span>` : ''}</span>
         <small class="card-news-entry-date">${escapeHtml(article.published_at ? formatCardNewsDate(article.published_at) : '발행일 정보 없음')}</small>
         <span class="card-news-entry-summary">${escapeHtml(article.preview_text || '글을 열어 내용을 확인합니다.')}</span>
@@ -175,7 +178,7 @@ function renderCardNewsArticles(result = {}) {
   cardNewsViewState.feedSources = Array.isArray(result.feed_sources) ? result.feed_sources : [];
   cardNewsViewState.configuredSources = Array.isArray(result.configured_sources)
     ? [...new Set(result.configured_sources.filter(Boolean))]
-    : [...new Set(cardNewsViewState.articles.map((article) => article.source_platform).filter(Boolean))];
+    : [...new Set(cardNewsViewState.articles.map((article) => article.feed_id).filter(Boolean))];
   cardNewsViewState.selectedArticleIndex = -1;
   let savedPlatform = '';
   try { savedPlatform = localStorage.getItem(CARD_NEWS_PLATFORM_STORAGE_KEY) || ''; } catch (_) { }

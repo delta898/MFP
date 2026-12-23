@@ -73,7 +73,7 @@ function createCardNewsSourceService(options = {}) {
             articles,
             failures,
             configured_feed_count: feeds.length,
-            configured_sources: feeds.map((feed) => feed.sourcePlatform),
+            configured_sources: feeds.map((feed) => feed.id),
             feed_sources: feeds.map((feed) => ({
                 id: feed.id,
                 label: feed.label,

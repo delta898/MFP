@@ -323,6 +323,9 @@ const CONFIG = {
     // Automation - RSS
     CARD_NEWS_RSS_SOURCES: normalizeCardNewsRssSources(structuredConfig.content?.card_news?.rss_sources),
     CARD_NEWS_BUILTIN_SOURCES: normalizeCardNewsBuiltinSources(structuredConfig.content?.card_news?.builtin_sources),
+    CARD_NEWS_CONNECTION_IDS: Array.isArray(structuredConfig.content?.card_news?.connection_ids)
+        ? [...new Set(structuredConfig.content.card_news.connection_ids.map((id) => String(id || '').trim()).filter(Boolean))]
+        : undefined,
 
     // Buffer SNS Distribution
     BUFFER_API_KEY: process.env.BUFFER_API_KEY || structuredConfig.integrations?.buffer?.api_key || '',

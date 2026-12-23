@@ -66,16 +66,23 @@ function createHarness(overrides = {}) {
                 articles: [
                     ...Array.from({ length: CARD_NEWS_SOURCE_LIMIT + 3 }, (_, index) => ({
                         item_key: `naver-${index}`,
-                        source_platform: 'naver'
+                        source_platform: 'naver',
+                        feed_id: 'naver-one'
+                    })),
+                    ...Array.from({ length: CARD_NEWS_SOURCE_LIMIT + 4 }, (_, index) => ({
+                        item_key: `naver-two-${index}`,
+                        source_platform: 'naver',
+                        feed_id: 'naver-two'
                     })),
                     ...Array.from({ length: 10 }, (_, index) => ({
                         item_key: `wordpress-${index}`,
-                        source_platform: 'wordpress'
+                        source_platform: 'wordpress',
+                        feed_id: 'wordpress-one'
                     }))
                 ],
                 failures: [{ source_platform: 'wordpress' }],
-                configured_feed_count: 2,
-                configured_sources: ['naver', 'wordpress']
+                configured_feed_count: 3,
+                configured_sources: ['naver-one', 'naver-two', 'wordpress-one']
             };
         },
         async resolveSourceSnapshot(source) {
@@ -134,14 +141,16 @@ function createHarness(overrides = {}) {
     };
 }
 
-test('lists configured articles with a separate limit per platform and isolated failures', async () => {
+test('lists configured articles with a separate limit per blog feed and isolated failures', async () => {
     const { service } = createHarness();
     const result = await service.listSources();
-    assert.equal(result.articles.length, CARD_NEWS_SOURCE_LIMIT + 10);
-    assert.equal(result.articles.filter((article) => article.source_platform === 'naver').length, CARD_NEWS_SOURCE_LIMIT);
+    assert.equal(result.articles.length, CARD_NEWS_SOURCE_LIMIT * 2 + 10);
+    assert.equal(result.articles.filter((article) => article.source_platform === 'naver').length, CARD_NEWS_SOURCE_LIMIT * 2);
+    assert.equal(result.articles.filter((article) => article.feed_id === 'naver-one').length, CARD_NEWS_SOURCE_LIMIT);
+    assert.equal(result.articles.filter((article) => article.feed_id === 'naver-two').length, CARD_NEWS_SOURCE_LIMIT);
     assert.equal(result.articles.filter((article) => article.source_platform === 'wordpress').length, 10);
-    assert.equal(result.configured_feed_count, 2);
-    assert.deepEqual(result.configured_sources, ['naver', 'wordpress']);
+    assert.equal(result.configured_feed_count, 3);
+    assert.deepEqual(result.configured_sources, ['naver-one', 'naver-two', 'wordpress-one']);
     assert.equal(result.failures.length, 1);
 });
 
@@ -298,7 +307,7 @@ test('returns source articles when ledger registration does not settle in time',
 
     const result = await service.listSources();
 
-    assert.equal(result.articles.length, CARD_NEWS_SOURCE_LIMIT + 10);
+    assert.equal(result.articles.length, CARD_NEWS_SOURCE_LIMIT * 2 + 10);
     assert.match(warnings[0], /원문 목록을 먼저 반환/);
 });
 

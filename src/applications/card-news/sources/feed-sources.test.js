@@ -55,6 +55,6 @@ test('feed definitions combine configured blogs and enabled custom RSS sources',
         ]
     });
 
-    assert.deepEqual(feeds.map((feed) => feed.label), ['네이버', 'WordPress', '업계 뉴스']);
+    assert.deepEqual(feeds.map((feed) => feed.label), ['writer', 'wp.example', '업계 뉴스']);
     assert.equal(feeds[2].origin, 'custom_rss');
 });

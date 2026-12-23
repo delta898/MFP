@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { resolveConfiguredBlogFeedDefinitions } = require('../../../utilities/feeds/configured-blog-feeds');
+const { createLegacyNaverConnection, createLegacyWordPressConnection } = require('../../../services/publishing-connections/connection-catalog');
 
 const CARD_NEWS_CUSTOM_RSS_SOURCE_LIMIT = 3;
 const CARD_NEWS_BUILTIN_SOURCE_IDS = ['naver', 'wordpress'];
@@ -29,6 +30,11 @@ function sourceIdForUrl(url) {
 
 function fallbackSourceName(url) {
     try { return new URL(url).hostname.replace(/^www\./i, ''); } catch (_error) { return 'RSS'; }
+}
+
+function wordPressHost(value = '') {
+    try { return new URL(String(value || '').trim()).host; }
+    catch (_error) { return String(value || '').trim().replace(/^https?:\/\//i, '').split('/')[0]; }
 }
 
 function normalizeCardNewsRssSources(value, options = {}) {
@@ -65,13 +71,46 @@ function normalizeCardNewsBuiltinSources(value) {
 
 function resolveCardNewsFeedDefinitions(config = {}) {
     const enabledBuiltinSources = new Set(normalizeCardNewsBuiltinSources(config.CARD_NEWS_BUILTIN_SOURCES));
-    const configured = resolveConfiguredBlogFeedDefinitions(config).filter((feed) => enabledBuiltinSources.has(feed.sourcePlatform)).map((feed) => ({
-        id: feed.sourcePlatform,
-        label: feed.sourcePlatform === 'naver' ? '네이버' : 'WordPress',
-        sourcePlatform: feed.sourcePlatform,
-        url: feed.url,
-        origin: 'configured_blog'
-    }));
+    const explicitConnectionIds = Array.isArray(config.CARD_NEWS_CONNECTION_IDS)
+        ? new Set(config.CARD_NEWS_CONNECTION_IDS.map((id) => compact(id, 100)))
+        : null;
+    const configured = [];
+    const addFeed = (id, sourcePlatform, label, url) => {
+        if (!url || (explicitConnectionIds ? !explicitConnectionIds.has(id) : !enabledBuiltinSources.has(sourcePlatform))) return;
+        configured.push({ id, label, sourcePlatform, url, origin: 'configured_blog' });
+    };
+
+    const naverConnections = Array.isArray(config.platforms?.naver?.connections) && config.platforms.naver.connections.length
+        ? config.platforms.naver.connections
+        : [createLegacyNaverConnection(config.platforms?.naver?.user_id || config.NAVER_ID)].filter(Boolean);
+    const wordpressConnections = Array.isArray(config.platforms?.wordpress?.connections) && config.platforms.wordpress.connections.length
+        ? config.platforms.wordpress.connections
+        : [createLegacyWordPressConnection(config.platforms?.wordpress?.url || config.WORDPRESS_URL, config.platforms?.wordpress?.user_id || config.WORDPRESS_USER_ID)].filter(Boolean);
+    for (const connection of naverConnections) {
+        if (connection.active === false) continue;
+        const blogId = compact(connection.blogId || connection.userId, 100);
+        const id = compact(connection.id, 100) || `naver-${blogId}`;
+        if (explicitConnectionIds || (connection.isDefault === true)) {
+            addFeed(id, 'naver', blogId, `https://rss.blog.naver.com/${encodeURIComponent(blogId)}.xml`);
+        }
+    }
+    for (const connection of wordpressConnections) {
+        if (connection.active === false) continue;
+        const siteUrl = compact(connection.siteUrl, 500);
+        const feedUrl = resolveConfiguredBlogFeedDefinitions({ WORDPRESS_URL: siteUrl })[0]?.url;
+        const id = compact(connection.id, 100) || `wordpress-${siteUrl}`;
+        if (explicitConnectionIds || (connection.isDefault === true)) {
+            addFeed(id, 'wordpress', wordPressHost(siteUrl), feedUrl);
+        }
+    }
+
+    if (!Array.isArray(config.CARD_NEWS_CONNECTION_IDS)) {
+        for (const feed of resolveConfiguredBlogFeedDefinitions(config)) {
+            if (configured.some((item) => item.sourcePlatform === feed.sourcePlatform)) continue;
+            const label = feed.sourcePlatform === 'naver' ? compact(config.NAVER_ID, 100) : wordPressHost(config.WORDPRESS_URL);
+            addFeed(feed.sourcePlatform, feed.sourcePlatform, label, feed.url);
+        }
+    }
     const custom = normalizeCardNewsRssSources(config.CARD_NEWS_RSS_SOURCES).filter((source) => source.enabled).map((source) => ({
         id: source.id,
         label: source.name,

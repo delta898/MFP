@@ -8,7 +8,7 @@ const { deriveCardNewsManagementState, toCardNewsManagementFields } = require('.
 const { createAiGenerationOperationManager } = require('../../services/ai/generation-operation-manager');
 const { createCardNewsOutgoingImageService } = require('./publishing/outgoing-image-service');
 
-const CARD_NEWS_SOURCE_LIMIT = 30;
+const CARD_NEWS_SOURCE_LIMIT = 50;
 const CARD_NEWS_LEDGER_REGISTRATION_TIMEOUT_MS = 3000;
 
 function settleWithin(promise, timeoutMs) {
@@ -28,13 +28,13 @@ function settleWithin(promise, timeoutMs) {
     });
 }
 
-function limitArticlesPerPlatform(articles = [], limit = CARD_NEWS_SOURCE_LIMIT) {
+function limitArticlesPerFeed(articles = [], limit = CARD_NEWS_SOURCE_LIMIT) {
     const counts = new Map();
     return articles.filter((article) => {
-        const platform = String(article?.source_platform || 'unknown');
-        const count = counts.get(platform) || 0;
+        const feedId = String(article?.feed_id || article?.source_platform || 'unknown');
+        const count = counts.get(feedId) || 0;
         if (count >= limit) return false;
-        counts.set(platform, count + 1);
+        counts.set(feedId, count + 1);
         return true;
     });
 }
@@ -372,7 +372,7 @@ function createCardNewsService(deps = {}) {
             }
             return {
                 ...result,
-                articles: limitArticlesPerPlatform(
+                articles: limitArticlesPerFeed(
                     ledgerSync.annotateSources?.(result.articles, registrationOutcome.value) || result.articles
                 )
             };
@@ -761,7 +761,7 @@ module.exports = {
     CARD_NEWS_LEDGER_REGISTRATION_TIMEOUT_MS,
     CARD_NEWS_SOURCE_LIMIT,
     createCardNewsService,
-    limitArticlesPerPlatform,
+    limitArticlesPerFeed,
     summarizeProject,
     isConfiguredAiModel,
     cardNewsManagementStatus,

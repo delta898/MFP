@@ -20,7 +20,7 @@ test('configured feeds expose public articles while isolating a failing feed', a
     });
 
     assert.equal(result.configured_feed_count, 2);
-    assert.deepEqual(result.configured_sources, ['naver', 'wordpress']);
+    assert.deepEqual(result.configured_sources, ['naver-legacy-writer', 'wordpress']);
     assert.equal(result.failures.length, 1);
     assert.equal(result.failures[0].source_platform, 'naver');
     assert.deepEqual(result.articles.map((item) => item.item_key), ['wp-1', 'wp-0']);
@@ -39,9 +39,32 @@ test('configured discovery includes custom RSS metadata and keeps identities fee
         CARD_NEWS_RSS_SOURCES: [{ name: '업계 뉴스', url: 'https://news.example/rss' }]
     });
 
-    assert.deepEqual(result.feed_sources.map((feed) => feed.label), ['네이버', '업계 뉴스']);
+    assert.deepEqual(result.feed_sources.map((feed) => feed.label), ['writer', '업계 뉴스']);
     assert.equal(new Set(result.articles.map((article) => article.item_key)).size, 2);
     assert.equal(result.articles.find((article) => article.feed_label === '업계 뉴스').source_platform, result.feed_sources[1].source_platform);
+});
+
+test('configured discovery exposes one selectable source per selected blog connection', async () => {
+    const service = createCardNewsSourceService({
+        fetchFeed: async (url) => [{ guid: url, title: url, link: url }],
+        fetchPublicDocument: async () => ({})
+    });
+    const result = await service.discoverConfiguredArticles({
+        CARD_NEWS_CONNECTION_IDS: ['naver-two', 'wordpress-one'],
+        platforms: {
+            naver: { connections: [
+                { id: 'naver-one', blogId: 'amadejjs', label: 'amadejjs', active: true },
+                { id: 'naver-two', blogId: 'donijoa0307', label: 'donijoa0307', active: true }
+            ] },
+            wordpress: { connections: [
+                { id: 'wordpress-one', siteUrl: 'https://blog.example', label: 'https://blog.example', active: true }
+            ] }
+        }
+    });
+
+    assert.deepEqual(result.configured_sources, ['naver-two', 'wordpress-one']);
+    assert.deepEqual(result.feed_sources.map((feed) => feed.label), ['donijoa0307', 'blog.example']);
+    assert.deepEqual(result.articles.map((article) => article.feed_id), ['naver-two', 'wordpress-one']);
 });
 
 test('feed item keeps RSS identity but resolves the current article body', async () => {
