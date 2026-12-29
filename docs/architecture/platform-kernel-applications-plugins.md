@@ -291,7 +291,17 @@ The AI Gateway, WordPress Publisher, Naver Publisher, and Astro Site Hosting imp
 
 The Blog menu follows this vertical grouping without collapsing layers into one folder. `빠른 글 작성` uses `applications/blog/writing/`, `posting/`, and `execution/`; `트렌드 포스팅` uses `applications/blog/trend-posting/` with Naver trend protocol adapters in `adapters/trends/`; `스마트 댓글` uses `applications/blog/smart-comments/` with Naver browser/feed collection in `adapters/naver/`; and `글감 관리` uses `applications/blog/queue-management/`. Queue management owns topic persistence state, queue membership, ordering, and queue read models. Recurring publishing policy and scheduling live in `applications/blog/automation/`, and Blog queue execution lives in `applications/blog/queue-execution/`; these consume the same ready-topic contract and do not implement a second queue. Shared topic and delivery-plan contracts live in `services/topics/` and `services/content-delivery/`, filesystem settings persistence in `adapters/storage/blog/`, Google Sheets row-move request mapping in `adapters/storage/google-sheets/`, and concrete lifecycle wiring in `composition/`. The active continuous-publishing endpoint coordinator is `adapters/ui/blog/continuous-publishing/service.js`; it calls these existing Application boundaries and is not a second queue or scheduler implementation. Its remaining workflow orchestration is transitional and should be extracted into the owning Applications as each slice is redesigned. Blog keyword discovery from imported trends/Memory lives in `applications/blog/keyword-discovery/`; keyword metrics and title recommendations live in `applications/blog/keyword-research/`. The keyword-list parser is a shared text utility, and Supabase Edge Function transport is in `adapters/supabase/functions/keyword-research-client.js`, wired by Composition. Keyword Research HTTP request/response mapping is in `adapters/ui/keyword-research/keywords/`. Content API services now sit with their UI route/controller under `adapters/ui/content/content-api/`, and topic recommendation request mapping is under `adapters/ui/blog/topic-recommendations/`. UI/API response mapping remains at the UI/API boundary; larger endpoint facades still need feature-level decomposition where they retain workflow policy. The Blog UI remains in `ui/`, request/response mapping lives under `adapters/ui/<vertical>/`, and provider/storage integration remains in adapters. All former `src/ui-api/` route, controller, and service files have been removed; the shared API assembly remains transitional in `src/composition/ui-api-routes.js` and should be split by Application/runtime boundary as needed.
 
-## AI model inventory and local Codex runtime
+## AI model inventory and local CLI runtimes
+
+Claude Code CLI provides text generation through the Host-owned
+`src/host/claude/` runtime and the `claude_cli` Gateway transport. The runtime
+uses the installed CLI's authentication and exposes supported model aliases.
+The CLI runs without tools, project settings, or session persistence for
+generation. Image generation remains with image-capable providers. Settings starts CLI
+sign-in and polls account status.
+CLI authentication and provider billing are controlled by the local CLI
+environment. No credentials are passed through Application operation inputs.
+
 
 The experimental Antigravity integration uses the installed official CLI through
 `src/host/antigravity/`. Host owns process lifetime and temporary workspaces;

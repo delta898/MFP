@@ -74,6 +74,9 @@ const TRANSPORTS = Object.freeze({
         kinds: Object.freeze(['image']),
         base_url: OPENAI_BASE_URL
     }),
+    claude_cli: Object.freeze({
+        id: 'claude_cli', providers: Object.freeze(['anthropic-claude-cli']), kinds: Object.freeze(['text'])
+    }),
     antigravity_cli: Object.freeze({
         id: 'antigravity_cli', providers: Object.freeze(['google-antigravity']), kinds: Object.freeze(['text', 'image'])
     }),
@@ -125,6 +128,7 @@ function inferTransport(kind, provider) {
     if (normalizedProvider === 'anthropic' && normalizedKind === 'text') return 'anthropic_openai_compat';
     if (normalizedProvider === 'openai' && normalizedKind === 'text') return 'openai_chat_completions';
     if (normalizedProvider === 'openai' && normalizedKind === 'image') return 'openai_images';
+    if (normalizedProvider === 'anthropic-claude-cli' && normalizedKind === 'text') return 'claude_cli';
     if (normalizedProvider === 'google-antigravity' && ['text', 'image'].includes(normalizedKind)) return 'antigravity_cli';
     if (normalizedProvider === 'openai-codex' && ['text', 'image'].includes(normalizedKind)) return 'codex_cli';
     if (normalizedProvider === 'kie' && normalizedKind === 'text') return 'kie_openai_chat';

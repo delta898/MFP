@@ -10,6 +10,8 @@ function createPlugin(options = {}) {
         getProviderProfile: options.getProviderProfile,
         ...(options.fetch ? { fetch: options.fetch } : {}),
         ...(options.lookup ? { lookup: options.lookup } : {}),
+        ...(options.runClaude ? { runClaude: options.runClaude } : {}),
+        ...(options.verifyClaude ? { verifyClaude: options.verifyClaude } : {}),
         ...(options.runAntigravity ? { runAntigravity: options.runAntigravity } : {}),
         ...(options.verifyAntigravity ? { verifyAntigravity: options.verifyAntigravity } : {}),
         ...(options.runCodex ? { runCodex: options.runCodex } : {}),

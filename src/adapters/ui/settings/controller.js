@@ -166,6 +166,19 @@ function createSettingsController(deps = {}) {
             return sendMethodNotAllowed(sendError, res, requestId);
         },
 
+        async handleClaude({ requestId, method, requestBody, res }) {
+            try {
+                if (method === 'GET') return sendSuccess(res, requestId, await service.getClaudeStatus());
+                if (method !== 'POST') return sendMethodNotAllowed(sendError, res, requestId);
+                const action = String(requestBody?.action || '');
+                if (action === 'login') return sendSuccess(res, requestId, await service.startClaudeLogin());
+                if (action === 'logout') return sendSuccess(res, requestId, await service.logoutClaude());
+                return toErrorResponse(res, requestId, 'CLAUDE_ACTION_INVALID', 'Claude 계정 작업을 확인해 주세요.', new Error('Invalid action'));
+            } catch (e) {
+                return toErrorResponse(res, requestId, 'CLAUDE_ACCOUNT_FAILED', 'Claude 계정 연결을 처리하지 못했습니다.', e);
+            }
+        },
+
         async handleAntigravity({ requestId, method, requestBody, res }) {
             try {
                 if (method === 'GET') return sendSuccess(res, requestId, await service.getAntigravityStatus());

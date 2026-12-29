@@ -64,6 +64,10 @@ function createSettingsRouteHandler(deps = {}) {
             return true;
         }
 
+        if (pathname === '/api/v1/settings/claude-cli') {
+            await controller.handleClaude(ctx);
+            return true;
+        }
         if (pathname === '/api/v1/settings/antigravity') {
             await controller.handleAntigravity(ctx);
             return true;

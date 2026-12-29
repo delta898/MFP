@@ -44,9 +44,8 @@ function syncBlogNextAiModelField(kind) {
 }
 
 function blogNextAiProviderLabel(model) {
-  return ({ 'google-antigravity': 'Antigravity', 'openai-codex': 'Codex' })[model?.provider]
-    || model?.provider_name || ({ openai: 'OpenAI', google: 'Google', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' })[model?.provider]
-    || model?.provider || '';
+  const id = model?.provider;
+  return uiAiProviderLabel(id, model?.provider_name || ({ openai: 'OpenAI', google: 'Google', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' })[id] || id || '');
 }
 
 function blogNextAiCompactModelLabel(model, kind) {
@@ -101,12 +100,9 @@ async function initBlogNextAiModelSelection() {
         continue;
       }
       const providers = [...new Set(blogNextAiModelOptions[kind].map((model) => model.provider))];
-      providers.forEach((providerId) => {
-        const providerName = blogNextAiProviderLabel(blogNextAiModelOptions[kind].find((model) => model.provider === providerId))
-          || ({ 'openai-codex': 'OpenAI (Codex)', openai: 'OpenAI', google: 'Google', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' })[providerId]
-          || providerId;
-        providerSelect.add(new Option(providerName, providerId));
-      });
+      appendAiProviderOptionGroups(providerSelect, providers.map((id) => ({
+        id, name: blogNextAiProviderLabel(blogNextAiModelOptions[kind].find((model) => model.provider === id))
+      })));
       const preferred = saved?.[kind] || data?.[kind]?.default;
       const preferredOption = preferred && blogNextAiModelOptions[kind].find((item) => item.provider === preferred.provider && item.code === preferred.code);
       providerSelect.value = preferredOption?.provider || data?.[kind]?.default?.provider || providers[0];

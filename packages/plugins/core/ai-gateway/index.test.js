@@ -620,3 +620,22 @@ test('Gateway honors cancellation and uses stable provider errors', async () => 
         model: { provider: 'openai', modelId: 'gpt-6-astra' }, messages: [{ role: 'user', content: 'hello' }]
     }, { signal: controller.signal }), (error) => error.code === 'AI_GATEWAY_CANCELED');
 });
+
+test('Claude CLI text uses the Host transport and does not expose an image route', async () => {
+    const calls = [];
+    const plugin = createCorePluginRegistry().createPlugin('ai-gateway', {
+        getProviderProfile: () => ({}),
+        runClaude: async (request) => { calls.push(request); return { content: 'hello' }; },
+        verifyClaude: async (request) => { calls.push(request); }
+    });
+    const host = createPluginHost({ plugins: [plugin] });
+    const model = { provider: 'anthropic-claude-cli', modelId: 'sonnet', transport: 'claude_cli' };
+    const result = await host.execute('ai-gateway', 'text.generate', {
+        model, messages: [{ role: 'user', content: 'test' }]
+    });
+    assert.equal(result.content, 'hello');
+    assert.equal(calls[0].modelId, 'sonnet');
+    const check = await host.execute('ai-gateway', 'models.verify', { kind: 'text', model });
+    assert.equal(check.generation_performed, false);
+    assert.equal(describeSupport().routes.some((route) => route.provider === 'anthropic-claude-cli' && route.kind === 'image'), false);
+});

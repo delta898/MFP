@@ -84,6 +84,7 @@ function createContentApiService(deps = {}) {
         connectionVerification,
         codexRuntime,
         antigravityRuntime,
+        claudeRuntime,
         selectableAiModels,
         executeQuickPreviewPublish,
         getQuickPreviewImagePayload,
@@ -154,6 +155,13 @@ function createContentApiService(deps = {}) {
         const provider = String(selection.provider || '').trim().toLowerCase();
         const code = String(selection.code || selection.modelId || '').trim();
         if (!provider || !code) throw createApiError(400, 'BLOG_AI_MODEL_SELECTION_INVALID', `${kind === 'text' ? 'Text' : 'Image'} Model 선택을 확인해 주세요.`);
+        if (provider === 'anthropic-claude-cli') {
+            if (!claudeRuntime) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', 'Claude CLI를 사용할 수 없습니다.');
+            const models = await claudeRuntime.getModels(false, kind);
+            const model = models.find((item) => item.code === code);
+            if (!model) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', 'Claude 계정 연결 또는 모델 선택을 확인해 주세요.');
+            return model;
+        }
         if (provider === 'google-antigravity') {
             if (!antigravityRuntime) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', 'Antigravity CLI를 사용할 수 없습니다.');
             const models = await antigravityRuntime.getModels(false, kind);

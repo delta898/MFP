@@ -151,6 +151,7 @@ function createUiApiRuntime(deps = {}) {
         aiGateway,
         codexRuntime,
         antigravityRuntime,
+        claudeRuntime,
         connectionVerification,
         blogPublishingApplication,
         normalizeListenHost,
@@ -172,7 +173,8 @@ function createUiApiRuntime(deps = {}) {
         modelConfiguration,
         connectionVerification,
         codexRuntime,
-        antigravityRuntime
+        antigravityRuntime,
+        claudeRuntime
     });
 
     let blogAutoRouteHandler = null;
@@ -309,6 +311,7 @@ function createUiApiRuntime(deps = {}) {
                 aiGateway,
                 codexRuntime,
                 antigravityRuntime,
+                claudeRuntime,
                 connectionVerification,
                 modelConfiguration
             });
@@ -349,6 +352,7 @@ function createUiApiRuntime(deps = {}) {
                 CONFIG,
                 codexRuntime,
                 antigravityRuntime,
+                claudeRuntime,
                 selectableAiModels,
                 License,
                 fs,
@@ -488,6 +492,7 @@ function createUiApiRuntime(deps = {}) {
             connectionVerification,
             codexRuntime,
             antigravityRuntime,
+            claudeRuntime,
             selectableAiModels,
             getSiteHostingSiteService: getSiteHostingSiteServiceInstance,
             BrowserLauncher,

@@ -17,7 +17,7 @@ function resolveModels(kind, catalog, support, configuredModels = []) {
     if (!['text', 'image'].includes(kind)) throw new TypeError('AI model kind must be text or image.');
     const models = [
         ...(Array.isArray(catalog?.[kind]) ? catalog[kind] : []),
-        ...(Array.isArray(configuredModels) ? configuredModels.filter((model) => ['direct', 'openai-codex', 'google-antigravity'].includes(model?.provider)) : [])
+        ...(Array.isArray(configuredModels) ? configuredModels.filter((model) => ['direct', 'openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(model?.provider)) : [])
     ];
     return models;
 }
@@ -50,7 +50,7 @@ function createAiGenerationService(options = {}) {
     const getConfiguredModels = (kind) => {
         const configured = typeof options.getConfiguredModels === 'function' ? options.getConfiguredModels(kind) : [];
         return (Array.isArray(configured) ? configured : [])
-            .filter((model) => ['direct', 'openai-codex', 'google-antigravity'].includes(model?.provider) && model.code && model.transport)
+            .filter((model) => ['direct', 'openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(model?.provider) && model.code && model.transport)
             .map((model) => ({
                 provider: model.provider,
                 code: String(model.code),

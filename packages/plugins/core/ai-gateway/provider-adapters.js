@@ -57,6 +57,12 @@ function getHeader(headers, key) {
 
 function normalizeProviderError(error, provider) {
     if (error instanceof AiGatewayError) return error;
+    if (error?.code === 'AI_GATEWAY_CANCELED' || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') return canceled('may_continue');
+    if (provider === 'anthropic-claude-cli') {
+        if (error?.code === 'CLAUDE_CLI_NOT_FOUND') return new AiGatewayError('AI_GATEWAY_PROVIDER_UNAVAILABLE', 'Claude CLI를 찾을 수 없습니다.');
+        if (error?.code === 'CLAUDE_MODEL_UNAVAILABLE') return new AiGatewayError('AI_GATEWAY_AUTHENTICATION_FAILED', 'Claude 계정 연결과 모델 선택을 확인해 주세요.');
+        if (error?.code === 'CLAUDE_CLI_TIMEOUT') return new AiGatewayError('AI_GATEWAY_TIMEOUT', 'Claude 작업 시간이 초과되었습니다.', { retryable: true });
+    }
     if (provider === 'google-antigravity' && error?.code === 'ANTIGRAVITY_IMAGE_QUOTA_EXHAUSTED') {
         return new AiGatewayError('AI_GATEWAY_RATE_LIMITED', 'Antigravity 이미지 생성 할당량을 소진했습니다. CLI 계정의 할당량을 확인해 주세요.', { status: 429 });
     }
@@ -92,9 +98,6 @@ function normalizeProviderError(error, provider) {
     }
     if (provider === 'openai-codex' && error?.code === 'CODEX_MODEL_UNAVAILABLE') {
         return new AiGatewayError('AI_GATEWAY_UNSUPPORTED_ROUTE', '선택한 모델을 Codex CLI에서 찾을 수 없습니다. 설정에서 모델을 다시 선택해 주세요.');
-    }
-    if (error?.code === 'AI_GATEWAY_CANCELED' || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') {
-        return canceled('may_continue');
     }
     const status = Number(error?.status || error?.response?.status || 0);
     const candidateRequestId = String(error?.providerRequestId || error?.requestId || '').slice(0, 256);
@@ -300,6 +303,12 @@ async function generateText(input, context, transport) {
     if (!route) throw new AiGatewayError('AI_GATEWAY_UNSUPPORTED_ROUTE', 'The selected text model is not supported by this Gateway.');
     try {
         throwIfAborted(context.signal);
+        if (route.transport === 'claude_cli') {
+            const result = await transport.generateClaude({ kind: 'text', modelId: input.model.modelId, messages: input.messages, signal: context.signal });
+            const content = String(result?.content || '').trim();
+            if (!content) throw new AiGatewayError('AI_GATEWAY_EMPTY_RESPONSE', 'The AI provider returned no text.');
+            return { content, model: { provider: route.provider, modelId: input.model.modelId } };
+        }
         if (route.transport === 'antigravity_cli') {
             const result = await transport.generateAntigravity({ kind: 'text', modelId: input.model.modelId, messages: input.messages, signal: context.signal });
             const content = String(result?.content || '').trim();
@@ -710,6 +719,11 @@ async function verifyModel(input, context, transport, now) {
     }
     const startedAt = now();
     try {
+        if (provider === 'anthropic-claude-cli') {
+            await transport.verifyClaude({ modelId, kind });
+            return { success: true, check_type: 'metadata', generation_performed: false,
+                kind, provider, model: modelId, transport: 'claude_cli', latency_ms: Math.max(0, now() - startedAt) };
+        }
         if (provider === 'google-antigravity') {
             await transport.verifyAntigravity({ modelId, kind });
             return {

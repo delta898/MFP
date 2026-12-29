@@ -24,7 +24,7 @@ function renderCardNewsTextModelControls() {
     const summary = control.querySelector('[data-card-news-text-summary]');
     const note = control.querySelector('[data-card-news-text-note]');
     provider.replaceChildren(new Option('기본 설정', ''));
-    providers.forEach(([id, name]) => provider.add(new Option(name || id, id)));
+    appendAiProviderOptionGroups(provider, providers.map(([id, name]) => ({ id, name })));
     if (saved && !matching) provider.add(new Option('사용할 수 없는 모델', '__unavailable__'));
     provider.value = saved ? (matching ? saved.provider : '__unavailable__') : '';
     model.replaceChildren();

@@ -56,6 +56,7 @@ function createSettingsAiModelsApplication(deps = {}) {
         aiGateway,
         codexRuntime,
         antigravityRuntime,
+        claudeRuntime,
         getModelCatalog,
         buildMajorSettings,
         modelConfig,
@@ -102,6 +103,13 @@ function createSettingsAiModelsApplication(deps = {}) {
             if (versionStatus.status === 'fulfilled') codex = { ...codex, ...versionStatus.value };
             if (modelResult.status === 'fulfilled') codexModels = modelResult.value;
         }
+        let claude = { installed: false, connected: false, loginPending: false };
+        let claudeModels = [];
+        if (claudeRuntime) {
+            const [status, models] = await Promise.allSettled([claudeRuntime.getStatus(), claudeRuntime.getModels()]);
+            if (status.status === 'fulfilled') claude = status.value;
+            if (models.status === 'fulfilled') claudeModels = claudeRuntime.getModelAliases?.() || models.value;
+        }
         let antigravity = { installed: false, connected: false };
         let antigravityModels = { text: [], image: [] };
         if (antigravityRuntime) {
@@ -121,6 +129,11 @@ function createSettingsAiModelsApplication(deps = {}) {
                 text: [...(aiPresets.providers?.text || []).filter((item) => (item.id || item) !== 'openai-codex'), { id: 'openai-codex', name: 'OpenAI (Codex)' }],
                 image: [...(aiPresets.providers?.image || []).filter((item) => (item.id || item) !== 'openai-codex'), { id: 'openai-codex', name: 'OpenAI (Codex)' }] };
         }
+        if (claudeRuntime) {
+            aiPresets.text = [...aiPresets.text.filter((item) => item.provider !== 'anthropic-claude-cli'), ...claudeModels];
+            aiPresets.providers.text = [...(aiPresets.providers.text || []).filter((item) => (item.id || item) !== 'anthropic-claude-cli'),
+                { id: 'anthropic-claude-cli', name: 'Claude CLI' }];
+        }
         if (antigravityRuntime) {
             for (const kind of ['text', 'image']) {
                 aiPresets[kind] = [...aiPresets[kind].filter((item) => item.provider !== 'google-antigravity'), ...antigravityModels[kind]];
@@ -131,6 +144,7 @@ function createSettingsAiModelsApplication(deps = {}) {
         return {
             fields: settings.fields,
             antigravity,
+            claude,
             aiPresets,
             codex,
             aiProviderProfiles: redactAiProviderProfiles(config.AI_MODEL_PROFILES, normalizeStoredModelProfiles, getModelCatalog),
@@ -155,7 +169,7 @@ function createSettingsAiModelsApplication(deps = {}) {
         );
         const selectedKind = normalized.scope === 'image' ? 'image' : (normalized.scope === 'chat' ? 'chat' : 'text');
         const candidate = buildModelSelectionFromFields(selectedKind, { ...fields, [selectedApiKey]: '' }, catalog);
-        if (['openai-codex', 'google-antigravity'].includes(candidate.provider)) {
+        if (['openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(candidate.provider)) {
             fields[selectedApiKey] = '';
         } else if (!String(normalized.fields[selectedApiKey] || '').trim()) {
             const activeCandidate = buildModelSelectionFromFields(selectedKind, current, catalog);
@@ -173,6 +187,10 @@ function createSettingsAiModelsApplication(deps = {}) {
         const selected = normalized.scope === 'text' ? text : (normalized.scope === 'image' ? image : chatSelection);
         if (normalized.scope !== 'chat' || chatSource === 'dedicated') {
             if (!String(selected.code || '').trim()) throw createSettingsAiModelError('AI_MODEL_REQUIRED', '사용할 AI 모델을 선택해 주세요.');
+            if (selected.provider === 'anthropic-claude-cli') {
+                if (!claudeRuntime) throw createSettingsAiModelError('CLAUDE_CLI_NOT_FOUND', 'Claude CLI를 찾을 수 없습니다.');
+                await claudeRuntime.verifyModel(selected.code, selectedKind === 'image' ? 'image' : 'text');
+            }
             if (selected.provider === 'google-antigravity') {
                 if (!antigravityRuntime) throw createSettingsAiModelError('ANTIGRAVITY_CLI_NOT_FOUND', 'Antigravity CLI를 찾을 수 없습니다.');
                 await antigravityRuntime.verifyModel(selected.code, selectedKind === 'image' ? 'image' : 'text');
@@ -215,6 +233,11 @@ function createSettingsAiModelsApplication(deps = {}) {
         const selectedModel = scope === 'image' ? config.IMAGE_MODEL_CONFIG
             : (scope === 'chat' ? config.CHAT_MODEL_CONFIG : config.TEXT_MODEL_CONFIG);
         try {
+            if (selectedModel?.provider === 'anthropic-claude-cli') {
+                if (!claudeRuntime) throw createSettingsAiModelError('CLAUDE_CLI_NOT_FOUND', 'Claude CLI를 찾을 수 없습니다.');
+                await claudeRuntime.verifyModel(selectedModel.code, kind);
+                return { success: true, check_type: 'metadata', generation_performed: false, display_name: selectedModel.name || selectedModel.code };
+            }
             if (selectedModel?.provider === 'google-antigravity') {
                 if (!antigravityRuntime) throw createSettingsAiModelError('ANTIGRAVITY_CLI_NOT_FOUND', 'Antigravity CLI를 찾을 수 없습니다.');
                 await antigravityRuntime.verifyModel(selectedModel.code, kind);
@@ -262,6 +285,9 @@ function createSettingsAiModelsApplication(deps = {}) {
         },
         startCodexLogin: () => codexRuntime?.startLogin?.(),
         logoutCodex: () => codexRuntime?.logout?.(),
+        getClaudeStatus: () => claudeRuntime?.getStatus(true) || { installed: false, connected: false, loginPending: false },
+        startClaudeLogin: () => claudeRuntime?.startLogin?.(),
+        logoutClaude: () => claudeRuntime?.logout?.(),
         getAntigravityStatus: () => antigravityRuntime?.getStatus(true) || { installed: false, connected: false, loginPending: false },
         startAntigravityLogin: () => antigravityRuntime?.startLogin?.(),
         logoutAntigravity: () => antigravityRuntime?.logout?.() });

@@ -385,7 +385,7 @@ const blogBetaComposition = createBlogBetaRuntimeComposition({
         });
     }
 });
-const { corePluginRuntime, blogWritingSystem, shoppingGenerationApplication, relatedPostsService, fetchReferenceContent, referenceSearchGateway, blogPostingApplication, blogPublishingApplication, aiGenerationSystem, codexRuntime, antigravityRuntime } = blogBetaComposition;
+const { corePluginRuntime, blogWritingSystem, shoppingGenerationApplication, relatedPostsService, fetchReferenceContent, referenceSearchGateway, blogPostingApplication, blogPublishingApplication, aiGenerationSystem, codexRuntime, antigravityRuntime, claudeRuntime } = blogBetaComposition;
 ShoppingManager.relatedPostsService = relatedPostsService;
 const keywordResearchApplication = createBlogKeywordResearchRuntime({
     CONFIG,
@@ -1162,6 +1162,7 @@ const uiApiRouteRuntime = createUiApiRuntime({
     aiGateway: aiGenerationSystem.gateway,
     codexRuntime,
     antigravityRuntime,
+    claudeRuntime,
     modelConfiguration,
     connectionVerification,
     blogPublishingApplication,

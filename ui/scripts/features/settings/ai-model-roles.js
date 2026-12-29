@@ -6,6 +6,7 @@ const settingsNextAiState = {
   drafts: { text: {}, image: {}, chat: {} },
   verification: { text: null, image: null, chat: null },
   codex: { installed: false, connected: false, loginPending: false },
+  claude: { installed: false, connected: false, loginPending: false },
   antigravity: { installed: false, connected: false, loginPending: false },
   verifiedSnapshot: {},
   busy: new Set()
@@ -124,12 +125,6 @@ function settingsNextAiProviders(role) {
     ? settingsNextAiState.presets.providers[type] : [];
   const savedCodex = settingsNextAiValue(role, 'PROVIDER') === 'openai-codex' || Boolean(settingsNextAiProfile(role, 'openai-codex'));
   const providers = [...new Set([...configured.map((item) => String(item?.id || item || '').trim()), ...settingsNextAiCatalog(role).map((item) => String(item?.provider || '').trim()), ...(savedCodex ? ['openai-codex'] : []), 'direct'])].filter(Boolean);
-  const openAiIndex = providers.indexOf('openai');
-  const codexIndex = providers.indexOf('openai-codex');
-  if (openAiIndex >= 0 && codexIndex >= 0 && codexIndex !== openAiIndex + 1) {
-    providers.splice(codexIndex, 1);
-    providers.splice(openAiIndex + 1, 0, 'openai-codex');
-  }
   return providers;
 }
 
@@ -137,7 +132,7 @@ function settingsNextAiProviderLabel(role, provider) {
   const type = role === 'chat' ? 'text' : role;
   const configured = Array.isArray(settingsNextAiState.presets?.providers?.[type]) ? settingsNextAiState.presets.providers[type] : [];
   const item = configured.find((candidate) => String(candidate?.id || candidate || '') === provider);
-  return String(item?.name || item?.display_name || ({ google: 'Google', openai: 'OpenAI', 'openai-codex': 'OpenAI (Codex)', 'google-antigravity': 'Google (Antigravity)', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' }[provider]) || provider);
+  return String(uiAiProviderLabel(provider, item?.name || item?.display_name || ({ google: 'Google', openai: 'OpenAI', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' }[provider])));
 }
 
 function settingsNextAiModelLabel(role, provider, code, directName = '') {
@@ -212,6 +207,15 @@ function settingsNextAiFieldMarkup(role) {
     <label class="ui-settings-field" data-ai-name-wrap hidden>모델 이름<input data-ai-field="name" type="text" placeholder="예: gpt-4.1-mini"><small>직접 입력 모델의 이름 또는 코드를 입력하세요.</small></label>
     <label class="ui-settings-field" data-ai-base-wrap>Base URL<input data-ai-field="baseUrl" type="url" placeholder="https://api.example.com/v1"><small data-ai-summary></small></label>
     <label class="ui-settings-field" data-ai-key-wrap>API Key<span class="settings-next-secret-input"><input id="settings-next-ai-${role}-api-key" data-ai-field="apiKey" type="password" autocomplete="new-password" placeholder="선택한 AI 모델의 API Key"><button class="settings-next-icon-button" type="button" data-settings-next-secret-toggle="settings-next-ai-${role}-api-key" aria-label="새 API Key 표시" aria-pressed="false" title="API Key 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span><small data-ai-key-hint></small></label>
+    <div class="settings-next-ai-codex-connect" data-claude-connection hidden>
+      <div class="settings-next-ai-codex-version"><p data-ai-claude-hint role="status"></p></div>
+      <div class="settings-next-ai-codex-controls">
+        <div class="settings-next-ai-codex-actions">
+          <button type="button" class="secondary" data-claude-action="login">Claude 계정 연결</button>
+          <button type="button" class="secondary" data-claude-action="logout" hidden>연결 해제</button>
+        </div>
+      </div>
+    </div>
     <div class="settings-next-ai-codex-connect" data-antigravity-connection hidden>
       <div class="settings-next-ai-codex-version"><p data-ai-antigravity-hint role="status"></p></div>
       <div class="settings-next-ai-codex-controls">
@@ -240,12 +244,14 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   const preset = settingsNextAiGetField(role, 'presetCode');
   const providerValue = options.provider || provider?.value || settingsNextAiValue(role, 'PROVIDER') || 'google';
   const providers = settingsNextAiProviders(role);
-  provider.innerHTML = providers.map((id) => `<option value="${id}">${settingsNextAiProviderLabel(role, id)}</option>`).join('');
+  provider.replaceChildren();
+  appendAiProviderOptionGroups(provider, providers.map((id) => ({ id, name: settingsNextAiProviderLabel(role, id) })));
   provider.value = providers.includes(providerValue) ? providerValue : providers[0];
   provider.dataset.activeProvider = provider.value;
   const direct = provider.value === 'direct';
   const codex = provider.value === 'openai-codex';
   const antigravity = provider.value === 'google-antigravity';
+  const claude = provider.value === 'anthropic-claude-cli';
   const codexImage = role === 'image' && codex;
   const profile = settingsNextAiProfile(role, provider.value);
   const draft = options.restore ? settingsNextAiDraft(role, provider.value) : null;
@@ -264,13 +270,19 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   const codexImageLabel = root.querySelector('[data-ai-codex-image]');
   if (codexImageLabel) codexImageLabel.hidden = !codexImage;
   root.querySelector('[data-ai-name-wrap]').hidden = !direct;
-  root.querySelector('[data-ai-base-wrap]').hidden = codex || antigravity;
-  root.querySelector('[data-ai-key-wrap]').hidden = codex || antigravity;
+  root.querySelector('[data-ai-base-wrap]').hidden = codex || antigravity || claude;
+  root.querySelector('[data-ai-key-wrap]').hidden = codex || antigravity || claude;
   const antigravityHint = root.querySelector('[data-ai-antigravity-hint]');
   antigravityHint.hidden = !antigravity;
   antigravityHint.textContent = settingsNextAiState.antigravity.connected
     ? 'Antigravity 계정 연결됨. 이미지 생성은 내장 에이전트가 담당합니다.'
     : settingsNextAiState.antigravity.installed ? 'Google 계정을 연결해 주세요.' : 'Antigravity CLI 설치 후 설정을 다시 여세요.';
+  const claudeHint = root.querySelector('[data-ai-claude-hint]');
+  claudeHint.hidden = !claude;
+  claudeHint.textContent = settingsNextAiState.claude.connected
+    ? 'Claude 계정 연결됨.' : settingsNextAiState.claude.installed
+      ? 'Claude 계정을 연결해 주세요.' : 'Claude CLI 설치 후 설정을 다시 여세요.';
+  root.querySelector('[data-claude-connection]').hidden = !claude;
   root.querySelector('[data-codex-connection]').hidden = !codex;
   root.querySelector('[data-antigravity-connection]').hidden = !antigravity;
   const accountSubmitButton = document.querySelector(
@@ -278,6 +290,7 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   );
   const footer = document.querySelector(`#settings-next-ai-${role}-form .ui-settings-card-footer`);
   const submitContainer = codex ? root.querySelector('[data-codex-connection] .settings-next-ai-codex-controls')
+    : claude ? root.querySelector('[data-claude-connection] .settings-next-ai-codex-controls')
     : antigravity ? root.querySelector('[data-antigravity-connection] .settings-next-ai-codex-controls') : footer;
   if (accountSubmitButton && submitContainer && accountSubmitButton.parentElement !== submitContainer) {
     submitContainer.append(accountSubmitButton);
@@ -286,7 +299,7 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   name.disabled = !direct;
   if (!direct) {
     const model = models.find((item) => item.code === preset.value) || models[0];
-    baseUrl.value = (codex || antigravity) ? '' : provider.value === 'google'
+    baseUrl.value = (codex || antigravity || claude) ? '' : provider.value === 'google'
       ? 'https://generativelanguage.googleapis.com/v1beta'
       : String(model?.base_url || '');
     baseUrl.readOnly = true;
@@ -300,6 +313,51 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   settingsNextAiRenderAction(role, provider.value);
   settingsNextAiRenderCodexStatus(root);
   settingsNextAiRenderAntigravityStatus(root);
+  settingsNextAiRenderClaudeStatus(root);
+}
+
+function settingsNextAiRenderClaudeStatus(root = document) {
+  root.querySelectorAll('[data-claude-connection]').forEach((panel) => {
+    const state = settingsNextAiState.claude;
+    const login = panel.querySelector('[data-claude-action="login"]');
+    login.hidden = state.connected;
+    login.disabled = !state.installed || state.loginPending;
+    login.textContent = state.loginPending ? '로그인 대기 중...' : 'Claude 계정 연결';
+    panel.querySelector('[data-claude-action="logout"]').hidden = !state.connected;
+  });
+}
+
+async function settingsNextAiClaudeAction(action, button) {
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
+  try {
+    settingsNextAiState.claude = await postJson('/api/v1/settings/claude-cli', { action });
+    settingsNextAiRenderClaudeStatus();
+    if (action === 'login') {
+      for (let attempt = 0; attempt < 60 && !settingsNextAiState.claude.connected; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        settingsNextAiState.claude = await fetchJson('/api/v1/settings/claude-cli');
+        settingsNextAiRenderClaudeStatus();
+        if (!settingsNextAiState.claude.loginPending && !settingsNextAiState.claude.connected) break;
+      }
+      if (!settingsNextAiState.claude.connected) {
+        throw new Error('Claude 연결을 완료하지 못했습니다. 다시 연결하거나 터미널에서 claude auth login을 실행해 주세요.');
+      }
+    }
+    const data = await fetchJson('/api/v1/settings/ai-roles');
+    if (data.aiPresets) settingsNextAiState.presets = data.aiPresets;
+    ['text', 'chat'].forEach((role) => {
+      const provider = settingsNextAiGetField(role, 'provider')?.value;
+      if (provider === 'anthropic-claude-cli') settingsNextAiRenderRoleFields(role, { provider });
+    });
+    settingsNextAiRenderStatuses();
+  } catch (error) {
+    const role = button?.closest('[data-settings-next-ai-fields]')?.dataset.settingsNextAiFields || 'text';
+    setUiSettingsCardFeedback(`settings-next-ai-${role}-feedback`, error.message || 'Claude 계정 연결에 실패했습니다.', 'danger');
+  } finally {
+    if (button) button.disabled = false;
+    settingsNextAiRenderClaudeStatus();
+  }
 }
 
 function settingsNextAiRenderAntigravityStatus(root = document) {
@@ -350,7 +408,7 @@ async function settingsNextAiAntigravityAction(action, button) {
 
 function settingsNextAiRenderAction(role, provider = settingsNextAiGetField(role, 'provider')?.value) {
   const button = document.querySelector(`[data-settings-next-ai-action="${role}"]`);
-  if (button) button.textContent = ['openai-codex', 'google-antigravity'].includes(provider) ? '모델 저장' : '연결 확인';
+  if (button) button.textContent = ['openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(provider) ? '모델 저장' : '연결 확인';
 }
 
 function settingsNextAiRenderCodexStatus(root = document) {
@@ -471,6 +529,11 @@ function settingsNextAiHasSelectedModel(values) {
 
 function settingsNextAiReadiness(values, role, verified) {
   const selected = settingsNextAiHasSelectedModel(values);
+  if (values.provider === 'anthropic-claude-cli') {
+    return settingsNextAiState.claude.connected && selected
+      ? { readiness: '계정 연결됨', status: '계정 연결됨', tone: 'success' }
+      : { readiness: 'Claude 연결 필요', status: '연결 필요', tone: 'warning' };
+  }
   if (values.provider === 'google-antigravity') {
     return settingsNextAiState.antigravity.connected && selected
       ? { readiness: '계정 연결됨', status: '계정 연결됨', tone: 'success' }
@@ -526,7 +589,7 @@ async function settingsNextAiSubmit(role, event) {
   settingsNextAiSetFeedback(role, '');
   try {
     await settingsNextPersistAiRoleValues(role, values);
-    if (selected.provider === 'google-antigravity') {
+    if (['google-antigravity', 'anthropic-claude-cli'].includes(selected.provider)) {
       settingsNextAiState.verification[role] = null;
       settingsNextAiSetFeedback(role, '모델 선택을 저장했습니다.', 'success');
       settingsNextClearScopeDirty(`ai-${role}`);
@@ -571,6 +634,7 @@ function loadSettingsNextAi(data = {}) {
   settingsNextAiState.presets = data?.aiPresets || settingsNextAiState.presets;
   settingsNextAiState.profiles = data?.aiProviderProfiles || settingsNextAiState.profiles;
   settingsNextAiState.codex = data?.codex || settingsNextAiState.codex;
+  settingsNextAiState.claude = data?.claude || settingsNextAiState.claude;
   settingsNextAiState.antigravity = data?.antigravity || settingsNextAiState.antigravity;
   const serverVerification = data?.verification || {};
   ['text', 'image', 'chat'].forEach((role) => {
@@ -616,6 +680,8 @@ function initSettingsNextAi() {
     root.addEventListener('change', invalidate);
   });
   document.querySelectorAll('[data-settings-next-ai-fields]').forEach((root) => root.addEventListener('click', (event) => {
+    const claudeButton = event.target.closest('[data-claude-action]');
+    if (claudeButton) void settingsNextAiClaudeAction(claudeButton.dataset.claudeAction, claudeButton);
     const antigravityButton = event.target.closest('[data-antigravity-action]');
     if (antigravityButton) void settingsNextAiAntigravityAction(antigravityButton.dataset.antigravityAction, antigravityButton);
     const button = event.target.closest('[data-codex-action]');

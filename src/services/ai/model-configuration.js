@@ -73,7 +73,8 @@ function createModelConfigurationService(metadata = {}) {
         const legacyApiKey = trimString(options.legacyApiKey);
         const provider = normalizeProvider(raw.provider || fallbackPreset?.provider || 'google');
         const code = trimString(raw.code || raw.name || fallbackPreset?.code);
-        const exactPreset = findPresetByCode(presets, code, provider) || findPresetByCode(presets, code);
+        const exactPreset = findPresetByCode(presets, code, provider)
+            || (['openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(provider) ? null : findPresetByCode(presets, code));
         const isDirect = provider === 'direct';
 
         if (!isDirect) {
@@ -136,7 +137,7 @@ function createModelConfigurationService(metadata = {}) {
         if (provider !== 'direct') {
             const code = trimString(fields[`${prefix}_PRESET_CODE`] || fallbackPreset?.code);
             const preset = findPresetByCode(presetList, code, provider)
-                || (['openai-codex', 'google-antigravity'].includes(provider) ? null : findPresetByCode(presetList, code));
+                || (['openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(provider) ? null : findPresetByCode(presetList, code));
             return normalizeModelSelection({
                 name: preset?.name || trimString(fields[`${prefix}_NAME`]),
                 code: preset?.code || code,
@@ -212,8 +213,8 @@ function createModelConfigurationService(metadata = {}) {
         const catalog = presets || getAiModelCatalog();
         const allPresets = [...catalog.text, ...catalog.image];
         const knownPreset = findPresetByCode(allPresets, code, provider)
-            || (['openai-codex', 'google-antigravity'].includes(provider) ? null : findModelDefinition('text', provider, code))
-            || (['openai-codex', 'google-antigravity'].includes(provider) ? null : findModelDefinition('image', provider, code));
+            || (['openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(provider) ? null : findModelDefinition('text', provider, code))
+            || (['openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(provider) ? null : findModelDefinition('image', provider, code));
         if (knownPreset) {
             return {
                 provider: knownPreset.provider,
@@ -243,6 +244,7 @@ function createModelConfigurationService(metadata = {}) {
             'direct',
             'openai-codex',
             'google-antigravity',
+            ...(kind === 'text' ? ['anthropic-claude-cli'] : []),
             ...(Array.isArray(catalog.providers?.[kind])
                 ? catalog.providers[kind].map((item) => normalizeProvider(item?.id))
                 : []),

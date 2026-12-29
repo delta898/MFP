@@ -553,3 +553,16 @@ test('mismatched and unsupported provider profile entries are ignored', () => {
 
     assert.deepEqual(profiles.text, {});
 });
+
+test('Claude CLI selections retain their provider when a catalog model shares the alias', () => {
+    const catalog = {
+        text: [{ provider: 'anthropic', code: 'sonnet', name: 'API Sonnet', transport: 'anthropic_openai_compat' }],
+        image: [], providers: { text: [], image: [] }
+    };
+    const selection = buildModelSelectionFromFields('text', {
+        TEXT_MODEL_PROVIDER: 'anthropic-claude-cli', TEXT_MODEL_PRESET_CODE: 'sonnet'
+    }, catalog);
+    assert.equal(selection.provider, 'anthropic-claude-cli');
+    assert.equal(selection.transport, 'claude_cli');
+    assert.equal(toStoredModelSelection(selection, catalog).provider, 'anthropic-claude-cli');
+});

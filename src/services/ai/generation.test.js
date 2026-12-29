@@ -214,3 +214,20 @@ test('AI service logs safe provider error diagnostics without logging the reques
     assert.match(logs[0], /providerRequestId=anthropic-req-123/);
     assert.equal(logs[0].includes(prompt), false);
 });
+
+test('configured Claude CLI models resolve for text only', async () => {
+    let request;
+    const service = createAiGenerationService({
+        gateway: {
+            describeSupport: () => ({ routes: [] }),
+            async generateText(input) { request = input; return { content: 'ok' }; },
+            async generateImage() { throw new Error('unexpected'); }
+        },
+        getModelCatalog: () => ({ text: [], image: [] }),
+        getConfiguredModels: (kind) => kind === 'text'
+            ? [{ provider: 'anthropic-claude-cli', code: 'sonnet', transport: 'claude_cli' }] : []
+    });
+    await service.generateText({ modelSelection: { provider: 'anthropic-claude-cli', modelId: 'sonnet' }, prompt: 'hello' });
+    assert.equal(request.model.transport, 'claude_cli');
+    assert.deepEqual(service.getSupportedModels('image'), []);
+});

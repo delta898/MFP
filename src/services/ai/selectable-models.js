@@ -1,7 +1,7 @@
 'use strict';
 
 function createSelectableAiModelsService(deps = {}) {
-    const { CONFIG = {}, modelConfiguration, connectionVerification, codexRuntime, antigravityRuntime } = deps;
+    const { CONFIG = {}, modelConfiguration, connectionVerification, codexRuntime, antigravityRuntime, claudeRuntime } = deps;
 
     async function listModels(kind = 'text', options = {}) {
         const scope = kind === 'image' ? 'image' : 'text';
@@ -22,7 +22,7 @@ function createSelectableAiModelsService(deps = {}) {
         for (const stored of Object.values(profileMap[scope] || {})) {
             const provider = String(stored?.provider || '').trim().toLowerCase();
             const code = String(stored?.code || '').trim();
-            if (!provider || !code || ['openai-codex', 'google-antigravity'].includes(provider)) continue;
+            if (!provider || !code || ['openai-codex', 'google-antigravity', 'anthropic-claude-cli'].includes(provider)) continue;
             const activeMatch = current?.provider === provider && current?.code === code;
             const profile = {
                 ...stored,
@@ -66,6 +66,9 @@ function createSelectableAiModelsService(deps = {}) {
             }
         }
 
+        if (claudeRuntime && scope === 'text') {
+            try { result.push(...await claudeRuntime.getModels()); } catch (_) { }
+        }
         if (antigravityRuntime) {
             try {
                 const models = await antigravityRuntime.getModels(false, scope);

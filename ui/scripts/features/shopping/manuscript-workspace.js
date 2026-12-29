@@ -120,10 +120,10 @@ function initShoppingTextModelSelection() {
     options = (Array.isArray(data?.text?.options) ? data.text.options : []).filter((item) => item?.provider && item?.code);
     defaultSelection = data?.text?.default;
     const providers = [...new Set(options.map((item) => item.provider))];
-    provider.replaceChildren(...providers.map((id) => {
-      const label = blogNextAiProviderLabel(options.find((item) => item.provider === id)) || id;
-      return new Option(label, id);
-    }));
+    provider.replaceChildren();
+    appendAiProviderOptionGroups(provider, providers.map((id) => ({
+      id, name: blogNextAiProviderLabel(options.find((item) => item.provider === id))
+    })));
     if (!providers.length) provider.add(new Option('연결된 공급자 없음', ''));
     provider.value = providers.includes(defaultSelection?.provider) ? defaultSelection.provider : (providers[0] || '');
     provider.disabled = !providers.length;

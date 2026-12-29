@@ -126,7 +126,7 @@ async function loadCardNewsImageModels() {
     const defaultProvider = providers.find((item) => item.provider === result?.default?.provider);
     controls.forEach(({ provider: providerSelect }) => {
       providerSelect.replaceChildren(new Option(`기본 설정 · ${defaultProvider?.name || result?.default?.provider || '이미지 모델'}`, ''));
-      providers.forEach((item) => providerSelect.add(new Option(item.name, item.provider)));
+      appendAiProviderOptionGroups(providerSelect, providers.map((item) => ({ id: item.provider, name: item.name })));
     });
     if (saved && providers.some((item) => item.provider === saved.provider)) {
       controls.forEach(({ provider }) => { provider.value = saved.provider; });

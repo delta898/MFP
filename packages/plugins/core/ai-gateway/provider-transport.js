@@ -120,6 +120,16 @@ function createProviderTransport(options = {}) {
     if (typeof fetchImpl !== 'function') throw new TypeError('AI transport requires fetch().');
     const maxDownloadBytes = Number.isInteger(options.maxDownloadBytes) ? options.maxDownloadBytes : 10 * 1024 * 1024;
 
+    async function generateClaude(input = {}) {
+        if (typeof options.runClaude !== 'function') throw Object.assign(new Error('Claude CLI runtime is unavailable.'), { code: 'CLAUDE_CLI_NOT_FOUND' });
+        return options.runClaude(input);
+    }
+
+    async function verifyClaude(input = {}) {
+        if (typeof options.verifyClaude !== 'function') throw Object.assign(new Error('Claude CLI runtime is unavailable.'), { code: 'CLAUDE_CLI_NOT_FOUND' });
+        return options.verifyClaude(input);
+    }
+
     async function generateAntigravity(input = {}) {
         if (typeof options.runAntigravity !== 'function') throw Object.assign(new Error('Antigravity CLI runtime is unavailable.'), { code: 'ANTIGRAVITY_CLI_NOT_FOUND' });
         return options.runAntigravity(input);
@@ -276,7 +286,7 @@ function createProviderTransport(options = {}) {
         return { bytes, mimeType };
     }
 
-    return Object.freeze({ request, inspectModel, downloadUrl, generateCodex, verifyCodex, generateAntigravity, verifyAntigravity });
+    return Object.freeze({ request, inspectModel, downloadUrl, generateCodex, verifyCodex, generateAntigravity, verifyAntigravity, generateClaude, verifyClaude });
 }
 
 async function readBoundedImageBody(response, maxBytes) {

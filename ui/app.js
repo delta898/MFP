@@ -10,6 +10,7 @@
 // @include scripts/foundation/notifications.js
 // @include scripts/foundation/api-client.js
 // @include scripts/foundation/presentation.js
+// @include scripts/shared/ai-provider-options.js
 // @include scripts/shared/form-values.js
 // @include scripts/shared/google-sheet-url.js
 // @include scripts/foundation/tab-navigation.js

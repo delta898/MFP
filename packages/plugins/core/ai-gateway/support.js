@@ -8,6 +8,7 @@ const GEMINI_IMAGE_ASPECT_RATIOS = Object.freeze([
 const ROUTES = Object.freeze([
     { kind: 'text', provider: 'google', transport: 'gemini_generate_content', jsonMode: true },
     { kind: 'text', provider: 'openai', transport: 'openai_chat_completions', jsonMode: true },
+    { kind: 'text', provider: 'anthropic-claude-cli', transport: 'claude_cli', jsonMode: false },
     { kind: 'text', provider: 'google-antigravity', transport: 'antigravity_cli', jsonMode: false },
     { kind: 'text', provider: 'openai-codex', transport: 'codex_cli', jsonMode: false },
     { kind: 'text', provider: 'direct', transport: 'openai_chat_completions', jsonMode: false },
