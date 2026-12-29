@@ -389,6 +389,8 @@ function buildKieImageRequest(modelId, prompt, options = {}) {
         Object.assign(input, { size, output_format: 'png' });
     } else if (modelId === 'kling-4-0/image') {
         Object.assign(input, { resolution: size.toLowerCase() });
+    } else if (modelId === 'muse/image-2-0') {
+        Object.assign(input, { resolution: size === '2K' ? '2K' : '1K', output_format: 'png' });
     } else if (modelId === 'minimax-h3/text-to-image') {
         Object.assign(input, { resolution: size, output_format: 'png' });
     } else if (modelId === 'gpt-image-2-6/economy-text-to-image') {

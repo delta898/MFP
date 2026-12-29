@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createProviderTransport, isAllowedRoute, isPrivateAddress, parseResponseEventStream, sanitizeProviderDiagnostic } = require('./provider-transport');
-const { buildTextRequest } = require('./provider-adapters');
+const { buildTextRequest, buildKieImageRequest } = require('./provider-adapters');
 
 test('Gemini 4 thinking levels are sent through generationConfig', () => {
     const request = buildTextRequest(
@@ -313,4 +313,12 @@ test('Gateway transport returns bounded provider diagnostics with keys and echoe
     assert.equal(JSON.stringify(result.providerError).includes('secret-key-value'), false);
     const keyOnlyDiagnostic = sanitizeProviderDiagnostic('Invalid credential secret-key-value was rejected.', { apiKey: 'secret-key-value' });
     assert.equal(keyOnlyDiagnostic, 'Invalid credential [redacted] was rejected.');
+});
+
+test('Muse Image sends supported resolution and format fields', () => {
+    assert.deepEqual(buildKieImageRequest('muse/image-2-0', 'poster', { aspectRatio: '3:4', size: '2K' }), {
+        model: 'muse/image-2-0',
+        input: { prompt: 'poster', aspect_ratio: '3:4', resolution: '2K', output_format: 'png' }
+    });
+    assert.equal(buildKieImageRequest('muse/image-2-0', 'poster', { size: '4K' }).input.resolution, '1K');
 });
