@@ -307,6 +307,36 @@ function createCardNewsService(deps = {}) {
             transport: String(model.transport || '').trim()
         };
     }
+    async function listTextModels() {
+        const current = CONFIG.TEXT_MODEL_CONFIG || {};
+        const models = await selectableAiModels?.listModels?.('text', { expandProviderCatalog: true }) || [];
+        const providers = getAiModelCatalog().providers?.text || [];
+        return {
+            default: { provider: String(current.provider || ''), code: String(current.code || ''), name: String(current.name || current.code || '') },
+            options: models.map((model) => ({
+                provider: String(model.provider || ''),
+                code: String(model.code || ''),
+                name: String(model.name || model.code || ''),
+                provider_name: model.provider === 'openai-codex' ? 'OpenAI (Codex)' : providers.find((item) => item.id === model.provider)?.name || model.provider
+            }))
+        };
+    }
+
+    async function resolveTextModelSelection(selection) {
+        if (selection == null) {
+            if (!isConfiguredAiModel(CONFIG.TEXT_MODEL_CONFIG)) {
+                throw createApiError('CARD_NEWS_TEXT_MODEL_REQUIRED', '설정에서 글쓰기 AI를 먼저 연결해 주세요.');
+            }
+            return null;
+        }
+        const provider = String(selection.provider || '').trim().toLowerCase();
+        const code = String(selection.code || '').trim();
+        const { options } = await listTextModels();
+        if (!provider || !code || !options.some((model) => model.provider === provider && model.code === code)) {
+            throw createApiError('CARD_NEWS_TEXT_MODEL_UNAVAILABLE', '선택한 글쓰기 모델을 사용할 수 없습니다. 연결 상태를 확인해 주세요.');
+        }
+        return { provider, code };
+    }
     const generationService = deps.generationService || null;
     const publishingService = deps.publishingService || (
         generationService
@@ -476,9 +506,7 @@ function createCardNewsService(deps = {}) {
         if (!generationService) {
             throw createApiError('CARD_NEWS_GENERATION_UNAVAILABLE', '카드뉴스 생성 기능이 준비되지 않았습니다.', 500);
         }
-        if (!isConfiguredAiModel(CONFIG.TEXT_MODEL_CONFIG)) {
-            throw createApiError('CARD_NEWS_TEXT_MODEL_REQUIRED', '설정에서 글쓰기 AI를 먼저 연결해 주세요.');
-        }
+        const textModelConfig = await resolveTextModelSelection(input.text_model_selection);
         const imageModelConfig = normalizeImageMode(input.image_mode) === 'generate'
             ? await resolveImageModelSelection(input.image_model_selection)
             : {};
@@ -499,6 +527,7 @@ function createCardNewsService(deps = {}) {
             const generated = await generationService.generate({
                 ...input,
                 imageModelConfig,
+                textModelConfig,
                 project_id: project.id,
                 source_snapshot: project.source_snapshot
             });
@@ -517,9 +546,7 @@ function createCardNewsService(deps = {}) {
         if (!generationService?.generate) {
             throw createApiError('CARD_NEWS_GENERATION_UNAVAILABLE', '카드뉴스 생성 기능이 준비되지 않았습니다.', 500);
         }
-        if (!isConfiguredAiModel(CONFIG.TEXT_MODEL_CONFIG)) {
-            throw createApiError('CARD_NEWS_TEXT_MODEL_REQUIRED', '설정에서 글쓰기 AI를 먼저 연결해 주세요.');
-        }
+        await resolveTextModelSelection(input.text_model_selection);
         const imageModelConfig = normalizeImageMode(input.image_mode) === 'generate'
             ? await resolveImageModelSelection(input.image_model_selection)
             : {};
@@ -719,6 +746,7 @@ function createCardNewsService(deps = {}) {
     }
 
     return {
+        listTextModels,
         async listImageModels() {
             const globalModel = CONFIG.IMAGE_MODEL_CONFIG || {};
             return {

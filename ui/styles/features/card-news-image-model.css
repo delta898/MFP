@@ -215,3 +215,39 @@
   .card-news-generation-buttons,
   .card-news-result-button-group { justify-content: flex-end; }
 }
+
+.card-news-image-model-slot {
+  flex-wrap: wrap;
+  gap: var(--ui-space-3);
+  align-items: flex-start;
+}
+
+/* Keep both model selectors on one line when the action row has room. */
+.card-news-generation-actions {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.card-news-result-actions {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.card-news-image-model-slot {
+  flex-wrap: nowrap;
+}
+
+.card-news-image-model-slot > .card-news-image-model-control {
+  flex: 0 1 360px;
+  width: auto;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .card-news-generation-actions,
+  .card-news-result-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-news-image-model-slot {
+    flex-wrap: wrap;
+  }
+}

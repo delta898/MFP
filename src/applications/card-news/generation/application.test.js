@@ -70,6 +70,31 @@ test('Card News uses the shared AI service with safe model identities and persis
     }
 });
 
+test('Card News uses the selected text model for composition', async () => {
+    const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'card-news-text-selection-'));
+    let selection;
+    const app = createCardNewsGenerationApplication({
+        workspaceDir,
+        getTextModel: () => ({ provider: 'google', code: 'default' }),
+        aiGeneration: {
+            async generateText(request) { selection = request.modelSelection; return { content: createPlan() }; },
+            async generateImage() { throw new Error('Unexpected image generation'); }
+        },
+        parseStructuredJsonResponse: JSON.parse
+    });
+    try {
+        await app.generate({
+            source_snapshot: { title: '원문', text: '내용' },
+            settings: { slide_count: 3 },
+            image_mode: 'prompt_only',
+            textModelConfig: { provider: 'openai', code: 'selected', api_key: 'must-not-cross' }
+        });
+        assert.deepEqual(selection, { provider: 'openai', modelId: 'selected' });
+    } finally {
+        fs.rmSync(workspaceDir, { recursive: true, force: true });
+    }
+});
+
 test('Card News sends an unlisted image ratio to the provider and returns its runtime rejection', async () => {
     const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'card-news-ai-capability-'));
     let textCalls = 0;

@@ -7,6 +7,14 @@ function createCardNewsController(deps = {}) {
         .replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
 
     return {
+        async textModels({ requestId, method, res }) {
+            if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
+            try {
+                return sendSuccess(res, requestId, await service.listTextModels());
+            } catch (error) {
+                return toErrorResponse(res, requestId, 'CARD_NEWS_TEXT_MODELS_FAILED', '텍스트 모델 목록을 불러오지 못했습니다.', error);
+            }
+        },
         async imageModels({ requestId, method, res }) {
             if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
             try {

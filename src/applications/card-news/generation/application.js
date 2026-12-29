@@ -31,7 +31,7 @@ function createCardNewsGenerationApplication(options = {}) {
     const logger = options.logger;
 
     async function generateText(prompt, retries, requestOptions = {}) {
-        const selection = safeModelSelection(getTextModel() || {});
+        const selection = safeModelSelection(requestOptions.modelConfig || getTextModel() || {});
         if (!selection) throw Object.assign(new Error('카드뉴스 글쓰기 모델을 선택해 주세요.'), { code: 'CARD_NEWS_TEXT_MODEL_REQUIRED' });
         const startedAt = Date.now();
         const model = aiGeneration.getSupportedModels?.('text')?.find((item) => item.provider === selection.provider && item.code === selection.modelId)

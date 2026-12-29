@@ -3,6 +3,7 @@ function createCardNewsRouteHandler(deps = {}) {
 
     return async function tryHandleCardNewsRoute(ctx = {}) {
         const handlers = {
+            '/api/v1/card-news/text-models': controller.textModels,
             '/api/v1/card-news/image-models': controller.imageModels,
             '/api/v1/card-news/sources': controller.sources,
             '/api/v1/card-news/managed': controller.managed,

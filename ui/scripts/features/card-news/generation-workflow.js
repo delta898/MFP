@@ -620,6 +620,7 @@ async function generateCardNews(options = {}) {
       source_snapshot: cardNewsViewState.preview,
       image_mode: 'prompt_only',
       settings,
+      text_model_selection: getCardNewsTextModelSelection(),
       image_model_selection: getCardNewsImageModelSelection()
     };
     let generation = await monitorCardNewsCompositionGeneration(payload, imageMode);

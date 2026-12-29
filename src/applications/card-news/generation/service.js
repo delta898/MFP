@@ -291,6 +291,7 @@ function createCardNewsGenerationService(options = {}) {
                 buildCardPlanPrompt(snapshot, settings, variation),
                 2,
                 {
+                    modelConfig: input.textModelConfig || undefined,
                     usageLabel: '카드뉴스 구성 AI',
                     maxTokens: cardPlanMaxTokens(settings.slide_count),
                     temperature: 0.8,

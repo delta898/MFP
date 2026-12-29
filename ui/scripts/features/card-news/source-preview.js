@@ -356,6 +356,10 @@ function updateCardNewsGenerationAvailability() {
 }
 
 function setCardNewsResultControlsDisabled(disabled) {
+  document.querySelectorAll('[data-card-news-text-provider], [data-card-news-text-model]').forEach((control) => {
+    control.disabled = disabled;
+  });
+  if (!disabled && cardNewsTextModelOptions) renderCardNewsTextModelControls();
   document.querySelectorAll('#card-news-regenerate, #card-news-bulk-image-action, #card-news-publish-open, [data-card-news-image-action], [data-card-news-local-picker], [data-card-news-local-image]').forEach((control) => {
     control.disabled = disabled;
   });
@@ -509,7 +513,7 @@ function setCardNewsGenerating(generating, imageMode = 'generate') {
   document.querySelectorAll('#card-news-generation-panel select, #card-news-generation-panel textarea, #card-news-generation-panel input').forEach((control) => {
     control.disabled = generating;
   });
-  document.querySelectorAll('[data-card-news-image-model-select], [data-card-news-image-provider-select]').forEach((control) => {
+  document.querySelectorAll('[data-card-news-image-model-select], [data-card-news-image-provider-select], [data-card-news-text-provider], [data-card-news-text-model]').forEach((control) => {
     control.disabled = generating;
   });
   compose?.classList.toggle('is-loading', generating && imageMode === 'prompt_only');
@@ -843,6 +847,7 @@ function bindCardNewsView() {
 function initCardNewsView() {
   void loadCardNewsSignaturePolicy({ notifyOnChange: true });
   void loadCardNewsImageModels();
+  void loadCardNewsTextModels();
   if (!cardNewsViewState.initialized) {
     cardNewsViewState.initialized = true;
     restoreCardNewsGenerationSettings();

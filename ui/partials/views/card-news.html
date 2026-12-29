@@ -199,9 +199,17 @@
           </div>
           <div class="card-news-generation-actions">
             <div id="card-news-generation-image-model-slot" class="card-news-image-model-slot">
+              <details class="card-news-image-model-control" data-card-news-text-model-control>
+                <summary><span>Text Model</span><strong data-card-news-text-summary>모델 불러오는 중…</strong></summary>
+                <div class="card-news-image-model-fields">
+                  <label><span>공급자</span><span class="ui-select-shell"><select data-card-news-text-provider aria-label="Text Model 공급자" disabled><option value="">불러오는 중…</option></select></span></label>
+                  <label><span>모델</span><span class="ui-select-shell"><select data-card-news-text-model aria-label="Text Model 모델" disabled><option value="">불러오는 중…</option></select></span></label>
+                  <small data-card-news-text-note>카드 구성 생성에 적용됩니다.</small>
+                </div>
+              </details>
               <details id="card-news-image-model-control" class="card-news-image-model-control" data-card-news-image-model-control>
                 <summary>
-                  <span>이미지 모델</span>
+                  <span>Image Model</span>
                   <strong id="card-news-image-model-summary" data-card-news-image-model-summary>기본 설정</strong>
                 </summary>
                 <div class="card-news-image-model-fields">

@@ -88,6 +88,7 @@
 // @include scripts/features/blog/runner.js
 // @include scripts/features/blog/writing-intent.js
 // @include scripts/features/card-news/image-model-selection.js
+// @include scripts/features/card-news/text-model-selection.js
 // @include scripts/features/card-news/source-preview.js
 // @include scripts/features/card-news/signature-requests.js
 // @include scripts/features/card-news/generation-workflow.js
