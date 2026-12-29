@@ -39,29 +39,29 @@ test('Naver connection settings reject over-limit active accounts and preserve c
     assert.equal(getDocument().platforms.naver.connections, undefined);
 });
 
-test('Naver downgrade preserves active connections, blocks additions, and allows incremental deactivation', async () => {
+test('Naver downgrade pauses excess connections without changing saved records', async () => {
     const { app, getDocument } = createHarness({ limit: 1, document: { platforms: { naver: { connections: [
-        { id: 'naver-one', provider: 'naver', userId: 'one', blogId: 'one', active: true },
-        { id: 'naver-two', provider: 'naver', userId: 'two', blogId: 'two', active: true },
-        { id: 'naver-three', provider: 'naver', userId: 'three', blogId: 'three', active: true }
+        { id: 'naver-two', userId: 'two', blogId: 'two', active: true },
+        { id: 'naver-one', userId: 'one', blogId: 'one', active: true }
     ], default_connection_id: 'naver-one' } } } });
-    await assert.rejects(app.saveNaverConnectionSettings({ defaultConnectionId: 'naver-one', connections: [
-        { id: 'naver-one', active: true }, { id: 'naver-two', active: true }, { id: 'naver-three', active: true },
-        { id: 'naver-four', userId: 'four', blogId: 'four', active: true }
+    const result = await app.getNaverConnectionSettings();
+    assert.deepEqual(result.connections.map(({ id, active }) => [id, active]), [['naver-two', false], ['naver-one', true]]);
+    assert.equal(result.connections[0].limitPaused, true);
+    assert.equal(getDocument().platforms.naver.connections[0].active, true);
+    await assert.rejects(app.saveNaverConnectionSettings({ connections: [
+        { id: 'naver-one', active: true }, { id: 'naver-two', active: true }
     ] }), { code: 'NAVER_CONNECTION_LIMIT_EXCEEDED' });
-    assert.equal(getDocument().platforms.naver.connections.length, 3);
-    await assert.rejects(app.saveNaverConnectionSettings({ defaultConnectionId: 'naver-one', connections: [
-        { id: 'naver-one', active: true }, { id: 'naver-two', active: false }, { id: 'naver-three', active: true },
-        { id: 'naver-paused', userId: 'paused', blogId: 'paused', active: true }
-    ] }), { code: 'NAVER_CONNECTION_LIMIT_EXCEEDED' });
-    const result = await app.saveNaverConnectionSettings({ defaultConnectionId: 'naver-one', connections: [
-        { id: 'naver-one', active: true }, { id: 'naver-two', active: false }, { id: 'naver-three', active: true }
-    ] });
-    assert.equal(result.connections.filter((connection) => connection.active).length, 2);
-    const resolved = await app.saveNaverConnectionSettings({ defaultConnectionId: 'naver-one', connections: [
-        { id: 'naver-one', active: true }, { id: 'naver-two', active: false }, { id: 'naver-three', active: false }
-    ] });
-    assert.equal(resolved.connections.filter((connection) => connection.active).length, 1);
+});
+
+test('Saving a downgraded catalog preserves automatically paused preferences', async () => {
+    const { app, getDocument } = createHarness({ limit: 1, document: { platforms: { naver: { connections: [
+        { id: 'naver-one', userId: 'one', blogId: 'one', active: true },
+        { id: 'naver-two', userId: 'two', blogId: 'two', active: true }
+    ], default_connection_id: 'naver-one' } } } });
+    const settings = await app.getNaverConnectionSettings();
+    const saved = await app.saveNaverConnectionSettings(settings);
+    assert.equal(saved.connections[1].limitPaused, true);
+    assert.equal(getDocument().platforms.naver.connections[1].active, true);
 });
 
 test('Naver connection settings retain paused records and sync the default legacy projection', async () => {
@@ -163,27 +163,15 @@ test('WordPress connection save validates limits and preserves site identity whi
     assert.equal(result.connections[0].label, 'Renamed');
 });
 
-test('WordPress downgrade preserves active connections, blocks additions, and permits deactivation until within limit', async () => {
+test('WordPress downgrade pauses excess connections without deleting credentials', async () => {
     const { app, getDocument } = createWordPressHarness({ limit: 1, document: { platforms: { wordpress: { connections: [
-        { id: 'wordpress-one', provider: 'wordpress', siteUrl: 'https://one.example', userId: 'one', label: 'one', active: true, app_password: 'one-secret' },
-        { id: 'wordpress-two', provider: 'wordpress', siteUrl: 'https://two.example', userId: 'two', label: 'two', active: true, app_password: 'two-secret' },
-        { id: 'wordpress-three', provider: 'wordpress', siteUrl: 'https://three.example', userId: 'three', label: 'three', active: true, app_password: 'three-secret' }
-    ], default_connection_id: 'wordpress-one' } } } });
-    await assert.rejects(app.saveWordPressConnectionSettings({ defaultConnectionId: 'wordpress-one', connections: [
-        { id: 'wordpress-one', active: true }, { id: 'wordpress-two', active: true }, { id: 'wordpress-three', active: true },
-        { id: 'wordpress-four', siteUrl: 'https://four.example', userId: 'four', appPassword: 'four-secret', active: true }
+        { id: 'wordpress-one', siteUrl: 'https://one.example', userId: 'one', active: true, app_password: 'one-secret' },
+        { id: 'wordpress-two', siteUrl: 'https://two.example', userId: 'two', active: true, app_password: 'two-secret' }
+    ], default_connection_id: 'wordpress-two' } } } });
+    const result = await app.getWordPressConnectionSettings();
+    assert.deepEqual(result.connections.map(({ id, active }) => [id, active]), [['wordpress-one', false], ['wordpress-two', true]]);
+    assert.equal(getDocument().platforms.wordpress.connections[0].app_password, 'one-secret');
+    await assert.rejects(app.saveWordPressConnectionSettings({ connections: [
+        { id: 'wordpress-one', active: true }, { id: 'wordpress-two', active: true }
     ] }), { code: 'WORDPRESS_CONNECTION_LIMIT_EXCEEDED' });
-    assert.equal(getDocument().platforms.wordpress.connections.length, 3);
-    await assert.rejects(app.saveWordPressConnectionSettings({ defaultConnectionId: 'wordpress-one', connections: [
-        { id: 'wordpress-one', active: true }, { id: 'wordpress-two', active: false }, { id: 'wordpress-three', active: true },
-        { id: 'wordpress-paused', siteUrl: 'https://paused.example', userId: 'paused', appPassword: 'paused-secret', active: true }
-    ] }), { code: 'WORDPRESS_CONNECTION_LIMIT_EXCEEDED' });
-    const result = await app.saveWordPressConnectionSettings({ defaultConnectionId: 'wordpress-one', connections: [
-        { id: 'wordpress-one', active: true }, { id: 'wordpress-two', active: false }, { id: 'wordpress-three', active: true }
-    ] });
-    assert.equal(result.connections.filter((connection) => connection.active).length, 2);
-    const resolved = await app.saveWordPressConnectionSettings({ defaultConnectionId: 'wordpress-one', connections: [
-        { id: 'wordpress-one', active: true }, { id: 'wordpress-two', active: false }, { id: 'wordpress-three', active: false }
-    ] });
-    assert.equal(resolved.connections.filter((connection) => connection.active).length, 1);
 });

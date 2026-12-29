@@ -1,3 +1,4 @@
+const { getPublishingConnectionLimit } = require('../../../services/licensing/publishing-connection-limits');
 function createApiError(status, code, message) {
     const err = new Error(message || '요청 처리 중 오류가 발생했습니다.');
     err.status = Number.isInteger(status) ? status : 400;
@@ -281,18 +282,8 @@ function createSettingsService(deps = {}) {
         config: CONFIG || {},
         configRepository: settingsConfigRepository,
         buildMajorSettings,
-        async getNaverConnectionLimit() {
-            if (!License?.checkLicenseStatus) return 1;
-            const status = await License.checkLicenseStatus({ quiet: true });
-            const limit = Number(status?.publishingConnectionLimits?.naver_blog);
-            return Number.isInteger(limit) && limit > 0 ? limit : 1;
-        },
-        async getWordPressConnectionLimit() {
-            if (!License?.checkLicenseStatus) return 1;
-            const status = await License.checkLicenseStatus({ quiet: true });
-            const limit = Number(status?.publishingConnectionLimits?.wordpress_site);
-            return Number.isInteger(limit) && limit > 0 ? limit : 1;
-        },
+        getNaverConnectionLimit: () => getPublishingConnectionLimit(License, 'naver_blog'),
+        getWordPressConnectionLimit: () => getPublishingConnectionLimit(License, 'wordpress_site'),
         getWordPressVerification: (credentials) => connectionVerification?.getWordPressVerification?.(credentials) || null
     });
 

@@ -1,5 +1,6 @@
 'use strict';
 
+const { applyPublishingConnectionLimit } = require('../../../services/licensing/publishing-connection-limits');
 const { randomUUID } = require('node:crypto');
 const { normalizeConnectionCatalog, createLegacyNaverConnection, createLegacyWordPressConnection, normalizeConnectionId } = require('../../../services/publishing-connections/connection-catalog');
 
@@ -87,6 +88,17 @@ function applyCoreConnectionSettings(structuredConfig = {}, normalized = {}) {
 function createSettingsCoreConnectionsApplication(deps = {}) {
     const { config = {}, configRepository, buildMajorSettings, getNaverConnectionLimit = () => 1, getWordPressConnectionLimit = () => 1, getWordPressVerification = () => null } = deps;
 
+    function normalizeLimit(value) {
+        return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+    }
+
+    function preserveLimitPausedPreferences(connections, existingCatalog, limit) {
+        const paused = new Set(applyPublishingConnectionLimit(existingCatalog, limit).connections
+            .filter((connection) => connection.limitPaused).map((connection) => connection.id));
+        return connections.map((connection) => paused.has(connection.id) && !connection.active
+            ? { ...connection, active: true } : connection);
+    }
+
     function readNaverConnectionCatalog(document = {}) {
         const naver = document.platforms?.naver || {};
         const configured = normalizeConnectionCatalog({
@@ -104,11 +116,12 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
     async function getNaverConnectionSettings() {
         const { document } = configRepository.read();
         const catalog = readNaverConnectionCatalog(document);
-        return { ...catalog, connectionLimit: Math.max(1, Number(await getNaverConnectionLimit()) || 1) };
+        const connectionLimit = normalizeLimit(await getNaverConnectionLimit());
+        return { ...applyPublishingConnectionLimit(catalog, connectionLimit), connectionLimit };
     }
 
     async function saveNaverConnectionSettings(requestBody = {}) {
-        const connectionLimit = Math.max(1, Number(await getNaverConnectionLimit()) || 1);
+        const connectionLimit = normalizeLimit(await getNaverConnectionLimit());
         const existingRead = configRepository.read();
         const existingCatalog = readNaverConnectionCatalog(existingRead.document);
         const submitted = Array.isArray(requestBody.connections) ? requestBody.connections : [];
@@ -129,15 +142,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
                 legacy: existing?.legacy === true, createdAt: existing?.createdAt || new Date().toISOString() };
         });
         const activeCount = connections.filter((connection) => connection.active).length;
-        const existingActiveCount = existingCatalog.connections.filter((connection) => connection.active).length;
-        const addedConnection = connections.some((connection) => !existingCatalog.connections.some((existing) => existing.id === connection.id));
-        const activatedConnection = connections.some((connection) => connection.active
-            && existingCatalog.connections.some((existing) => existing.id === connection.id && !existing.active));
-        const resolvingDowngradeOverage = existingActiveCount > connectionLimit
-            && !addedConnection
-            && !activatedConnection
-            && activeCount <= existingActiveCount;
-        if (activeCount > connectionLimit && !resolvingDowngradeOverage) {
+        if (activeCount > connectionLimit) {
             throw createSettingsValidationError('NAVER_CONNECTION_LIMIT_EXCEEDED', `현재 플랜에서는 네이버 연결을 ${connectionLimit}개까지 활성화할 수 있습니다.`);
         }
         const defaultConnectionId = String(requestBody.defaultConnectionId || '').trim();
@@ -155,7 +160,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         const { path: writablePath, document } = existingRead;
         document.platforms = document.platforms && typeof document.platforms === 'object' ? document.platforms : {};
         document.platforms.naver = document.platforms.naver && typeof document.platforms.naver === 'object' ? document.platforms.naver : {};
-        document.platforms.naver.connections = normalized.connections;
+        document.platforms.naver.connections = preserveLimitPausedPreferences(normalized.connections, existingCatalog, connectionLimit);
         document.platforms.naver.default_connection_id = normalized.defaultConnectionId;
         const defaultConnection = normalized.connections.find((item) => item.id === normalized.defaultConnectionId);
         document.platforms.naver.user_id = defaultConnection.userId;
@@ -166,7 +171,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         config.CONFIG_READY = true;
         config.CONFIG_SOURCE_TYPE = 'json';
         config.CONFIG_SOURCE_PATH = writablePath;
-        return { ...normalized, connectionLimit };
+        return { ...applyPublishingConnectionLimit({ ...normalized, connections: document.platforms.naver.connections }, connectionLimit), connectionLimit };
     }
 
     function readWordPressConnectionCatalog(document = {}) {
@@ -196,11 +201,12 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
                 verificationMessage: verification.message || (verification.status === 'connected' ? '연동 성공' : '확인 실패')
             } : connection;
         });
-        return { ...catalog, connections, connectionLimit: Math.max(1, Number(await getWordPressConnectionLimit()) || 1) };
+        const connectionLimit = normalizeLimit(await getWordPressConnectionLimit());
+        return { ...applyPublishingConnectionLimit({ ...catalog, connections }, connectionLimit), connectionLimit };
     }
 
     async function saveWordPressConnectionSettings(requestBody = {}) {
-        const connectionLimit = Math.max(1, Number(await getWordPressConnectionLimit()) || 1);
+        const connectionLimit = normalizeLimit(await getWordPressConnectionLimit());
         const existingRead = configRepository.read();
         const existingCatalog = readWordPressConnectionCatalog(existingRead.document);
         const submitted = Array.isArray(requestBody.connections) ? requestBody.connections : [];
@@ -232,15 +238,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
                 isDefault: false, legacy: existing?.legacy === true, createdAt: existing?.createdAt || new Date().toISOString(), appPassword };
         });
         const activeCount = connections.filter((connection) => connection.active).length;
-        const existingActiveCount = existingCatalog.connections.filter((connection) => connection.active).length;
-        const addedConnection = connections.some((connection) => !existingCatalog.connections.some((existing) => existing.id === connection.id));
-        const activatedConnection = connections.some((connection) => connection.active
-            && existingCatalog.connections.some((existing) => existing.id === connection.id && !existing.active));
-        const resolvingDowngradeOverage = existingActiveCount > connectionLimit
-            && !addedConnection
-            && !activatedConnection
-            && activeCount <= existingActiveCount;
-        if (activeCount > connectionLimit && !resolvingDowngradeOverage) {
+        if (activeCount > connectionLimit) {
             throw createSettingsValidationError('WORDPRESS_CONNECTION_LIMIT_EXCEEDED', `현재 플랜에서는 워드프레스 연결을 ${connectionLimit}개까지 활성화할 수 있습니다.`);
         }
         const requestedDefaultId = String(requestBody.defaultConnectionId || '').trim();
@@ -259,7 +257,8 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         const { path: writablePath, document } = existingRead;
         document.platforms = document.platforms && typeof document.platforms === 'object' ? document.platforms : {};
         document.platforms.wordpress = document.platforms.wordpress && typeof document.platforms.wordpress === 'object' ? document.platforms.wordpress : {};
-        document.platforms.wordpress.connections = normalized.connections.map((connection) => ({ ...connection, app_password: secrets.get(connection.id) }));
+        document.platforms.wordpress.connections = preserveLimitPausedPreferences(normalized.connections, existingCatalog, connectionLimit)
+            .map((connection) => ({ ...connection, app_password: secrets.get(connection.id) }));
         document.platforms.wordpress.default_connection_id = normalized.defaultConnectionId;
         const defaultConnection = normalized.connections.find((connection) => connection.id === normalized.defaultConnectionId);
         document.platforms.wordpress.url = defaultConnection.siteUrl;
@@ -274,7 +273,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         config.CONFIG_READY = true;
         config.CONFIG_SOURCE_TYPE = 'json';
         config.CONFIG_SOURCE_PATH = writablePath;
-        return { ...normalized, connectionLimit };
+        return { ...applyPublishingConnectionLimit(normalized, connectionLimit), connectionLimit };
     }
 
     function getSettings() {

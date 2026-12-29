@@ -88,3 +88,4 @@ The goal is to let a user manage multiple publishing destinations without breaki
 - 2026-12-21: Merged the Supabase-backed provider limits stage into this parent branch. The migration is applied to BlogGenius Development; the Naver stage branch still needs to be refreshed from this parent before implementation.
 
 - 2026-12-29: 쇼핑커넥트 글감 작성·수정에 네이버/워드프레스 연결 선택을 적용했다. 선택 ID는 기존 shopping options에 저장하고 대기열 실행 시 해당 연결로 전달한다. 연결 없는 기존 글감은 기존 기본 연결을 사용한다. 로컬 fixture로 연결 선택 및 발행 경로를 검증한다.
+- 플랜 한도 적용 시 기본 연결을 우선 유지하고 나머지는 저장 순서대로 활성화한다. 초과 연결은 설정과 대기 글을 보존하면서 발행을 차단한다. 한도가 다시 늘면 별도로 비활성화하지 않은 연결은 재활성화된다. 한도 확인 실패 시 발행 연결은 모두 일시 중지한다.

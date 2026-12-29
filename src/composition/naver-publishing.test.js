@@ -92,3 +92,15 @@ test('Naver publishing composition resolves requested and default local destinat
     assert.equal(system.resolveNaverTarget().id, 'naver-one');
     assert.equal(system.resolveNaverTarget('naver-two').blogId, 'blog-two');
 });
+
+test('Naver publishing rejects connections paused by the current plan', async () => {
+    const system = createNaverPublishingSystem({
+        CONFIG: { platforms: { naver: { default_connection_id: 'naver-two', connections: [
+            { id: 'naver-one', userId: 'one', blogId: 'one', active: true },
+            { id: 'naver-two', userId: 'two', blogId: 'two', active: true }
+        ] } } },
+        License: { async checkLicenseStatus() { return { success: true, publishingConnectionLimits: { naver_blog: 1, wordpress_site: 1 } }; } }
+    });
+    assert.equal((await system.resolveAuthorizedNaverTarget()).id, 'naver-two');
+    await assert.rejects(system.resolveAuthorizedNaverTarget('naver-one'), { code: 'PUBLISH_CONNECTION_LIMIT_PAUSED' });
+});

@@ -2,6 +2,7 @@
 
 const fsDefault = require('node:fs');
 const path = require('node:path');
+const { applyPublishingConnectionLimit, getPublishingConnectionLimit } = require('../services/licensing/publishing-connection-limits');
 const NaverPublishingDefaults = require('../adapters/naver/publishing-defaults');
 const { normalizeConnectionCatalog, resolveConnection, createLegacyNaverConnection } = require('../services/publishing-connections/connection-catalog');
 const { getDefaultRuntimePaths } = require('../host/configuration/default-runtime-paths');
@@ -36,6 +37,21 @@ function createNaverPublishingSystem(options = {}) {
         }
         return legacy;
     }
+    async function resolveAuthorizedNaverTarget(connectionId = '') {
+        const target = resolveNaverTarget(connectionId);
+        const raw = CONFIG.platforms?.naver || {};
+        const catalog = normalizeConnectionCatalog({
+            connections: Array.isArray(raw.connections) && raw.connections.length ? raw.connections : [target],
+            defaultConnectionId: raw.default_connection_id || target.id
+        });
+        const limit = await getPublishingConnectionLimit(options.License, 'naver_blog');
+        const effective = applyPublishingConnectionLimit(catalog, limit);
+        const connection = effective.connections.find((item) => item.id === target.id);
+        if (!connection?.active) {
+            throw Object.assign(new Error('플랜 한도로 이 네이버 연결이 일시 중지되었습니다. 활성 연결을 선택해 주세요.'), { code: 'PUBLISH_CONNECTION_LIMIT_PAUSED' });
+        }
+        return connection;
+    }
     function resolveNaverAuthPath(target) {
         const legacyPath = String(CONFIG.AUTH_FILE_PATH || defaultRuntimePaths.AUTH_FILE_PATH).trim();
         if (!target?.id || target.legacy) return legacyPath;
@@ -46,8 +62,8 @@ function createNaverPublishingSystem(options = {}) {
     const pluginDependencies = {
         ...dependencies,
         'naver-publisher': {
-            getSettings: suppliedNaverDependencies.getSettings || ((input = {}) => {
-                const target = resolveNaverTarget(input.naverConnectionId);
+            getSettings: suppliedNaverDependencies.getSettings || (async (input = {}) => {
+                const target = await resolveAuthorizedNaverTarget(input.naverConnectionId);
                 const speed = String(CONFIG.TYPING_SPEED || 'NORMAL').trim().toUpperCase();
                 const preset = NaverPublishingDefaults.TYPING_PRESETS[speed] || NaverPublishingDefaults.TYPING_PRESETS.NORMAL;
                 return {
@@ -63,7 +79,7 @@ function createNaverPublishingSystem(options = {}) {
                 };
             }),
             createAuthenticatedNaverSession: suppliedNaverDependencies.createAuthenticatedNaverSession || (async ({ headless, signal, connectionId }) => {
-                const target = resolveNaverTarget(connectionId);
+                const target = await resolveAuthorizedNaverTarget(connectionId);
                 const authPath = resolveNaverAuthPath(target);
                 if (!authPath || !fs.existsSync(authPath)) {
                     const error = new Error('네이버 로그인 세션 파일을 찾을 수 없습니다. 설정에서 다시 로그인해 주세요.');
@@ -140,7 +156,8 @@ function createNaverPublishingSystem(options = {}) {
         corePluginRuntime: runtime,
         pluginHost: runtime.host,
         publisher,
-        resolveNaverTarget
+        resolveNaverTarget,
+        resolveAuthorizedNaverTarget
     });
 }
 

@@ -59,3 +59,30 @@ test('Blog Beta composition wires AI Gateway, WordPress publisher, and Blog Publ
     ]);
     assert.equal(JSON.stringify(composition.aiGenerationSystem.service.getSupportedModels('text')).includes('secret'), false);
 });
+
+test('WordPress credentials are unavailable for connections paused by the current plan', async () => {
+    const registrations = [];
+    let limit = 1;
+    createBlogBetaRuntimeComposition({
+        CONFIG: { platforms: { wordpress: { default_connection_id: 'wordpress-two', connections: [
+            { id: 'wordpress-one', siteUrl: 'https://one.example', userId: 'one', app_password: 'one-secret', active: true },
+            { id: 'wordpress-two', siteUrl: 'https://two.example', userId: 'two', app_password: 'two-secret', active: true }
+        ] } } },
+        License: { async checkLicenseStatus() {
+            return { success: true, publishingConnectionLimits: { naver_blog: 1, wordpress_site: limit } };
+        } },
+        getAiModelCatalog: () => ({ text: [], image: [] }),
+        corePluginRuntime: { ensurePlugins(ids, dependencies) {
+            registrations.push({ ids, dependencies });
+            return { executeOperation: async () => ({}) };
+        } },
+        imageOptimizationService: { async optimizeBuffer() {} }
+    });
+    const getCredentials = registrations[1].dependencies['wordpress-publisher'].getCredentials;
+    assert.equal((await getCredentials()).userId, 'two');
+    await assert.rejects(getCredentials({ connectionId: 'wordpress-one' }), { code: 'PUBLISH_CONNECTION_PAUSED' });
+    limit = 2;
+    assert.equal((await getCredentials({ connectionId: 'wordpress-one' })).userId, 'one');
+    limit = 0;
+    await assert.rejects(getCredentials({ connectionId: 'wordpress-two' }), { code: 'PUBLISH_CONNECTION_PAUSED' });
+});

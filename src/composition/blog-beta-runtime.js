@@ -3,6 +3,8 @@
 const fsDefault = require('node:fs');
 const pathDefault = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { normalizeConnectionCatalog } = require('../services/publishing-connections/connection-catalog');
+const { applyPublishingConnectionLimit, getPublishingConnectionLimit } = require('../services/licensing/publishing-connection-limits');
 const { createImageOptimizationService } = require('../utilities/media/image-optimization-service');
 const { createCorePluginRuntime } = require('./core-plugin-runtime');
 const { createAiGenerationSystem } = require('./ai-generation');
@@ -106,17 +108,25 @@ function createBlogBetaRuntimeComposition(options = {}) {
             getCredentials: async ({ connectionId = '' } = {}) => {
                 const wordpress = CONFIG.platforms?.wordpress || {};
                 const connections = Array.isArray(wordpress.connections) ? wordpress.connections : [];
-                const requestedId = String(connectionId || wordpress.default_connection_id
-                    || connections.find((item) => item.isDefault && item.active !== false)?.id
-                    || connections.find((item) => item.active !== false)?.id || '').trim();
+                const limit = await getPublishingConnectionLimit(options.License, 'wordpress_site');
+                const catalog = normalizeConnectionCatalog({
+                    connections, defaultConnectionId: wordpress.default_connection_id
+                }, 'wordpress');
+                const effective = applyPublishingConnectionLimit(catalog, limit);
+                const requestedId = String(connectionId || effective.defaultConnectionId || catalog.defaultConnectionId || '').trim();
                 if (connections.length) {
                     const connection = connections.find((item) => item.id === requestedId);
                     if (!connection) throw Object.assign(new Error('워드프레스 연결을 찾을 수 없습니다.'), { code: 'PUBLISH_CONNECTION_NOT_FOUND' });
-                    if (connection.active === false) throw Object.assign(new Error('선택한 워드프레스 연결은 일시 중지되어 있습니다.'), { code: 'PUBLISH_CONNECTION_PAUSED' });
+                    if (!effective.connections.find((item) => item.id === requestedId)?.active) {
+                        throw Object.assign(new Error('선택한 워드프레스 연결은 일시 중지되어 있습니다.'), { code: 'PUBLISH_CONNECTION_PAUSED' });
+                    }
                     return { url: connection.siteUrl, userId: connection.userId, appPassword: connection.app_password };
                 }
                 if (connectionId && requestedId !== 'wordpress-legacy') {
                     throw Object.assign(new Error('워드프레스 연결을 찾을 수 없습니다.'), { code: 'PUBLISH_CONNECTION_NOT_FOUND' });
+                }
+                if (limit === 0) {
+                    throw Object.assign(new Error('플랜 한도로 워드프레스 연결이 일시 중지되었습니다.'), { code: 'PUBLISH_CONNECTION_PAUSED' });
                 }
                 return { url: CONFIG.WORDPRESS_URL, userId: CONFIG.WORDPRESS_USER_ID, appPassword: CONFIG.WORDPRESS_APP_PASSWORD };
             }
@@ -163,6 +173,7 @@ function createBlogBetaRuntimeComposition(options = {}) {
         CONFIG,
         Logger,
         fs,
+        License: options.License,
         ...(options.BrowserLauncher ? { BrowserLauncher: options.BrowserLauncher } : {}),
         ...(options.AuthSession ? { AuthSession: options.AuthSession } : {}),
         ...(options.naverPublisherDependencies ? { pluginDependencies: { 'naver-publisher': options.naverPublisherDependencies } } : {})

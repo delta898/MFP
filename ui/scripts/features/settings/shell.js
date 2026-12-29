@@ -10,9 +10,9 @@ let settingsNextAccountOverview = null;
 let settingsNextGoogleStatus = null;
 let settingsNextNaverStatus = null;
 let settingsNextNaverConnections = [];
-let settingsNextNaverConnectionLimit = 1;
+let settingsNextNaverConnectionLimit = 0;
 let settingsNextWordPressConnections = [];
-let settingsNextWordPressConnectionLimit = 1;
+let settingsNextWordPressConnectionLimit = 0;
 let settingsNextSheetVerification = null;
 let settingsNextBound = false;
 let settingsNextLoaded = false;
@@ -598,8 +598,8 @@ function settingsNextRenderNaverConnections() {
     status.className = 'ui-status-badge';
     status.dataset.connectionStatus = 'true';
     const loginState = connection.loginState || (connection.loginStatus === '로그인 완료' ? 'success' : 'idle');
-    status.dataset.state = loginState === 'success' ? 'success' : loginState === 'failed' ? 'danger' : 'neutral';
-    status.textContent = connection.loginStatus || (loginState === 'success' ? '로그인 완료' : '로그인 필요');
+    status.dataset.state = connection.limitPaused ? 'neutral' : loginState === 'success' ? 'success' : loginState === 'failed' ? 'danger' : 'neutral';
+    status.textContent = connection.limitPaused ? '플랜 한도로 일시 중지' : connection.loginStatus || (loginState === 'success' ? '로그인 완료' : '로그인 필요');
     heading.append(label);
     const identity = document.createElement('p');
     identity.className = 'settings-next-naver-connection-ids';
@@ -657,8 +657,8 @@ function settingsNextRenderWordPressConnections() {
     identity.className = 'settings-next-naver-connection-ids';
     identity.textContent = `사용자 ID ${connection.userId}`;
     const status = document.createElement('span');
-    status.className = 'ui-status-badge'; status.dataset.state = connection.verificationState === 'success' ? 'success' : connection.verificationState === 'failed' ? 'danger' : 'neutral';
-    status.textContent = connection.verificationState === 'success'
+    status.className = 'ui-status-badge'; status.dataset.state = connection.limitPaused ? 'neutral' : connection.verificationState === 'success' ? 'success' : connection.verificationState === 'failed' ? 'danger' : 'neutral';
+    status.textContent = connection.limitPaused ? '플랜 한도로 일시 중지' : connection.verificationState === 'success'
       ? '연동 성공'
       : connection.verificationMessage || '확인 전';
     heading.append(label, identity, status);
@@ -718,7 +718,7 @@ async function settingsNextLoadWordPressConnections() {
   try {
     const data = await fetchJson('/api/v1/settings/wordpress-connections');
     settingsNextWordPressConnections = Array.isArray(data.connections) ? data.connections.map((item) => ({ ...item })) : [];
-    settingsNextWordPressConnectionLimit = Number(data.connectionLimit) || 1;
+    settingsNextWordPressConnectionLimit = Number.isSafeInteger(data.connectionLimit) && data.connectionLimit >= 0 ? data.connectionLimit : 0;
     settingsNextRenderWordPressConnections();
   } catch (error) {
     settingsNextSetFeedback('settings-next-wordpress-feedback', error?.message || '워드프레스 연결을 불러오지 못했습니다.', 'danger');
@@ -819,7 +819,7 @@ async function settingsNextLoadNaverConnections() {
   try {
     const data = await fetchJson('/api/v1/settings/naver-connections');
     settingsNextNaverConnections = Array.isArray(data.connections) ? data.connections.map((item) => ({ ...item })) : [];
-    settingsNextNaverConnectionLimit = Number(data.connectionLimit) || 1;
+    settingsNextNaverConnectionLimit = Number.isSafeInteger(data.connectionLimit) && data.connectionLimit >= 0 ? data.connectionLimit : 0;
     await Promise.all(settingsNextNaverConnections.map(async (connection) => {
       try {
         const status = await fetchJson(`/api/v1/session/naver-login?connectionId=${encodeURIComponent(connection.id)}&verify=true`);
