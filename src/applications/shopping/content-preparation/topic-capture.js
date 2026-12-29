@@ -1,3 +1,4 @@
+const { validateConnectionId } = require('../../../services/publishing-connections/connection-catalog');
 const { normalizeWritingStrategyOverride } = require('../../../services/content-writing/writing-strategy');
 const { normalizeShoppingContentFocus } = require('../generation/editorial-plan');
 const { requireSinglePublishTarget } = require('../../../services/content-delivery/single-publish-target');
@@ -61,6 +62,8 @@ function buildShoppingTopicSheetRow(input = {}) {
         scheduleDate: postStatus === 'schedule' ? scheduleDate : '',
         writingStrategy,
         contentFocus,
+        naverConnectionId: validateConnectionId(input.naverConnectionId),
+        wordpressConnectionId: validateConnectionId(input.wordpressConnectionId),
         targets: requireSinglePublishTarget(normalizeTargets(input.targets), { required: false })
     };
 }

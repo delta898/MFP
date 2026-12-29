@@ -19,6 +19,8 @@ const {
     isContinuousAutomationAllowed
 } = require('../../../../services/runtime-environment/effects');
 
+const { validateConnectionId } = require('../../../../services/publishing-connections/connection-catalog');
+
 function createContentActionHandlers(deps = {}) {
     const {
         path,
@@ -689,6 +691,19 @@ function createContentActionHandlers(deps = {}) {
             if (instruction.length > 1000) {
                 return { success: false, code: 'INVALID_SHOPPING_INSTRUCTION', message: '참고/지시사항은 1,000자 이내로 입력해 주세요.' };
             }
+            let naverConnectionId, wordpressConnectionId;
+            try {
+                naverConnectionId = validateConnectionId(requestBody?.naverConnectionId ?? target.options?.naver_connection_id);
+                wordpressConnectionId = validateConnectionId(requestBody?.wordpressConnectionId ?? target.options?.wordpress_connection_id);
+            } catch (error) {
+                return { success: false, code: error.code, message: error.message };
+            }
+            if (targets.includes('naver')) {
+                const session = await checkAuthSessionValid({ connectionId: naverConnectionId });
+                if (!session.ok) {
+                    return { success: false, code: 'NAVER_SESSION_INVALID', message: '선택한 네이버 연결의 로그인 세션이 유효하지 않습니다. 다시 로그인해 주세요.' };
+                }
+            }
             const lifecycleSource = String(options.lifecycleSource || 'shopping-row').trim();
             const postStatus = target.postStatus || 'publish';
             await recordShoppingSelection({
@@ -776,6 +791,7 @@ function createContentActionHandlers(deps = {}) {
             if (executionTargets.includes('naver') && results.naver.targetDir) {
                 report('네이버 발행 단계 진행 중');
                 const pubRes = await publishNaver(results.naver.targetDir, {
+                    naverConnectionId,
                     affiliateUrl: shortUrl,
                     requireAffiliateUrl: true,
                     headless: publishHeadless,
@@ -791,7 +807,8 @@ function createContentActionHandlers(deps = {}) {
             if (executionTargets.includes('wordpress') && results.wordpress.targetDir) {
                 report('워드프레스 발행 단계 진행 중');
                 const pubRes = await publishWordPressManuscript(results.wordpress.targetDir, {
-                    category: target.category || 'Shopping',
+                    wordpressConnectionId,
+                    category: target.wordpressCategory || target.category || 'Shopping',
                     postStatus: target.postStatus || 'publish',
                     wpScheduleDate: target.scheduleDate || null,
                     headless: publishHeadless
@@ -900,20 +917,6 @@ function createContentActionHandlers(deps = {}) {
         }
 
         const targets = Array.isArray(requestBody?.targets) ? requestBody.targets : ['naver'];
-        if (targets.includes('naver')) {
-            const initialSession = await checkAuthSessionValid();
-            if (!initialSession.ok) {
-                rowIndices.forEach((rowIndex) => {
-                    setShoppingRuntimeLog(rowIndex, '중단: 네이버 로그인 세션이 유효하지 않습니다.');
-                });
-                return {
-                    success: false,
-                    code: 'NAVER_SESSION_INVALID',
-                    message: '네이버 로그인 세션이 유효하지 않습니다. 먼저 login을 다시 실행해 주세요.'
-                };
-            }
-        }
-
         const quotaPreflight = buildPublishQuotaPreflight(rowIndices.length, precheck);
         const targetRowIndices = rowIndices.slice(0, quotaPreflight.executable);
         if (targetRowIndices.length === 0) {
@@ -943,6 +946,8 @@ function createContentActionHandlers(deps = {}) {
                 {
                     rowIndex,
                     targets,
+                    naverConnectionId: requestBody?.naverConnectionId,
+                    wordpressConnectionId: requestBody?.wordpressConnectionId,
                     headless,
                     requireReadyStatus: requestBody?.requireReadyStatus === true,
                     isLast: index === targetRowIndices.length - 1,
@@ -1049,7 +1054,9 @@ function createContentActionHandlers(deps = {}) {
                 scheduleDate,
                 writingStrategy,
                 contentFocus,
-                targets
+                targets,
+                naverConnectionId: requestBody.naverConnectionId === undefined ? undefined : validateConnectionId(requestBody.naverConnectionId),
+                wordpressConnectionId: requestBody.wordpressConnectionId === undefined ? undefined : validateConnectionId(requestBody.wordpressConnectionId)
             });
             return {
                 success: true,

@@ -32,3 +32,13 @@ test('shopping capture rejects a malformed URL before any Sheet work', () => {
         (error) => error.code === 'SHOPPING_URL_INVALID'
     );
 });
+
+test('shopping topic preserves the selected connection and rejects malformed IDs', () => {
+    const row = buildShoppingTopicSheetRow({
+        shortUrl: 'https://example.com/product', targets: ['wordpress'], wordpressConnectionId: 'wordpress-two'
+    });
+    assert.equal(row.wordpressConnectionId, 'wordpress-two');
+    assert.throws(() => buildShoppingTopicSheetRow({
+        shortUrl: 'https://example.com/product', naverConnectionId: '../bad'
+    }), { code: 'INVALID_PUBLISH_CONNECTION_ID' });
+});

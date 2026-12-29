@@ -516,6 +516,18 @@ function getApiFixture(pathname, searchParams = new URLSearchParams()) {
             GOOGLE_SHEET_AUTHORIZED_FILE_ID: 'fixture-sheet-id'
         } };
     }
+    if (process.argv.includes('--shopping-connections') && pathname === '/api/v1/settings/naver-connections') return {
+        defaultConnectionId: 'naver-one', connections: [
+            { id: 'naver-one', label: 'first-blog', active: true },
+            { id: 'naver-two', label: 'second-blog', active: true }
+        ]
+    };
+    if (process.argv.includes('--shopping-connections') && pathname === '/api/v1/settings/wordpress-connections') return {
+        defaultConnectionId: 'wordpress-one', connections: [
+            { id: 'wordpress-one', label: 'first.example.com', active: true },
+            { id: 'wordpress-two', label: 'second.example.com', active: true }
+        ]
+    };
     if (pathname === '/api/v1/settings/naver-connections') return { connectionLimit: 3, connections: [
         { id: 'naver-ready', active: true }, { id: 'naver-expired', active: true }
     ] };
@@ -2278,6 +2290,43 @@ async function run() {
         await awaitSmokeCheck('Waiting for app navigation API', page.waitForFunction(() => typeof window.navigateTo === 'function'));
         await awaitSmokeCheck('Waiting for Dashboard activation', page.waitForFunction(() => document.getElementById('view-dashboard')?.classList.contains('active')));
         await awaitSmokeCheck('Waiting for Dashboard initial flow state', page.waitForFunction(() => document.getElementById('dashboard-flow-subject')?.textContent === '현재 실행 중인 글이 없습니다.'));
+        if (process.argv.includes('--shopping-connections')) {
+            reportSmokePhase('Checking shopping publishing connections');
+            await page.evaluate(() => navigateTo('shopping'));
+            await page.locator('#shopping-quick-publish-settings > summary').click();
+            await page.locator('#shopping-quick-target-naver').check();
+            await page.waitForFunction(() => !document.getElementById('shopping-quick-naver-connection')?.disabled);
+            assert.equal(await page.locator('#shopping-quick-naver-connection').isVisible(), true);
+            assert.equal(await page.locator('#shopping-quick-wordpress-connection').isHidden(), true);
+            await page.locator('#shopping-quick-naver-connection').selectOption('naver-two');
+            assert.deepEqual(await page.evaluate(() => readShoppingConnectionSelection()), {
+                naverConnectionId: 'naver-two', wordpressConnectionId: ''
+            });
+            await page.locator('#shopping-quick-target-wordpress').check();
+            await page.waitForFunction(() => !document.getElementById('shopping-quick-wordpress-connection')?.disabled);
+            await page.locator('#shopping-quick-wordpress-connection').selectOption('wordpress-two');
+            assert.deepEqual(await page.evaluate(() => readShoppingConnectionSelection()), {
+                naverConnectionId: '', wordpressConnectionId: 'wordpress-two'
+            });
+            await page.evaluate(() => loadShoppingConnectionOptions('shopping-edit', { wordpress: 'wordpress-two' }));
+            assert.equal(await page.locator('#shopping-edit-wordpress-connection').inputValue(), 'wordpress-two');
+            await page.evaluate(() => loadShoppingConnectionOptions('shopping-edit', { wordpress: 'missing-site' }));
+            assert.equal(await page.locator('#shopping-edit-wordpress-connection').inputValue(), '');
+            let savedPatch;
+            await page.route('**/api/v1/shopping/row/update', async (route) => {
+                savedPatch = route.request().postDataJSON();
+                await route.fulfill({ json: { success: true, data: {} } });
+            });
+            await page.evaluate(async () => {
+                blogShoppingCache = [{ rowIndex: 123, product: 'fixture', targets: ['wordpress'], options: {} }];
+                await saveShoppingRowPatch(123, { targets: ['wordpress'], wordpressConnectionId: 'wordpress-two' }, { silent: true });
+            });
+            assert.equal(savedPatch.wordpressConnectionId, 'wordpress-two');
+            assert.deepEqual(pageErrors, []);
+            await context.close();
+            console.log('✅ shopping connection browser smoke passed');
+            return;
+        }
         if (process.env.UI_BROWSER_DEMO_VIDEO_PATH) {
             const scenario = process.env.UI_BROWSER_DEMO_SCENARIO || 'sidebar-style';
             if (scenario === 'overview-a-to-z') {

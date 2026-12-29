@@ -247,6 +247,7 @@ function closeBlogTopicEditor() {
 let currentShoppingEditRowIndex = null;
 
 function updateShoppingEditorSettings() {
+  syncShoppingConnectionPicker('shopping-edit');
   const focusLabels = { auto: '자동 구성', product_intro: '상품 소개', comparison: '비교·선택 가이드', usage: '사용 상황 제안' };
   const writingSummary = document.getElementById('shopping-edit-writing-summary');
   const strategy = document.getElementById('shopping-edit-writing-strategy')?.value || 'search';
@@ -287,6 +288,10 @@ function openShoppingEditor(rowIndex) {
     ? item.targets
     : (Array.isArray(item.options?.platforms) ? item.options.platforms : []);
   const singleTarget = targets.length === 1 ? targets[0] : '';
+  void loadShoppingConnectionOptions('shopping-edit', {
+    naver: item.options?.naver_connection_id || '',
+    wordpress: item.options?.wordpress_connection_id || ''
+  });
   document.getElementById('shopping-edit-target-naver').checked = singleTarget === 'naver';
   document.getElementById('shopping-edit-target-wordpress').checked = singleTarget === 'wordpress';
 
@@ -354,8 +359,17 @@ async function saveShoppingModifications() {
     ? `N:${naverCategory}, W:${wordpressCategory}`
     : '';
 
+  if (targets.length) {
+    const connection = await checkShoppingConnectionSelection(targets, 'shopping-edit');
+    if (!connection.ok) {
+      resultBox.textContent = connection.message;
+      return;
+    }
+  }
+
   const patch = {
     product, shortUrl, instruction, category, postStatus, status, targets, writingStrategy, contentFocus,
+    ...readShoppingConnectionSelection('shopping-edit'),
     scheduleDate: scheduleDate ? (scheduleDate.length === 16 ? scheduleDate + ':00' : scheduleDate) : ''
   };
 

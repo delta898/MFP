@@ -1,5 +1,6 @@
 'use strict';
 
+const { validateConnectionId } = require('../../../../services/publishing-connections/connection-catalog');
 const { normalizeWritingStrategyOverride } = require('../../../../services/content-writing/writing-strategy');
 const { normalizePublishTargets } = require('../../../../services/content-delivery/single-publish-target');
 
@@ -21,6 +22,13 @@ function createShoppingQuickPublishHandler(deps = {}) {
         const contentFocus = String(requestBody?.contentFocus || 'auto').trim().toLowerCase();
         if (!['auto', 'product_intro', 'comparison', 'usage'].includes(contentFocus)) {
             return { success: false, code: 'INVALID_SHOPPING_CONTENT_FOCUS', message: '글의 초점 값이 올바르지 않습니다.' };
+        }
+        let naverConnectionId, wordpressConnectionId;
+        try {
+            naverConnectionId = validateConnectionId(requestBody.naverConnectionId);
+            wordpressConnectionId = validateConnectionId(requestBody.wordpressConnectionId);
+        } catch (error) {
+            return { success: false, code: error.code, message: error.message };
         }
         const publishMode = normalizePublishMode(requestBody?.publishMode);
         const headless = typeof requestBody?.headless === 'boolean' ? requestBody.headless : Boolean(CONFIG.HEADLESS);
@@ -78,7 +86,9 @@ function createShoppingQuickPublishHandler(deps = {}) {
             postStatus,
             scheduleDate,
             writingStrategy,
-            contentFocus
+            contentFocus,
+            naverConnectionId: targets.includes('naver') ? naverConnectionId : '',
+            wordpressConnectionId: targets.includes('wordpress') ? wordpressConnectionId : ''
         }], {
             defaultStatus: appendStatus
         });
@@ -117,7 +127,8 @@ function createShoppingQuickPublishHandler(deps = {}) {
             };
         }
 
-        const session = await checkAuthSessionValid();
+        const session = targets.includes('naver')
+            ? await checkAuthSessionValid({ connectionId: naverConnectionId }) : { ok: true };
         if (!session.ok) {
             return {
                 success: false,
@@ -134,7 +145,7 @@ function createShoppingQuickPublishHandler(deps = {}) {
         }
 
         const result = await executeShoppingRowAction(
-            { rowIndex, headless, targets, isLast: true, operationId: requestBody?.operationId },
+            { rowIndex, headless, targets, naverConnectionId, wordpressConnectionId, isLast: true, operationId: requestBody?.operationId },
             {
                 features,
                 enableRelatedPostsAutoLink: getFeatureBool(features, 'enable_related_posts_auto_link', false),

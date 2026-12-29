@@ -102,4 +102,14 @@ function resolveConnection(catalog, requestedId = '') {
     return connection;
 }
 
-module.exports = { PROVIDERS, normalizeConnectionId, normalizeConnectionRecord, normalizeConnectionCatalog, resolveConnection, createLegacyNaverConnection, createLegacyWordPressConnection };
+function validateConnectionId(value) {
+    const id = normalizeConnectionId(value);
+    if (id && !/^[a-z0-9][a-z0-9_-]{2,79}$/.test(id)) {
+        const error = new Error('발행 연결 ID가 올바르지 않습니다.');
+        error.code = 'INVALID_PUBLISH_CONNECTION_ID';
+        throw error;
+    }
+    return id;
+}
+
+module.exports = { validateConnectionId, PROVIDERS, normalizeConnectionId, normalizeConnectionRecord, normalizeConnectionCatalog, resolveConnection, createLegacyNaverConnection, createLegacyWordPressConnection };

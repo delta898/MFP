@@ -87,7 +87,9 @@ module.exports = {
                     scheduleDate,
                     writingStrategy: item?.writingStrategy || item?.writing_strategy,
                     contentFocus: item?.contentFocus || item?.content_focus,
-                    targets: item?.targets || item?.platforms
+                    targets: item?.targets || item?.platforms,
+                    naverConnectionId: item?.naverConnectionId,
+                    wordpressConnectionId: item?.wordpressConnectionId
                 });
 
                 row[map.category] = category;
@@ -553,7 +555,9 @@ module.exports = {
                     scheduleDate: fields.scheduleDate,
                     writingStrategy: fields.writingStrategy,
                     contentFocus: fields.contentFocus,
-                    targets: fields.targets
+                    targets: fields.targets,
+                    naverConnectionId: fields.naverConnectionId,
+                    wordpressConnectionId: fields.wordpressConnectionId
                 });
                 dataToUpdate.push({
                     range: `${sheetName}!${toA1(optionsColIndex)}${targetRow}`,

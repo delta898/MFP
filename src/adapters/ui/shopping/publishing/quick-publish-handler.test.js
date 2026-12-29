@@ -82,3 +82,29 @@ test('shopping quick save rejects an unknown content focus before external work'
     assert.equal(result.success, false);
     assert.equal(result.code, 'INVALID_SHOPPING_CONTENT_FOCUS');
 });
+
+test('shopping quick save persists the selected connection and rejects invalid IDs', async () => {
+    let appended;
+    const runtime = createShoppingQuickPublishHandler({
+        CONFIG: {},
+        GoogleSheets: {
+            async ensureAllSheetsExist() {},
+            async appendGoogleSheetShopping(items) {
+                [appended] = items;
+                return { success: true, rowNumbers: [2], rowIndices: [0] };
+            }
+        },
+        License: { async checkLicenseStatus() { return { success: true, features: {} }; } },
+        normalizePublishMode: (value) => value,
+        toFeatureMap,
+        isCommandEnabled
+    });
+    const input = { shortUrl: 'https://example.com/product', publishMode: 'append_only', targets: ['wordpress'] };
+    const invalid = await runtime.executeShoppingQuickPublish({ ...input, wordpressConnectionId: '../bad' });
+    assert.equal(invalid.code, 'INVALID_PUBLISH_CONNECTION_ID');
+    assert.equal(appended, undefined);
+    const result = await runtime.executeShoppingQuickPublish({ ...input, wordpressConnectionId: 'wordpress-two' });
+    assert.equal(result.success, true);
+    assert.equal(appended.wordpressConnectionId, 'wordpress-two');
+    assert.equal(appended.naverConnectionId, '');
+});

@@ -1459,6 +1459,7 @@ function bindActions() {
       headless: Boolean(document.getElementById('shopping-quick-headless')?.checked),
       publishMode: mode,
       targets,
+      ...readShoppingConnectionSelection(),
       naverCategory: naverCat,
       wordpressCategory: wpCat,
       postStatus: (document.getElementById('shopping-quick-wp-post-status')?.value || 'publish').trim(),
@@ -1543,7 +1544,8 @@ function bindActions() {
 
     const dummyPayload = buildShoppingQuickPayload(mode);
     if (mode === 'append_and_publish') dummyPayload.operationId = crypto.randomUUID();
-    const preCheck = await checkPublishPrerequisites(dummyPayload.targets);
+    const preCheck = mode === 'append_only' && !dummyPayload.targets.length
+      ? { ok: true } : await checkShoppingConnectionSelection(dummyPayload.targets);
     if (!preCheck.ok) {
       shoppingQuickResultEl.textContent = preCheck.message;
       shoppingQuickPublishInFlight = false;
@@ -1630,6 +1632,13 @@ function bindActions() {
       && !await ensureUiCapabilityReady('content.sheet')) {
       updateShoppingQuickActionAvailability();
       shoppingQuickResultEl.textContent = '발행 대기열을 사용하려면 Google Spreadsheet를 먼저 연결해 주세요.';
+      shoppingQuickResultEl.dataset.level = 'error';
+      return;
+    }
+    const payload = buildShoppingQuickPayload('enqueue');
+    const connection = await checkShoppingConnectionSelection(payload.targets);
+    if (!connection.ok) {
+      shoppingQuickResultEl.textContent = connection.message;
       shoppingQuickResultEl.dataset.level = 'error';
       return;
     }

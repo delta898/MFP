@@ -6,6 +6,7 @@ window.toggleShoppingQuickWpOptions = function () {
     panel.style.display = checkbox.checked ? 'block' : 'none';
   }
 
+  syncShoppingConnectionPicker();
   updateShoppingQuickSettingsSummaries();
 };
 
@@ -30,6 +31,83 @@ window.toggleShoppingQuickWpScheduleDate = function () {
 
   updateShoppingQuickSettingsSummaries();
 };
+
+function getShoppingTargetPlatform(prefix) {
+  if (document.getElementById(`${prefix}-target-naver`)?.checked) return 'naver';
+  if (document.getElementById(`${prefix}-target-wordpress`)?.checked) return 'wordpress';
+  return '';
+}
+
+function syncShoppingConnectionPicker(prefix = 'shopping-quick') {
+  const platform = getShoppingTargetPlatform(prefix);
+  const picker = document.getElementById(`${prefix}-naver-connection`)?.closest('.blog-next-target-picker');
+  if (picker) picker.hidden = !platform;
+  ['naver', 'wordpress'].forEach((name) => {
+    const select = document.getElementById(`${prefix}-${name}-connection`);
+    if (select) select.hidden = name !== platform;
+  });
+}
+
+function readShoppingConnectionSelection(prefix = 'shopping-quick') {
+  const platform = getShoppingTargetPlatform(prefix);
+  return {
+    naverConnectionId: platform === 'naver' ? document.getElementById(`${prefix}-naver-connection`)?.value || '' : '',
+    wordpressConnectionId: platform === 'wordpress' ? document.getElementById(`${prefix}-wordpress-connection`)?.value || '' : ''
+  };
+}
+
+async function loadShoppingConnectionOptions(prefix, preferred = {}) {
+  await Promise.all(['naver', 'wordpress'].map(async (platform) => {
+    const select = document.getElementById(`${prefix}-${platform}-connection`);
+    if (!select) return;
+    const request = String((Number(select.dataset.loadRevision) || 0) + 1);
+    select.dataset.loadRevision = request;
+    select.disabled = true;
+    select.replaceChildren(new Option('연결 목록을 불러오는 중입니다.', ''));
+    try {
+      const data = await fetchJson(`/api/v1/settings/${platform}-connections`);
+      if (select.dataset.loadRevision !== request) return;
+      const active = (Array.isArray(data.connections) ? data.connections : []).filter((connection) => connection.active !== false);
+      const saved = preferred[platform] || '';
+      select.replaceChildren();
+      if (saved && !active.some((connection) => connection.id === saved)) {
+        select.add(new Option('저장된 연결을 사용할 수 없습니다. 다시 선택하세요.', '', true, true));
+      }
+      active.forEach((connection) => select.add(new Option(connection.label || connection.blogId || connection.siteUrl, connection.id)));
+      if (!active.length) select.replaceChildren(new Option('활성 연결이 없습니다.', ''));
+      if (saved && active.some((connection) => connection.id === saved)) select.value = saved;
+      else if (!saved && active.some((connection) => connection.id === data.defaultConnectionId)) select.value = data.defaultConnectionId;
+      else if (saved) select.value = '';
+      select.disabled = !active.length;
+    } catch (_) {
+      if (select.dataset.loadRevision !== request) return;
+      select.replaceChildren(new Option('연결 목록을 불러오지 못했습니다.', ''));
+      select.disabled = true;
+    }
+  }));
+  syncShoppingConnectionPicker(prefix);
+}
+
+function loadShoppingConnections() {
+  const preferred = Object.fromEntries(['naver', 'wordpress'].map((platform) => [
+    platform, localStorage.getItem(`shopping_publish_${platform}_connection`) || ''
+  ]));
+  ['naver', 'wordpress'].forEach((platform) => {
+    document.getElementById(`shopping-quick-${platform}-connection`)?.addEventListener('change', (event) => {
+      localStorage.setItem(`shopping_publish_${platform}_connection`, event.target.value);
+    });
+  });
+  return loadShoppingConnectionOptions('shopping-quick', preferred);
+}
+
+async function checkShoppingConnectionSelection(targets, prefix = 'shopping-quick') {
+  if (targets.length !== 1) return { ok: false, message: '발행 대상을 하나 선택해 주세요.' };
+  const select = document.getElementById(`${prefix}-${targets[0]}-connection`);
+  if (!select || select.disabled || !select.value) {
+    return { ok: false, message: '발행 설정에서 활성 블로그 연결을 선택해 주세요.' };
+  }
+  return { ok: true };
+}
 
 function updateShoppingQuickSettingsSummaries() {
   const strategy = document.getElementById('shopping-quick-writing-strategy');
@@ -105,7 +183,11 @@ function initShoppingQuickCategoryPersistence() {
   }
 
   postStatusEl?.addEventListener('change', toggleShoppingQuickWpScheduleDate);
-  targetEls.forEach((input) => input.addEventListener('change', updateShoppingQuickSettingsSummaries));
+  targetEls.forEach((input) => input.addEventListener('change', () => {
+    syncShoppingConnectionPicker();
+    updateShoppingQuickSettingsSummaries();
+  }));
+  void loadShoppingConnections();
   toggleShoppingQuickWpScheduleDate();
   updateShoppingQuickSettingsSummaries();
 }

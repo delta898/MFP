@@ -37,9 +37,12 @@ test('development permits a manually started shopping queue item through the man
         License: {
             async checkLicenseStatus() {
                 licenseCalls += 1;
-                return { success: true, features: { cmd_batch: true, cmd_shopping: true } };
+                return { success: true, remaining: 1, features: { cmd_batch: true, cmd_shopping: true } };
             }
         },
+        GoogleSheets: { async readGoogleSheetShoppingAll() {
+            return { items: [{ rowIndex: 0, shortUrl: 'https://example.com/product' }] };
+        } },
         checkAuthSessionValid: async () => ({ ok: false }),
         parseIntSafe: (value, fallback, min) => {
             const parsed = Number.parseInt(value, 10);
@@ -58,7 +61,7 @@ test('development permits a manually started shopping queue item through the man
         manualTrigger: true
     });
 
-    assert.equal(result.code, 'NAVER_SESSION_INVALID');
+    assert.equal(result.data.results[0].code, 'NAVER_SESSION_INVALID');
     assert.equal(sheetReadyCalls, 1);
     assert.equal(licenseCalls, 1);
 });
@@ -336,6 +339,7 @@ test('shopping row generation forwards the stored writing strategy to the conten
     const runtime = createContentActionHandlers({
         CONFIG: {},
         shoppingGenerationApplication,
+        checkAuthSessionValid: async () => ({ ok: true }),
         parseIntSafe: (value, fallback, min) => {
             const parsed = Number.parseInt(value, 10);
             return Number.isInteger(parsed) && parsed >= min ? parsed : fallback;
@@ -624,4 +628,53 @@ test('WordPress-only continuous publishing does not require a Naver session', as
     assert.deepEqual(receivedTargets, ['wordpress']);
     assert.equal(receivedTitle, '선택한 워드프레스 제목');
     assert.equal(naverSessionChecks, 0);
+});
+
+test('shopping row routes stored connections to the selected publisher', async () => {
+    for (const platform of ['naver', 'wordpress']) {
+        const calls = [];
+        const runtime = createContentActionHandlers({
+            CONFIG: {},
+            parseIntSafe: (value, fallback) => Number.isInteger(value) ? value : fallback,
+            License: {
+                async checkLicenseStatus() { return { success: true, features: {} }; },
+                async reservePublishQuota() { return { success: true }; },
+                async commitPublishQuota() { return { success: true }; }
+            },
+            GoogleSheets: {
+                async readGoogleSheetShoppingAll() {
+                    return { items: [{ rowIndex: 0, shortUrl: 'https://example.com/product',
+                        options: { naver_connection_id: 'naver-two', wordpress_connection_id: 'wordpress-two' } }] };
+                },
+                async updateGoogleSheetShoppingStatus() {}
+            },
+            ShoppingManager: {
+                async scrapeShoppingProduct() { return {}; },
+                async buildPostFromShortUrl() { return { targetDir: '/fixture' }; }
+            },
+            checkAuthSessionValid: async (options) => {
+                calls.push(['session', options.connectionId]);
+                return { ok: true };
+            },
+            blogPublishingApplication: {
+                async publishNaver(_directory, request) {
+                    calls.push(['naver', request.naverConnectionId]);
+                    return { success: true };
+                },
+                async publishWordPressManuscript(_directory, request) {
+                    calls.push(['wordpress', request.wordpressConnectionId]);
+                    return { success: true };
+                }
+            },
+            toFeatureMap: (features) => features,
+            isCommandEnabled: () => true,
+            getFeatureBool: () => false,
+            getBlogAutoSettingsSnapshot: () => ({})
+        });
+        const result = await runtime.executeShoppingRowAction({ rowIndex: 0, targets: [platform] });
+        assert.equal(result.success, true, result.message);
+        assert.deepEqual(calls, platform === 'naver'
+            ? [['session', 'naver-two'], ['naver', 'naver-two']]
+            : [['wordpress', 'wordpress-two']]);
+    }
 });

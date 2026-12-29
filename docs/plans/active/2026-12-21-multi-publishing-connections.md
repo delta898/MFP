@@ -86,3 +86,5 @@ The goal is to let a user manage multiple publishing destinations without breaki
 - 2026-12-21: Clarified the numeric provider limits as Supabase-owned plan data returned by the license status contract. App code must not hard-code limits by plan name.
 - 2026-12-21: Started a dedicated shared entitlement sub-feature before provider-specific multi-account work; Naver remains the first provider expansion after this contract is ready.
 - 2026-12-21: Merged the Supabase-backed provider limits stage into this parent branch. The migration is applied to BlogGenius Development; the Naver stage branch still needs to be refreshed from this parent before implementation.
+
+- 2026-12-29: 쇼핑커넥트 글감 작성·수정에 네이버/워드프레스 연결 선택을 적용했다. 선택 ID는 기존 shopping options에 저장하고 대기열 실행 시 해당 연결로 전달한다. 연결 없는 기존 글감은 기존 기본 연결을 사용한다. 로컬 fixture로 연결 선택 및 발행 경로를 검증한다.

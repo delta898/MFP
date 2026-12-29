@@ -26,6 +26,7 @@ const GoogleSheets = require('../adapters/storage/google-sheets/operations');
 GoogleSheets.configureRuntime({ config: CONFIG });
 Logger.debug(`Application version: ${APP_VERSION}`);
 const NaverAuthSession = require('../adapters/naver/auth-session');
+const { createLegacyNaverConnection } = require('../services/publishing-connections/connection-catalog');
 const naverAuthConfiguration = Object.freeze({
     authPath: CONFIG.AUTH_FILE_PATH,
     naverId: CONFIG.NAVER_ID,
@@ -34,8 +35,11 @@ const naverAuthConfiguration = Object.freeze({
 });
 const checkAuthSessionValid = (options = {}) => {
     const connectionId = String(options.connectionId || CONFIG.platforms?.naver?.default_connection_id || '').trim();
+    const connections = CONFIG.platforms?.naver?.connections;
+    const legacy = !Array.isArray(connections) || connections.length === 0
+        ? createLegacyNaverConnection(CONFIG.NAVER_ID) : null;
     const connection = connectionId
-        ? CONFIG.platforms?.naver?.connections?.find((item) => item.id === connectionId)
+        ? (connections?.find((item) => item.id === connectionId) || (legacy?.id === connectionId ? legacy : null))
         : null;
     if (connectionId && !connection) {
         return Promise.resolve({ ok: false, reason: 'connection_not_found', message: '네이버 연결을 찾을 수 없습니다.' });

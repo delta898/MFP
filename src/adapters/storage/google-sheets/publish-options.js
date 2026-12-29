@@ -312,6 +312,8 @@ function mergeTopicSheetOptions(existingOptions = {}, fields = {}) {
 
 function mergeShoppingSheetOptions(existingOptions = {}, fields = {}) {
     const next = parseSheetOptionsValue(existingOptions);
+    if (fields.naverConnectionId !== undefined) applyStringOption(next, 'naver_connection_id', fields.naverConnectionId);
+    if (fields.wordpressConnectionId !== undefined) applyStringOption(next, 'wordpress_connection_id', fields.wordpressConnectionId);
 
     if (fields.instruction !== undefined) applyStringOption(next, 'instruction', fields.instruction);
     if (fields.postStatus !== undefined) applyStringOption(next, 'post_status', fields.postStatus);

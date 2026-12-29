@@ -339,7 +339,7 @@ async function runShoppingBatchAction() {
   if (document.getElementById('shopping-quick-target-naver')?.checked) targets.push('naver');
   if (document.getElementById('shopping-quick-target-wordpress')?.checked) targets.push('wordpress');
 
-  const preCheck = await checkPublishPrerequisites(targets);
+  const preCheck = await checkShoppingConnectionSelection(targets);
   if (!preCheck.ok) {
     resultBox.textContent = preCheck.message;
     return;
@@ -369,7 +369,7 @@ async function runShoppingBatchAction() {
       requestLabel: '쇼핑 글 포스팅',
       requestFn: async () => {
         await loadBlogShopping({ silent: true });
-        const data = await postJson('/api/v1/shopping/action', { action: 'batch', rowIndices: selectedSnapshot, headless, targets });
+        const data = await postJson('/api/v1/shopping/action', { action: 'batch', rowIndices: selectedSnapshot, headless, targets, ...readShoppingConnectionSelection() });
         return data;
       },
       onTick: () => loadBlogShopping({ silent: true })
@@ -423,6 +423,14 @@ async function saveShoppingRowPatch(rowIndex, patch = {}, options = {}) {
   if (patch.scheduleDate !== undefined) item.scheduleDate = patch.scheduleDate;
   if (patch.writingStrategy !== undefined) item.writingStrategy = patch.writingStrategy;
   if (patch.contentFocus !== undefined) item.contentFocus = patch.contentFocus;
+  if (patch.naverConnectionId !== undefined || patch.wordpressConnectionId !== undefined) {
+    item.options = { ...(item.options || {}) };
+    for (const [field, key] of [['naverConnectionId', 'naver_connection_id'], ['wordpressConnectionId', 'wordpress_connection_id']]) {
+      if (patch[field] === undefined) continue;
+      if (patch[field]) item.options[key] = patch[field];
+      else delete item.options[key];
+    }
+  }
   if (patch.targets !== undefined) {
     item.targets = [...getShoppingManagementTargets({ targets: patch.targets })];
     item.options = { ...(item.options || {}), platforms: [...item.targets] };
@@ -442,7 +450,9 @@ async function saveShoppingRowPatch(rowIndex, patch = {}, options = {}) {
     scheduleDate: patch.scheduleDate !== undefined ? String(patch.scheduleDate || '').trim() : item.scheduleDate,
     writingStrategy: patch.writingStrategy !== undefined ? String(patch.writingStrategy || '').trim() : item.writingStrategy,
     contentFocus: patch.contentFocus !== undefined ? String(patch.contentFocus || '').trim() : item.contentFocus,
-    targets: nextTargets
+    targets: nextTargets,
+    ...(patch.naverConnectionId !== undefined ? { naverConnectionId: patch.naverConnectionId } : {}),
+    ...(patch.wordpressConnectionId !== undefined ? { wordpressConnectionId: patch.wordpressConnectionId } : {})
   };
 
   if (!silent && resultBox) resultBox.textContent = `row ${rowIndex + 2} 수정 중...`;

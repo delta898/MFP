@@ -194,3 +194,14 @@ test('shopping option merge keeps options column in sync with inline publish edi
     assert.equal(merged.writing_strategy, 'search');
     assert.equal(merged.content_focus, 'usage');
 });
+
+test('shopping connection choices survive option edits and can be cleared', () => {
+    const options = mergeShoppingSheetOptions({ other: 'keep' }, {
+        naverConnectionId: 'naver-two', wordpressConnectionId: 'wordpress-two'
+    });
+    const edited = mergeShoppingSheetOptions(JSON.stringify(options), { instruction: '수정' });
+    assert.equal(edited.naver_connection_id, 'naver-two');
+    assert.equal(edited.wordpress_connection_id, 'wordpress-two');
+    assert.equal(edited.other, 'keep');
+    assert.equal(mergeShoppingSheetOptions(edited, { naverConnectionId: '' }).naver_connection_id, undefined);
+});

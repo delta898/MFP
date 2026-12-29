@@ -142,6 +142,12 @@
                   <legend>포스팅 대상</legend>
                   <label><input id="shopping-edit-target-naver" name="shopping-edit-target" type="radio"> 네이버 블로그</label>
                   <label><input id="shopping-edit-target-wordpress" name="shopping-edit-target" type="radio"> 워드프레스</label>
+                  <span class="blog-next-target-picker">
+                    <span class="ui-select-shell blog-next-target-picker-select-shell">
+                      <select id="shopping-edit-naver-connection" aria-label="네이버 블로그 선택" hidden disabled></select>
+                      <select id="shopping-edit-wordpress-connection" aria-label="워드프레스 사이트 선택" hidden disabled></select>
+                    </span>
+                  </span>
                 </fieldset>
                 <label class="blog-next-field"><span>네이버 카테고리 <small>(선택)</small></span><input type="text" id="shopping-edit-naver-category" placeholder="예: 일상/생각"></label>
                 <label class="blog-next-field"><span>워드프레스 카테고리 <small>(선택)</small></span><input type="text" id="shopping-edit-wordpress-category" placeholder="예: Daily"></label>
