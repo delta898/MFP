@@ -4,8 +4,19 @@ const {
     resolveWordPressFeedUrl,
     resolveSnsFeedDefinitions,
     sortOldestFirst,
-    createSnsRssDiscovery
+    createSnsRssDiscovery: createSnsRssDiscoveryWithDependencies
 } = require('./sns-rss-discovery');
+
+function createSnsRssDiscovery(options = {}) {
+    const baselines = new Map();
+    return createSnsRssDiscoveryWithDependencies({
+        sourceBaselines: {
+            get(id) { return baselines.get(id) || null; },
+            markInitialized(id, fingerprints) { baselines.set(id, { initialized: true, fingerprints }); }
+        },
+        ...options
+    });
+}
 
 function createBaseConfig(overrides = {}) {
     return {
@@ -25,16 +36,11 @@ function createBaseConfig(overrides = {}) {
 test('SNS feed definitions derive Naver and WordPress RSS URLs', () => {
     assert.equal(resolveWordPressFeedUrl('https://blog.example/subdir'), 'https://blog.example/subdir/feed/');
     assert.equal(resolveWordPressFeedUrl('https://blog.example/feed/'), 'https://blog.example/feed/');
-    assert.deepEqual(resolveSnsFeedDefinitions(createBaseConfig()), [
-        {
-            sourcePlatform: 'naver',
-            url: 'https://rss.blog.naver.com/naver-user.xml'
-        },
-        {
-            sourcePlatform: 'wordpress',
-            url: 'https://blog.example/feed/'
-        }
-    ]);
+    const feeds = resolveSnsFeedDefinitions(createBaseConfig());
+    assert.equal(feeds.length, 1);
+    assert.equal(feeds[0].sourcePlatform, 'naver');
+    assert.equal(feeds[0].sourceConnectionLabel, 'naver-user');
+    assert.equal(feeds[0].url, 'https://rss.blog.naver.com/naver-user.xml');
 });
 
 test('SNS feed entries are ordered oldest first', () => {
@@ -74,7 +80,7 @@ test('SNS discovery requires both capability and app activation before fetching 
     assert.equal(fetchCount, 0);
 });
 
-test('SNS discovery registers selected sources as pending and unselected sources as skipped', async () => {
+test('SNS discovery fetches only selected blogs and registers unseen entries as pending', async () => {
     const appended = [];
     const logLines = [];
     const feedItems = {
@@ -107,7 +113,14 @@ test('SNS discovery registers selected sources as pending and unselected sources
         ]
     };
     const discovery = createSnsRssDiscovery({
-        CONFIG: createBaseConfig({ SNS_SOURCE_BLOGS: ['naver'] }),
+        CONFIG: createBaseConfig({
+            SNS_SOURCE_BLOGS: [],
+            SNS_SOURCE_CONNECTION_IDS: ['naver-one'],
+            platforms: { naver: { connections: [
+                { id: 'naver-one', blogId: 'naver-user', userId: 'naver-user', active: true, isDefault: true },
+                { id: 'naver-two', blogId: 'other-user', userId: 'other-user', active: true }
+            ] } }
+        }),
         License: {
             async checkLicenseStatus() {
                 return { success: true, features: { enable_sns_distribution: true } };
@@ -124,6 +137,7 @@ test('SNS discovery registers selected sources as pending and unselected sources
                 };
             }
         },
+        sourceBaselines: { get: () => ({ initialized: true, fingerprints: [] }), markInitialized() {} },
         getEnableSnsDistribution: (features) => features?.enable_sns_distribution === true,
         Logger: {
             info(message) { logLines.push(message); },
@@ -143,23 +157,51 @@ test('SNS discovery registers selected sources as pending and unselected sources
     const result = await discovery.run('test');
 
     assert.equal(result.success, true);
-    assert.equal(result.data.newEntryCount, 3);
+    assert.equal(result.data.newEntryCount, 2);
     assert.deepEqual(appended.map((item) => item.entry.title), [
         '네이버 예전 글',
-        '네이버 새 글',
-        '워드프레스 글'
+        '네이버 새 글'
     ]);
-    assert.deepEqual(appended.map((item) => item.status), ['대기', '대기', '건너뜀']);
-    assert.equal(appended[2].entry.imageUrl, 'https://blog.example/wp-cover.jpg');
-    assert.equal(appended[2].entry.summary, '워드프레스 OG 요약');
-    assert.match(appended[2].log, /발행 대상 블로그에서 제외됨/);
+    assert.deepEqual(appended.map((item) => item.status), ['대기', '대기']);
     assert.ok(logLines.some((line) => line.includes('RSS 확인 요청을 시작')));
-    assert.ok(logLines.some((line) => line.includes('피드 조회 시작: naver')));
-    assert.ok(logLines.some((line) => line.includes('피드 조회 완료: naver, 발견 2건')));
-    assert.ok(logLines.some((line) => line.includes('발견 3건, 신규 원문 3건')));
+    assert.ok(logLines.some((line) => line.includes('피드 조회 시작: 네이버 · naver-user')));
+    assert.ok(logLines.some((line) => line.includes('피드 조회 완료: 네이버 · naver-user, 발견 2건')));
+    assert.ok(logLines.some((line) => line.includes('발견 2건, 신규 원문 2건')));
 });
 
-test('SNS discovery logs the feed and reason when RSS fetching fails', async () => {
+test('newly selected blog establishes a non-publishing baseline before later discoveries', async () => {
+    const baselines = new Map();
+    const stored = [];
+    let items = [{ guid: 'old', title: '기존 글', link: 'https://blog.naver.com/naver-user/1' }];
+    const config = createBaseConfig({
+        SNS_SOURCE_BLOGS: [],
+        SNS_SOURCE_CONNECTION_IDS: ['naver-one'],
+        platforms: { naver: { connections: [{ id: 'naver-one', blogId: 'naver-user', userId: 'naver-user', active: true, isDefault: true }] } }
+    });
+    const discovery = createSnsRssDiscovery({
+        CONFIG: config,
+        License: { async checkLicenseStatus() { return { success: true, features: { enable_sns_distribution: true } }; } },
+        fetchFeed: async () => items,
+        store: {
+            async appendEntriesDeliveries(input) { stored.push(...input.entries); return { addedEntryCount: input.entries.length, addedCount: input.entries.length }; }
+        },
+        sourceBaselines: {
+            get(id) { return baselines.get(id) || null; },
+            markInitialized(id, fingerprints) { baselines.set(id, { initialized: true, fingerprints }); }
+        },
+        getEnableSnsDistribution: () => true
+    });
+
+    const first = await discovery.run('first');
+    assert.equal(first.data.feedSummaries[0].baselineCount, 1);
+    assert.equal(stored.length, 0);
+    items = [...items, { guid: 'new', title: '새 글', link: 'https://blog.naver.com/naver-user/2' }];
+    const second = await discovery.run('second');
+    assert.equal(second.data.newEntryCount, 1);
+    assert.equal(stored[0].entry.title, '새 글');
+});
+
+test('SNS discovery reports an individual feed failure without discarding other feed results', async () => {
     const logLines = [];
     const discovery = createSnsRssDiscovery({
         CONFIG: createBaseConfig({ WORDPRESS_URL: '' }),
@@ -181,11 +223,14 @@ test('SNS discovery logs the feed and reason when RSS fetching fails', async () 
         }
     });
 
-    await assert.rejects(discovery.run('test-auto'), /upstream timeout/);
+    const result = await discovery.run('test-auto');
 
+    assert.equal(result.success, true);
+    assert.equal(result.data.failures.length, 1);
+    assert.match(result.data.failures[0].message, /upstream timeout/);
     assert.ok(logLines.some((line) => line.includes('[SNS][RSS][test-auto] RSS 확인 요청을 시작')));
-    assert.ok(logLines.some((line) => line.includes('피드 조회 시작: naver')));
-    assert.ok(logLines.some((line) => line.includes('피드 조회 실패: naver') && line.includes('upstream timeout')));
+    assert.ok(logLines.some((line) => line.includes('피드 조회 시작: 네이버 · naver-user')));
+    assert.ok(logLines.some((line) => line.includes('피드 조회 실패: 네이버 · naver-user') && line.includes('upstream timeout')));
 });
 
 test('SNS discovery rejects incomplete selected blog configuration', async () => {

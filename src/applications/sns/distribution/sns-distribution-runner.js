@@ -229,7 +229,6 @@ function createSnsDistributionRunner(options = {}) {
             };
         }
 
-        const selectedSources = new Set(normalizeTokens(CONFIG.SNS_SOURCE_BLOGS));
         const selectedChannelIds = new Set(
             (Array.isArray(CONFIG.BUFFER_CHANNELS) ? CONFIG.BUFFER_CHANNELS : [])
                 .map((channel) => String(channel?.id || channel?.channelId || '').trim())
@@ -239,14 +238,6 @@ function createSnsDistributionRunner(options = {}) {
         const publishable = [];
 
         for (const row of group.rows) {
-            if (!selectedSources.has(String(row.sourcePlatform || '').trim().toLowerCase())) {
-                skipped.push({
-                    rowNumber: row.rowNumber,
-                    status: '건너뜀',
-                    log: 'SNS 발행 대상 블로그에서 제외됨'
-                });
-                continue;
-            }
             if (!selectedChannelIds.has(String(row.channelId || '').trim())) {
                 skipped.push({
                     rowNumber: row.rowNumber,

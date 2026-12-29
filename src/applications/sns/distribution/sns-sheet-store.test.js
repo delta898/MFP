@@ -118,6 +118,40 @@ test('SNS Sheet Store appends one row per channel and never backfills a tracked 
     assert.equal(gateway.values.length, 3);
 });
 
+test('SNS Sheet Store scopes entry identity per blog and displays the blog in the existing source platform cell', async () => {
+    const gateway = createMemoryGateway();
+    const store = createSnsSheetStore({ gateway });
+    const shared = { guid: 'same-rss-guid', sourcePlatform: 'naver', originalUrl: 'https://blog.naver.com/shared/1' };
+    const first = await store.appendEntryDeliveries({
+        entry: { ...shared, sourceIdentity: 'naver:amadejjs', sourceConnectionLabel: 'amadejjs' },
+        channels: [{ id: 'channel-1', service: 'threads' }]
+    });
+    const second = await store.appendEntryDeliveries({
+        entry: { ...shared, sourceIdentity: 'naver:donijoa0307', sourceConnectionLabel: 'donijoa0307' },
+        channels: [{ id: 'channel-1', service: 'threads' }]
+    });
+
+    assert.equal(first.addedCount, 1);
+    assert.equal(second.addedCount, 1);
+    assert.equal(getCell(gateway.values[1], '원문 플랫폼'), 'naver · amadejjs');
+    assert.equal(getCell(gateway.values[2], '원문 플랫폼'), 'naver · donijoa0307');
+    assert.notEqual(getCell(gateway.values[1], 'entry_key'), getCell(gateway.values[2], 'entry_key'));
+});
+
+test('SNS Sheet Store recognizes tracked provider-only rows for a legacy default connection', async () => {
+    const gateway = createMemoryGateway();
+    const store = createSnsSheetStore({ gateway });
+    const oldEntry = { guid: 'legacy-guid', sourcePlatform: 'naver', originalUrl: 'https://blog.naver.com/amadejjs/10' };
+    await store.appendEntryDeliveries({ entry: oldEntry, channels: [{ id: 'channel-1', service: 'threads' }] });
+    const result = await store.appendEntryDeliveries({
+        entry: { ...oldEntry, sourceIdentity: 'naver:amadejjs', sourceConnectionLabel: 'amadejjs', sourceConnectionLegacy: true },
+        channels: [{ id: 'channel-2', service: 'bluesky' }]
+    });
+    assert.equal(result.addedCount, 0);
+    assert.equal(result.reason, 'entry_already_tracked');
+    assert.equal(gateway.values.length, 2);
+});
+
 test('SNS Sheet Store appends a feed batch with one read and one write', async () => {
     const gateway = createMemoryGateway();
     let readCount = 0;

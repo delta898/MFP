@@ -325,7 +325,7 @@
             <form class="ui-settings-card" id="settings-next-sns-distribution-form" data-settings-next-optional-scope="sns-distribution" aria-busy="false">
               <div class="ui-settings-card-heading"><div><div class="ui-settings-card-title-row"><label class="ui-settings-card-title-toggle"><input id="settings-next-sns-distribution-enabled" type="checkbox" aria-label="블로그 자동 공유 사용" disabled></label><h3>블로그 자동 공유</h3></div><p>선택한 블로그의 RSS에서 새 글을 확인해 SNS 채널에 자동 공유합니다.</p></div><span id="settings-next-sns-distribution-status" class="ui-status-badge" data-state="neutral" role="status" aria-live="polite">저장 상태 확인 중</span></div>
               <div id="settings-next-sns-distribution-fields" class="settings-next-sns-distribution-fields" aria-disabled="true">
-                <fieldset class="ui-settings-choice-group settings-next-sns-source-group"><legend>공유할 블로그</legend><label><input id="settings-next-sns-source-naver" type="checkbox" value="naver" disabled> 네이버 블로그</label><label><input id="settings-next-sns-source-wordpress" type="checkbox" value="wordpress" disabled> 워드프레스</label></fieldset>
+                <fieldset class="ui-settings-choice-group settings-next-sns-source-group"><legend>공유할 블로그</legend><div id="settings-next-sns-source-connections" class="settings-next-sns-source-connections"></div><p class="settings-next-sns-source-help">새로 선택한 블로그는 현재 RSS 글을 기준으로 삼고, 이후 새 글부터 공유 대기열에 추가합니다.</p></fieldset>
                 <div id="settings-next-buffer-publishing-picker"></div>
               </div>
               <p id="settings-next-sns-distribution-feedback" class="ui-settings-card-feedback" role="status" aria-live="polite"></p>

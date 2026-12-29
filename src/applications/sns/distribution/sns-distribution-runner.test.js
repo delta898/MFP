@@ -772,6 +772,34 @@ test('distribution runner reports an empty queue without calling Buffer', async 
     assert.equal(called, false);
 });
 
+test('distribution runner preserves queued deliveries after their source blog is deselected', async () => {
+    const store = createStore([{
+        rowNumber: 2,
+        entryKey: 'entry-1',
+        deliveryKey: 'delivery-1',
+        status: '대기',
+        sourcePlatform: 'naver · donijoa0307',
+        channelId: 'channel-1',
+        service: 'threads',
+        channelName: 'Threads',
+        title: '이미 대기 중인 글',
+        summary: '요약',
+        originalUrl: 'https://blog.naver.com/donijoa0307/1'
+    }]);
+    const published = [];
+    const runner = createRunner({
+        CONFIG: createConfig({ SNS_SOURCE_BLOGS: [], SNS_SOURCE_CONNECTION_IDS: [] }),
+        store,
+        socialPublisher: { async publishMany(items) { published.push(...items); return items.map((item) => ({ success: true, deliveryKey: item.deliveryKey, channelId: item.channelId })); } }
+    });
+
+    const result = await runner.run('test');
+
+    assert.equal(result.success, true);
+    assert.equal(published.length, 1);
+    assert.deepEqual(store.results.map((item) => item.status), ['완료']);
+});
+
 test('distribution runner sends one Telegram alert only after final channel failures', async () => {
     const store = createStore([{
         rowNumber: 2,

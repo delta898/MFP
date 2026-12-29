@@ -109,6 +109,7 @@ const { createSnsSheetStoreComposition } = require('./sns-sheet-store');
 const { createCardNewsRuntime } = require('./card-news-runtime');
 const { normalizeCardNewsBuiltinSources, normalizeCardNewsRssSources } = require('../applications/card-news/sources/feed-sources');
 const { createSnsRssDiscovery } = require('../applications/sns/distribution/sns-rss-discovery');
+const { createSnsSourceBaselinesRepository } = require('../adapters/storage/config/sns-source-baselines');
 const { createRssFeedClient } = require('../adapters/web/rss-feed-client');
 const { createSnsDistributionRunner } = require('../applications/sns/distribution/sns-distribution-runner');
 const { createSnsAiService } = require('../applications/sns/generation/sns-ai-service');
@@ -403,6 +404,7 @@ const snsRssDiscovery = createSnsRssDiscovery({
     License,
     fetchFeed: createRssFeedClient({ httpClient: axios, logger: Logger }).fetchAndParse,
     store: snsSheetStore,
+    sourceBaselines: createSnsSourceBaselinesRepository({ fs, resolveConfigPath: resolveWritableConfigPath }),
     getEnableSnsDistribution,
     Logger,
     httpClient: axios

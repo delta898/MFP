@@ -41,7 +41,7 @@ function settingsNextOptionalValues(scope) {
   };
   if (scope === 'sns-distribution') return {
     SNS_PUBLISH_ENABLED: document.getElementById('settings-next-sns-distribution-enabled')?.checked === true,
-    SNS_SOURCE_BLOGS: ['naver', 'wordpress'].filter((source) => document.getElementById(`settings-next-sns-source-${source}`)?.checked),
+    SNS_SOURCE_CONNECTION_IDS: Array.from(document.querySelectorAll('#settings-next-sns-source-connections input[type="checkbox"]:checked'), (input) => String(input.value || '').trim()).filter(Boolean),
     BUFFER_ORGANIZATION_ID: String(document.getElementById('settings-next-buffer-organization')?.value || '').trim(),
     BUFFER_CHANNELS: settingsNextSelectedBufferChannels()
   };
@@ -96,7 +96,7 @@ function settingsNextSelectedBufferChannels() {
 function settingsNextSnsDistributionValuesSnapshot(values = settingsNextOptionalValues('sns-distribution')) {
   return {
     SNS_PUBLISH_ENABLED: values.SNS_PUBLISH_ENABLED === true,
-    SNS_SOURCE_BLOGS: [...new Set(values.SNS_SOURCE_BLOGS || [])].sort(),
+    SNS_SOURCE_CONNECTION_IDS: [...new Set(values.SNS_SOURCE_CONNECTION_IDS || [])].sort(),
     BUFFER_ORGANIZATION_ID: String(values.BUFFER_ORGANIZATION_ID || '').trim(),
     BUFFER_CHANNEL_IDS: [...new Set((values.BUFFER_CHANNELS || []).map((channel) => String(channel?.id || channel?.channelId || '').trim()).filter(Boolean))].sort()
   };
@@ -163,6 +163,56 @@ function settingsNextRenderSnsDistribution() {
     ? (Array.isArray(settingsNextOptionalState.bufferConnection.channels) ? settingsNextOptionalState.bufferConnection.channels : [])
     : [];
   const saving = settingsNextOptionalState.busy.has('sns-distribution');
+  const sourcesRoot = document.getElementById('settings-next-sns-source-connections');
+  const availableSources = Array.isArray(fields.SNS_AVAILABLE_SOURCE_CONNECTIONS) ? fields.SNS_AVAILABLE_SOURCE_CONNECTIONS : [];
+  const selectedSourceIds = new Set(Array.isArray(fields.SNS_SOURCE_CONNECTION_IDS) ? fields.SNS_SOURCE_CONNECTION_IDS : []);
+  if (sourcesRoot) {
+    sourcesRoot.replaceChildren();
+    const groups = [
+      ['naver', '네이버'],
+      ['wordpress', 'WordPress'],
+      ['unknown', '연결 확인 필요']
+    ];
+    for (const [provider, title] of groups) {
+      const connections = availableSources.filter((source) => source.provider === provider);
+      if (!connections.length) continue;
+      const group = document.createElement('div');
+      group.className = 'settings-next-sns-source-provider';
+      const heading = document.createElement('span');
+      heading.className = 'settings-next-sns-source-provider-label';
+      heading.textContent = title;
+      group.append(heading);
+      for (const source of connections) {
+        const label = document.createElement('label');
+        label.className = 'settings-next-sns-source-option';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = String(source.id || '');
+        input.checked = selectedSourceIds.has(input.value);
+        input.disabled = !source.active && !source.unavailable;
+        input.addEventListener('change', () => {
+          settingsNextOptionalState.fields.SNS_SOURCE_CONNECTION_IDS = Array.from(
+            document.querySelectorAll('#settings-next-sns-source-connections input[type="checkbox"]:checked'),
+            (checkbox) => String(checkbox.value || '').trim()
+          ).filter(Boolean);
+          settingsNextSyncSnsDistributionSaveState();
+        });
+        const name = document.createElement('span');
+        name.textContent = String(source.label || source.id || '블로그');
+        if (source.unavailable) name.textContent += ' (연결을 찾을 수 없음)';
+        else if (!source.active) name.textContent += ' (연결 중지)';
+        label.append(input, name);
+        group.append(label);
+      }
+      sourcesRoot.append(group);
+    }
+    if (!availableSources.length) {
+      const empty = document.createElement('span');
+      empty.className = 'muted';
+      empty.textContent = '연결된 블로그가 없습니다.';
+      sourcesRoot.append(empty);
+    }
+  }
   const selectedIds = new Set((Array.isArray(fields.BUFFER_CHANNELS) ? fields.BUFFER_CHANNELS : []).map((channel) => String(channel?.id || channel?.channelId || '').trim()));
   const normalized = availableChannels.map(settingsNextBufferChannel).filter((channel) => channel.id);
   BufferPublishingPicker.render(pickerRoot, {
@@ -312,16 +362,11 @@ function settingsNextOptionalRenderStatuses() {
 function settingsNextOptionalApply(data = {}) {
   settingsNextOptionalState.fields = { ...(data.fields || {}) };
   const fields = settingsNextOptionalState.fields;
-  const selectedBlogs = new Set(Array.isArray(fields.SNS_SOURCE_BLOGS) ? fields.SNS_SOURCE_BLOGS : []);
   const enabledInput = document.getElementById('settings-next-sns-distribution-enabled');
   if (enabledInput) enabledInput.checked = fields.SNS_PUBLISH_ENABLED === true;
-  ['naver', 'wordpress'].forEach((source) => {
-    const input = document.getElementById(`settings-next-sns-source-${source}`);
-    if (input) input.checked = selectedBlogs.has(source);
-  });
   settingsNextOptionalState.snsDistributionSavedSnapshot = settingsNextSnsDistributionValuesSnapshot({
     SNS_PUBLISH_ENABLED: fields.SNS_PUBLISH_ENABLED,
-    SNS_SOURCE_BLOGS: fields.SNS_SOURCE_BLOGS,
+    SNS_SOURCE_CONNECTION_IDS: fields.SNS_SOURCE_CONNECTION_IDS,
     BUFFER_ORGANIZATION_ID: fields.BUFFER_ORGANIZATION_ID,
     BUFFER_CHANNELS: fields.BUFFER_CHANNELS
   });
@@ -402,7 +447,7 @@ function settingsNextOptionalValidate(scope, values) {
     if (!settingsNextOptionalSecretConfigured('buffer')) return 'Buffer 연결을 먼저 완료해 주세요.';
     if (!values.BUFFER_ORGANIZATION_ID) return 'Buffer 작업 공간을 선택해 주세요.';
     if (!values.BUFFER_CHANNELS.length) return '공유할 SNS 채널을 1개 이상 선택해 주세요.';
-    if (!values.SNS_SOURCE_BLOGS.length) return '공유할 블로그를 1개 이상 선택해 주세요.';
+    if (!values.SNS_SOURCE_CONNECTION_IDS.length) return '공유할 블로그를 1개 이상 선택해 주세요.';
   }
   if (scope === 'telegram' && (!values.NOTIFY_TELEGRAM_BOT_TOKEN && !settingsNextOptionalSecretConfigured(scope))) return 'Bot Token을 입력해 주세요.';
   if (scope === 'slack' && !values.NOTIFY_SLACK_WEBHOOK_URL && !settingsNextOptionalSecretConfigured(scope)) return 'Webhook URL을 입력해 주세요.';

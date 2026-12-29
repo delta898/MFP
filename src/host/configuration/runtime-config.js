@@ -347,6 +347,14 @@ const CONFIG = {
         return [...new Set(source.map((item) => String(item || '').trim().toLowerCase()))]
             .filter((item) => item === 'naver' || item === 'wordpress');
     })(),
+    SNS_SOURCE_CONNECTION_IDS: Array.isArray(structuredConfig.automation.publish?.social?.source_connection_ids)
+        ? [...new Set(structuredConfig.automation.publish.social.source_connection_ids.map((id) => String(id || '').trim()).filter(Boolean))]
+        : undefined,
+    SNS_SOURCE_BASELINES: structuredConfig.automation.publish?.social?.source_baselines
+        && typeof structuredConfig.automation.publish.social.source_baselines === 'object'
+        && !Array.isArray(structuredConfig.automation.publish.social.source_baselines)
+        ? structuredConfig.automation.publish.social.source_baselines
+        : {},
 
     // Publish
     IMAGE_OPTIMIZATION_ENABLED: structuredConfig.publish?.image_optimization_enabled !== false,

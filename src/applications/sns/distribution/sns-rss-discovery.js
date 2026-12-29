@@ -1,7 +1,9 @@
 const axios = require('axios');
 const { buildEntryKey } = require('./sns-sheet-store');
 const { extractFeedSummary, extractOgImage, extractOgDescription } = require('../../../utilities/feeds/feed-entry');
-const { resolveConfiguredBlogFeedDefinitions, resolveWordPressFeedUrl, sortOldestFirst } = require('../../../utilities/feeds/configured-blog-feeds');
+const { sortOldestFirst } = require('../../../utilities/feeds/configured-blog-feeds');
+const { resolveWordPressFeedUrl } = require('../../../utilities/feeds/configured-blog-feeds');
+const { toSnsFeedDefinitions, listSnsSourceConnections } = require('./source-connections');
 
 function normalizeSourceBlogs(value) {
     const source = Array.isArray(value) ? value : [];
@@ -10,32 +12,44 @@ function normalizeSourceBlogs(value) {
 }
 
 function resolveSnsFeedDefinitions(config = {}) {
-    return resolveConfiguredBlogFeedDefinitions(config);
+    return toSnsFeedDefinitions(config);
 }
 
 function validateSnsDiscoveryConfig(config = {}, feedDefinitions = resolveSnsFeedDefinitions(config)) {
     const errors = [];
     const channels = Array.isArray(config.BUFFER_CHANNELS) ? config.BUFFER_CHANNELS : [];
     const sourceBlogs = normalizeSourceBlogs(config.SNS_SOURCE_BLOGS);
+    const selectedConnectionIds = Array.isArray(config.SNS_SOURCE_CONNECTION_IDS)
+        ? [...new Set(config.SNS_SOURCE_CONNECTION_IDS.map((id) => String(id || '').trim()).filter(Boolean))]
+        : [];
     if (!String(config.BUFFER_API_KEY || '').trim()) errors.push('Buffer API Key');
     if (!String(config.BUFFER_ORGANIZATION_ID || '').trim()) errors.push('Buffer Organization');
     if (channels.length === 0) errors.push('Buffer 발행 채널');
-    if (sourceBlogs.length === 0) errors.push('SNS 발행 대상 블로그');
+    if ((Array.isArray(config.SNS_SOURCE_CONNECTION_IDS) && selectedConnectionIds.length === 0)
+        || (!Array.isArray(config.SNS_SOURCE_CONNECTION_IDS) && sourceBlogs.length === 0)) errors.push('SNS 발행 대상 블로그');
 
-    const configuredSources = new Set(feedDefinitions.map((feed) => feed.sourcePlatform));
-    const effectiveSourceBlogs = sourceBlogs.filter((source) => configuredSources.has(source));
-    const unavailableSourceBlogs = sourceBlogs.filter((source) => !configuredSources.has(source));
-    if (sourceBlogs.length > 0 && effectiveSourceBlogs.length === 0) {
-        for (const source of unavailableSourceBlogs) {
-            errors.push(source === 'naver' ? '네이버 블로그 ID' : 'WordPress URL');
-        }
+    const allConnections = listSnsSourceConnections(config);
+    const selectedSourceIds = Array.isArray(config.SNS_SOURCE_CONNECTION_IDS)
+        ? new Set(selectedConnectionIds)
+        : new Set(allConnections.filter((connection) => sourceBlogs.includes(connection.provider)).map((connection) => connection.id));
+    const activeSourceIds = new Set(feedDefinitions.map((feed) => feed.sourceConnectionId));
+    const unavailableSourceConnections = [...selectedSourceIds].filter((id) => !activeSourceIds.has(id));
+    const unavailableSourceBlogs = Array.isArray(config.SNS_SOURCE_CONNECTION_IDS)
+        ? []
+        : sourceBlogs.filter((provider) => !allConnections.some((connection) => connection.provider === provider));
+    if (unavailableSourceBlogs.length > 0 && activeSourceIds.size === 0) {
+        for (const provider of unavailableSourceBlogs) errors.push(provider === 'naver' ? '네이버 블로그 ID' : 'WordPress URL');
+    }
+    if (selectedSourceIds.size > 0 && activeSourceIds.size === 0) {
+        errors.push('활성화된 공유 블로그 연결');
     }
     return {
         ready: errors.length === 0,
         errors,
         channels,
         sourceBlogs,
-        effectiveSourceBlogs,
+        selectedSourceIds: [...selectedSourceIds],
+        unavailableSourceConnections,
         unavailableSourceBlogs
     };
 }
@@ -46,11 +60,14 @@ function createSnsRssDiscovery(options = {}) {
         License,
         fetchFeed,
         store,
+        sourceBaselines,
         getEnableSnsDistribution,
         Logger
     } = options;
     const httpClient = options.httpClient || axios;
-    if (!CONFIG || !License || typeof fetchFeed !== 'function' || !store || typeof getEnableSnsDistribution !== 'function') {
+    if (!CONFIG || !License || typeof fetchFeed !== 'function' || !store || !sourceBaselines
+        || typeof sourceBaselines.get !== 'function' || typeof sourceBaselines.markInitialized !== 'function'
+        || typeof getEnableSnsDistribution !== 'function') {
         throw new Error('SNS RSS Discovery 의존성이 올바르지 않습니다.');
     }
 
@@ -125,86 +142,117 @@ function createSnsRssDiscovery(options = {}) {
             };
         }
 
-        const selectedSources = new Set(readiness.effectiveSourceBlogs);
-        let existingRows;
-        try {
-            existingRows = await store.listRows();
-        } catch (error) {
-            Logger?.error?.(`${runLabel} SNS 시트 기존 항목 조회 실패: ${error.message}`);
-            throw error;
-        }
-        const trackedEntryKeys = new Set(
-            existingRows.map((row) => String(row.entryKey || '').trim()).filter(Boolean)
-        );
         const descriptors = [];
         const feedSummaries = [];
+        const failures = [];
         let discoveredCount = 0;
         let duplicateCount = 0;
 
         for (const feed of feedDefinitions) {
-            Logger?.info?.(`${runLabel} 피드 조회 시작: ${feed.sourcePlatform} (${feed.url})`);
+            Logger?.info?.(`${runLabel} 피드 조회 시작: ${feed.sourceLabel} (${feed.url})`);
             let items;
             try {
                 items = await fetchFeed(feed.url);
             } catch (error) {
-                Logger?.error?.(`${runLabel} 피드 조회 실패: ${feed.sourcePlatform} (${feed.url}) - ${error.message}`);
-                throw error;
+                Logger?.error?.(`${runLabel} 피드 조회 실패: ${feed.sourceLabel} (${feed.url}) - ${error.message}`);
+                failures.push({ sourceConnectionId: feed.sourceConnectionId, label: feed.sourceLabel, message: error.message });
+                feedSummaries.push({
+                    sourceConnectionId: feed.sourceConnectionId,
+                    sourcePlatform: feed.sourcePlatform,
+                    sourceLabel: feed.sourceLabel,
+                    feedUrl: feed.url,
+                    discoveredCount: 0,
+                    newCount: 0,
+                    error: error.message
+                });
+                continue;
             }
             discoveredCount += items.length;
             const summary = {
+                sourceConnectionId: feed.sourceConnectionId,
                 sourcePlatform: feed.sourcePlatform,
+                sourceLabel: feed.sourceLabel,
                 feedUrl: feed.url,
                 discoveredCount: items.length,
-                newCount: 0
+                newCount: 0,
+                baselineCount: 0
             };
-            Logger?.info?.(`${runLabel} 피드 조회 완료: ${feed.sourcePlatform}, 발견 ${items.length}건`);
+            Logger?.info?.(`${runLabel} 피드 조회 완료: ${feed.sourceLabel}, 발견 ${items.length}건`);
 
-            for (const item of sortOldestFirst(items)) {
-                const entry = {
-                    guid: String(item.guid || '').trim(),
-                    sourcePlatform: feed.sourcePlatform,
-                    title: String(item.title || '').trim(),
-                    summary: String(item.summary || extractFeedSummary(item.description, item.content)).trim(),
-                    originalUrl: String(item.link || '').trim(),
-                    imageUrl: String(item.imageUrl || '').trim(),
-                    rssPublishedAt: String(item.pubDate || '').trim()
-                };
+            let baseline;
+            try { baseline = sourceBaselines.get(feed.sourceConnectionId); }
+            catch (error) {
+                failures.push({ sourceConnectionId: feed.sourceConnectionId, label: feed.sourceLabel, message: error.message });
+                summary.error = error.message;
+                feedSummaries.push(summary);
+                continue;
+            }
 
-                let entryKey;
+            const entryCandidates = sortOldestFirst(items).map((item) => ({
+                guid: String(item.guid || '').trim(),
+                sourcePlatform: feed.sourcePlatform,
+                sourceConnectionId: feed.sourceConnectionId,
+                sourceIdentity: feed.sourceIdentity,
+                sourceLabel: feed.sourceLabel,
+                sourceConnectionLabel: feed.sourceConnectionLabel,
+                sourceConnectionLegacy: feed.legacy === true,
+                title: String(item.title || '').trim(),
+                summary: String(item.summary || extractFeedSummary(item.description, item.content)).trim(),
+                originalUrl: String(item.link || '').trim(),
+                imageUrl: String(item.imageUrl || '').trim(),
+                rssPublishedAt: String(item.pubDate || '').trim()
+            }));
+
+            if (!baseline) {
+                const fingerprints = entryCandidates.map((entry) => {
+                    try { return buildEntryKey(entry); } catch (_error) { return ''; }
+                }).filter(Boolean);
                 try {
-                    entryKey = buildEntryKey(entry);
+                    sourceBaselines.markInitialized(feed.sourceConnectionId, fingerprints);
+                    summary.baselineCount = entryCandidates.length;
+                    Logger?.info?.(`${runLabel} 첫 수집 기준선 저장: ${feed.sourceLabel}, ${summary.baselineCount}건`);
                 } catch (error) {
+                    failures.push({ sourceConnectionId: feed.sourceConnectionId, label: feed.sourceLabel, message: error.message });
+                    summary.error = error.message;
+                }
+                feedSummaries.push(summary);
+                continue;
+            }
+
+            const baselineKeys = new Set(Array.isArray(baseline.fingerprints) ? baseline.fingerprints : []);
+
+            for (const entry of entryCandidates) {
+                let fingerprint;
+                try { fingerprint = buildEntryKey(entry); }
+                catch (error) {
                     Logger?.warn?.(`⚠️ [SNS] RSS 항목 식별 실패 (${entry.originalUrl || entry.title}): ${error.message}`);
                     continue;
                 }
-                if (trackedEntryKeys.has(entryKey)) {
+                if (baselineKeys.has(fingerprint)) {
                     duplicateCount += 1;
                     continue;
                 }
 
-                trackedEntryKeys.add(entryKey);
                 if (!entry.imageUrl || !entry.summary) {
                     const metadata = await resolvePageMetadata(entry.originalUrl);
                     if (!entry.imageUrl) entry.imageUrl = metadata.imageUrl;
                     if (!entry.summary) entry.summary = metadata.summary;
                 }
-                const selected = selectedSources.has(feed.sourcePlatform);
                 descriptors.push({
                     entry,
-                    status: selected ? '대기' : '건너뜀',
-                    log: selected ? '' : 'SNS 발행 대상 블로그에서 제외됨'
+                    status: '대기'
                 });
                 summary.newCount += 1;
             }
+
             feedSummaries.push(summary);
         }
 
         let appendResult;
         try {
-            appendResult = await store.appendEntriesDeliveries({
-                entries: descriptors,
-                channels: readiness.channels
-            });
+            appendResult = descriptors.length > 0
+                ? await store.appendEntriesDeliveries({ entries: descriptors, channels: readiness.channels })
+                : { addedEntryCount: 0, addedCount: 0 };
         } catch (error) {
             Logger?.error?.(`${runLabel} SNS 시트 반영 실패: 신규 원문 ${descriptors.length}건, ${error.message}`);
             throw error;
@@ -218,7 +266,9 @@ function createSnsRssDiscovery(options = {}) {
                 newEntryCount: Number(appendResult?.addedEntryCount || 0),
                 addedDeliveryCount: Number(appendResult?.addedCount || 0),
                 duplicateCount,
+                unavailableSourceConnections: readiness.unavailableSourceConnections,
                 unavailableSourceBlogs: readiness.unavailableSourceBlogs,
+                failures,
                 feedSummaries
             }
         };

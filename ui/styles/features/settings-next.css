@@ -502,9 +502,43 @@
 }
 
 .settings-next-sns-source-group {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: var(--ui-space-3);
+}
+
+.settings-next-sns-source-connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--ui-space-4);
+}
+
+.settings-next-sns-source-provider {
+  display: grid;
+  gap: var(--ui-space-2);
+  align-content: start;
+}
+
+.settings-next-sns-source-provider-label {
+  color: var(--ui-text-muted);
+  font-size: var(--ui-type-small-size);
+  font-weight: var(--ui-weight-semibold);
+}
+
+.settings-next-sns-source-option {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+
+.settings-next-sns-source-option span {
+  overflow-wrap: anywhere;
+}
+
+.settings-next-sns-source-help {
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: var(--ui-type-small-size);
 }
 
 .settings-next-input-action {

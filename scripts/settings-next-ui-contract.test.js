@@ -213,8 +213,7 @@ test('Settings Beta exposes the agreed top IA and core connection submenus as ac
     assert.doesNotMatch(html, /settings-next-buffer-workspace-summary|settings-next-buffer-organization-field|settings-next-sns-workspace-control/);
     assert.match(html, /id="settings-next-sns-distribution-enabled"/);
     assert.match(html, /id="settings-next-sns-distribution-save"[^>]*>저장/);
-    assert.match(html, /id="settings-next-sns-source-naver"/);
-    assert.match(html, /id="settings-next-sns-source-wordpress"/);
+    assert.match(html, /id="settings-next-sns-source-connections"/);
     assert.doesNotMatch(html, /settings-next-telegram-enabled|settings-next-slack-enabled/);
     const secrets = read('ui/scripts/features/settings/secrets.js');
     const optionalServices = read('ui/scripts/features/settings/optional-services.js');
@@ -229,7 +228,8 @@ test('Settings Beta exposes the agreed top IA and core connection submenus as ac
     assert.match(optionalServices, /function settingsNextLoadBufferWorkspaces/);
     assert.match(optionalServices, /BufferPublishingPicker\.render\(pickerRoot,\s*\{[\s\S]*?workspace: 'settings-next-buffer-organization'[\s\S]*?refresh: 'settings-next-buffer-workspaces-load'[\s\S]*?channels: 'settings-next-buffer-channel-list'/);
     assert.match(optionalServices, /maxChannels:\s*3/);
-    assert.match(optionalServices, /const selectedBlogs = new Set\(Array\.isArray\(fields\.SNS_SOURCE_BLOGS\)[\s\S]*?input\.checked = selectedBlogs\.has\(source\)/);
+    assert.match(optionalServices, /SNS_SOURCE_CONNECTION_IDS/);
+    assert.match(optionalServices, /settings-next-sns-source-connections/);
     assert.match(optionalServices, /BUFFER_CHANNELS: resolvedOrganizationId === previousOrganizationId[\s\S]*?settingsNextOptionalState\.fields\.BUFFER_CHANNELS/);
     assert.match(optionalServices, /settingsNextOptionalSecretConfigured\('buffer'\)[\s\S]*?settingsNextLoadBufferWorkspaces\(\)/);
     assert.match(optionalServices, /function settingsNextSnsDistributionValuesSnapshot/);

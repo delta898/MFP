@@ -90,7 +90,7 @@ function sha256(value) {
     return crypto.createHash('sha256').update(String(value || ''), 'utf8').digest('hex');
 }
 
-function buildEntryKey(entry = {}) {
+function buildLegacyEntryKey(entry = {}) {
     const guid = String(entry.guid || entry.rssGuid || '').trim();
     if (guid) return sha256(`guid\n${guid}`);
 
@@ -99,6 +99,25 @@ function buildEntryKey(entry = {}) {
         throw new Error('SNS entry_key 생성에는 RSS GUID 또는 원문 URL이 필요합니다.');
     }
     return sha256(`url\n${normalizedUrl}`);
+}
+
+function buildEntryKey(entry = {}) {
+    const legacyKey = buildLegacyEntryKey(entry);
+    const sourceIdentity = String(entry.sourceIdentity || '').trim().toLowerCase();
+    return sourceIdentity ? sha256(`source\n${sourceIdentity}\n${legacyKey}`) : legacyKey;
+}
+
+function sourcePlatformMatches(value, provider) {
+    const normalized = String(value || '').trim().toLowerCase();
+    const expected = String(provider || '').trim().toLowerCase();
+    return normalized === expected || normalized.startsWith(`${expected} · `) || normalized.startsWith(`${expected} | `);
+}
+
+function formatSourcePlatform(entry = {}) {
+    const provider = String(entry.sourcePlatform || entry.platform || '').trim().toLowerCase();
+    const label = String(entry.sourceConnectionLabel || '').trim();
+    if (!label) return provider;
+    return `${provider === 'wordpress' ? 'WordPress' : provider} · ${label}`;
 }
 
 function buildDeliveryKey(entryKey, channelId) {
@@ -188,6 +207,9 @@ function createSnsSheetStore(options = {}) {
         const channels = normalizeChannels(input.channels);
         const parsed = await readPreparedRows();
         const trackedEntryKeys = new Set(parsed.items.map((item) => item.entryKey).filter(Boolean));
+        const trackedOriginalUrls = new Set(parsed.items.map((item) => {
+            try { return normalizeOriginalUrl(item.originalUrl); } catch (_error) { return ''; }
+        }).filter(Boolean));
         const trackedDeliveryKeys = new Set(parsed.items.map((item) => item.deliveryKey).filter(Boolean));
         const entries = Array.isArray(input.entries) ? input.entries : [];
         const rows = [];
@@ -197,6 +219,7 @@ function createSnsSheetStore(options = {}) {
             const descriptor = candidate?.entry ? candidate : { entry: candidate };
             const entry = descriptor.entry || {};
             const entryKey = buildEntryKey(entry);
+            const legacyEntryKey = buildLegacyEntryKey(entry);
             const result = {
                 success: true,
                 addedCount: 0,
@@ -210,7 +233,10 @@ function createSnsSheetStore(options = {}) {
                 results.push(result);
                 continue;
             }
-            if (trackedEntryKeys.has(entryKey)) {
+            const originalUrlForMatch = normalizeOriginalUrl(entry.originalUrl || entry.url);
+            const matchesLegacyDefault = entry.sourceConnectionLegacy === true
+                && (trackedEntryKeys.has(legacyEntryKey) || (originalUrlForMatch && trackedOriginalUrls.has(originalUrlForMatch)));
+            if (trackedEntryKeys.has(entryKey) || matchesLegacyDefault) {
                 result.reason = 'entry_already_tracked';
                 results.push(result);
                 continue;
@@ -222,7 +248,7 @@ function createSnsSheetStore(options = {}) {
             }
             const originalUrl = normalizeOriginalUrl(entry.originalUrl || entry.url);
             if (!originalUrl) throw new Error('SNS 시트 등록에는 원문 URL이 필요합니다.');
-            const sourcePlatform = String(entry.sourcePlatform || entry.platform || '').trim().toLowerCase();
+            const sourcePlatform = formatSourcePlatform(entry);
             if (!sourcePlatform) throw new Error('SNS 시트 등록에는 원문 플랫폼이 필요합니다.');
 
             const rowValues = channels
@@ -255,6 +281,7 @@ function createSnsSheetStore(options = {}) {
             trackedEntryKeys.add(entryKey);
             for (const values of rowValues) {
                 trackedDeliveryKeys.add(values.deliveryKey);
+                trackedOriginalUrls.add(values.originalUrl);
                 rows.push(buildSheetRow(parsed.headers.length, parsed.headerMap, values));
             }
             result.addedCount = rowValues.length;
@@ -466,7 +493,7 @@ function createSnsSheetStore(options = {}) {
 
         const parsed = await readPreparedRows();
         const targets = parsed.items.filter(
-            (item) => item.sourcePlatform.toLowerCase() === normalizedSource && item.status === '대기'
+            (item) => sourcePlatformMatches(item.sourcePlatform, normalizedSource) && item.status === '대기'
         );
         const updates = [];
         const processedAt = now();
@@ -515,6 +542,7 @@ module.exports = {
     HEADER_TO_FIELD,
     normalizeOriginalUrl,
     buildEntryKey,
+    buildLegacyEntryKey,
     buildDeliveryKey,
     normalizeChannels,
     parseSheetRows,

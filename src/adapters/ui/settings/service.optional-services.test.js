@@ -32,6 +32,8 @@ function createHarness(initial = {}, overrides = {}) {
         BUFFER_CHANNELS: initial.integrations?.buffer?.channels || [],
         SNS_PUBLISH_ENABLED: initial.automation?.publish?.social?.enabled === true,
         SNS_SOURCE_BLOGS: initial.automation?.publish?.social?.source_blogs || [],
+        SNS_SOURCE_CONNECTION_IDS: initial.automation?.publish?.social?.source_connection_ids,
+        platforms: initial.platforms || {},
         NOTIFY_TELEGRAM_ENABLED: initial.notification?.telegram?.enabled === true,
         NOTIFY_TELEGRAM_INBOUND_ENABLED: initial.notification?.telegram?.inbound_enabled === true,
         NOTIFY_TELEGRAM_BOT_TOKEN: initial.notification?.telegram?.bot_token || '',
@@ -65,11 +67,13 @@ test('optional service normalization is scoped and connection cards do not own r
     assert.deepEqual(normalizeOptionalServiceSettings({ scope: 'sns-distribution', values: {
         SNS_PUBLISH_ENABLED: true,
         SNS_SOURCE_BLOGS: ['naver', 'wordpress', 'other'],
+        SNS_SOURCE_CONNECTION_IDS: null,
         BUFFER_ORGANIZATION_ID: 'org-1',
         BUFFER_CHANNELS: [{ id: 'channel-1', name: 'Threads', service: 'threads' }]
     } }).fields, {
         SNS_PUBLISH_ENABLED: true,
         SNS_SOURCE_BLOGS: ['naver', 'wordpress'],
+        SNS_SOURCE_CONNECTION_IDS: null,
         BUFFER_ORGANIZATION_ID: 'org-1',
         BUFFER_CHANNELS: [{ id: 'channel-1', name: 'Threads', displayName: 'Threads', service: 'threads' }]
     });
@@ -300,13 +304,17 @@ test('SNS distribution saves RSS source and Buffer delivery policy without broad
     const initial = {
         integrations: { buffer: { api_key: 'buffer-secret', organization_id: 'old-org', channels: [{ id: 'old-channel' }] } },
         automation: { publish: { social: { enabled: false, interval_min: 10, ai_mode: 'none', source_blogs: ['naver'] } } },
-        platforms: { naver: { user_id: 'keep-user' } }
+        platforms: {
+            naver: { user_id: 'keep-user' },
+            wordpress: { url: 'https://blog.example', user_id: 'writer' }
+        }
     };
     const calls = [];
     const { CONFIG, configPath, service } = createHarness(initial, { syncAutoRunnerWithConfig: () => calls.push('sync') });
     const result = await service.saveOptionalServiceSettings({ scope: 'sns-distribution', values: {
         SNS_PUBLISH_ENABLED: true,
         SNS_SOURCE_BLOGS: ['wordpress'],
+        SNS_SOURCE_CONNECTION_IDS: ['wordpress-legacy'],
         BUFFER_ORGANIZATION_ID: 'org-2',
         BUFFER_CHANNELS: [{ id: 'channel-2', displayName: '@bloggenius', service: 'threads' }]
     } });
