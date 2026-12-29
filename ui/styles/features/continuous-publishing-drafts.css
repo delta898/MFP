@@ -687,7 +687,7 @@
 
 .blog-next-target-picker[hidden],
 .blog-next-target-picker [hidden] {
-  display: none !important;
+  display: none;
 }
 
 .blog-next-target-picker-select-shell {
@@ -700,8 +700,8 @@
   width: 100%;
 }
 
-.blog-next-target-picker-backing {
-  display: none !important;
+.blog-next-target-picker-backing[hidden] {
+  display: none;
 }
 
 .blog-next-site-hosting-inline:not([hidden]) {

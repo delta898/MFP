@@ -167,9 +167,9 @@ test('Settings Beta exposes the agreed top IA and core connection submenus as ac
     assert.doesNotMatch(html, /<h3>Google 계정<\/h3>|settings-next-google-connect|settings-next-google-test/);
     assert.match(html, /id="settings-next-content-status"[^>]*>확인 필요/);
     assert.match(html, /id="settings-next-naver-id"/);
-    assert.match(html, /id="settings-next-wordpress-url"/);
-    assert.match(html, /id="settings-next-wordpress-password-visibility"[^>]*aria-label="새 애플리케이션 비밀번호 표시"/);
-    assert.match(html, /id="settings-next-wordpress-password-hint"/);
+    assert.match(html, /id="settings-next-wordpress-new-url"/);
+    assert.match(html, /id="settings-next-wordpress-new-password"[^>]*type="password"/);
+    assert.match(html, /id="settings-next-wordpress-connections"/);
     assert.match(html, /aria-label="블로그 발행 채널 준비 상태"/);
     assert.match(html, /settings-next-naver-readiness/);
     assert.match(html, /settings-next-wordpress-readiness/);
@@ -307,7 +307,7 @@ test('Settings Beta controller applies scoped changes seamlessly and protects pe
     assert.match(script, /settingsNextSetScopeFeedback\('naver'/);
     assert.match(script, /settingsNextSetScopeFeedback\('wordpress'/);
     assert.match(script, /입력값은 반영되었습니다/);
-    assert.match(script, /아이디는 반영되었습니다/);
+    assert.match(script, /settingsNextLoadNaverConnections/);
     assert.doesNotMatch(script, /저장하고|저장됨|저장되지 않은/);
     assert.doesNotMatch(script, /save-status/);
     assert.match(script, /WORDPRESS_APP_PASSWORD_CONFIGURED/);
@@ -452,11 +452,11 @@ test('Settings Beta cards use one status, one feedback surface, and action-only 
 
     assert.match(actions, /button\.ui-danger-action/);
     assert.doesNotMatch(html, /settings-next-google-disconnect" class="ghost ui-danger-action"/);
-    assert.match(html, /settings-next-naver-logout" class="ghost ui-danger-action"/);
+    assert.match(html, /id="settings-next-naver-save-connections"/);
     assert.match(html, /settings-next-google-sheet-create[\s\S]*settings-next-google-sheet-pick/);
-    assert.match(html, /settings-next-naver-status[\s\S]*settings-next-naver-detail[\s\S]*settings-next-naver-feedback[\s\S]*ui-settings-card-footer[\s\S]*settings-next-naver-logout[\s\S]*settings-next-naver-login/);
-    assert.match(html, /settings-next-wordpress-status[\s\S]*settings-next-wordpress-feedback[\s\S]*ui-settings-card-footer[\s\S]*settings-next-wordpress-save/);
-    assert.equal((html.match(/class="settings-next-completion-group"/g) || []).length, 2);
+    assert.match(html, /settings-next-naver-status[\s\S]*settings-next-naver-detail[\s\S]*settings-next-naver-connections[\s\S]*settings-next-naver-save-connections[\s\S]*settings-next-naver-feedback/);
+    assert.match(html, /settings-next-wordpress-status[\s\S]*settings-next-wordpress-connections[\s\S]*settings-next-wordpress-save-connections[\s\S]*settings-next-wordpress-feedback/);
+    assert.equal((html.match(/id="settings-next-(?:naver|wordpress)-save-connections"/g) || []).length, 2);
     assert.equal((html.match(/id="settings-next-(?:google|content|naver|wordpress)-feedback"/g) || []).length, 3);
     assert.doesNotMatch(html, /settings-next-channel-summary/);
     assert.doesNotMatch(html, /settings-next-(?:content|naver|wordpress)-save-status/);
@@ -511,7 +511,7 @@ test('Settings Beta shows operation loading only on the initiating action', () =
     assert.match(script, /busyAction === 'logout' \? '로그아웃 중\.\.\.' : '로그아웃'/);
     assert.doesNotMatch(script, /SetScopeFeedback\([^\n]*확인 중/);
     assert.doesNotMatch(script, /SetFeedback\('settings-next-wordpress-feedback',\s*'[^']*확인하고 있습니다/);
-    assert.doesNotMatch(script, /연결을 확인했습니다\.|로그인했습니다\.|로그아웃했습니다\.|연동 성공/);
+    assert.doesNotMatch(script, /Set(?:Scope)?Feedback\([^\n]*(?:연결을 확인했습니다\.|로그인했습니다\.|로그아웃했습니다\.|연동 성공)/);
     assert.match(styles, /\.ui-settings-card-feedback\s*\{[\s\S]*min-block-size[\s\S]*white-space: nowrap/);
     assert.match(read('ui/scripts/features/settings/secrets.js'), /function initOpaqueSettingsSecretToggles/);
     assert.match(app, /@include scripts\/features\/settings\/card\.js/);

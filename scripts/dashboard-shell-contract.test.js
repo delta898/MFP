@@ -83,7 +83,7 @@ test('Dashboard channel chips expose brand icons, states, and publish-channel de
     assert.match(dashboardScript, /const DASHBOARD_CHANNELS = Object\.freeze\(\[/);
     assert.match(dashboardScript, /id: 'naver'[\s\S]*?form: 'settings-next-naver-form'/);
     assert.match(dashboardScript, /id: 'wordpress'[\s\S]*?form: 'settings-next-wordpress-form'/);
-    assert.match(dashboardScript, /function createDashboardChannelButton\(channel, state, label, reason = '', checkedAt = ''\)/);
+    assert.match(dashboardScript, /function createDashboardChannelButton\(channel, state, label, reason = '', checkedAt = '', slotSummary = null\)/);
     assert.doesNotMatch(dashboardScript, /shortLabel|statusCopy/);
     assert.match(dashboardScript, /button\.dataset\.dashboardChannel = channel\.id/);
     assert.match(dashboardScript, /button\.style\.setProperty\('--channel-brand', channel\.brand\)/);

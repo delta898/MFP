@@ -235,6 +235,10 @@
       "classification": "canonical_migration"
     },
     {
+      "path": "supabase/migrations/20261220235040_publishing_connection_limits.sql",
+      "classification": "canonical_migration"
+    },
+    {
       "path": "supabase/operations/ai/2026-09-22_ai_model_catalog_2026-09-22-1_draft.sql",
       "classification": "ai_catalog_operator_action"
     },
@@ -464,6 +468,10 @@
     },
     {
       "path": "supabase/operations/ai/2026-12-21_kie-image-models-development.sql",
+      "classification": "ai_catalog_operator_action"
+    },
+    {
+      "path": "supabase/operations/ai/2026-12-29_ai-model-refresh-development.sql",
       "classification": "ai_catalog_operator_action"
     },
     {

@@ -120,6 +120,7 @@ test('JavaScript manifest preserves its execution order and remains within its s
         'scripts/features/blog/runner.js',
         'scripts/features/blog/writing-intent.js',
         'scripts/features/card-news/image-model-selection.js',
+        'scripts/features/card-news/text-model-selection.js',
         'scripts/features/card-news/source-preview.js',
         'scripts/features/card-news/signature-requests.js',
         'scripts/features/card-news/generation-workflow.js',

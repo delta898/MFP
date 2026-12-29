@@ -81,7 +81,7 @@
   gap: 1rem;
   margin-top: 1.25rem;
   padding-top: 1.25rem;
-  border-top: 1px solid var(--ui-border, #c8dce6);
+  border-top: 1px solid var(--ui-border-default);
 }
 
 .settings-next-naver-connection-list {
@@ -95,7 +95,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.7rem;
-  border: 1px solid var(--ui-border, #c8dce6);
+  border: 1px solid var(--ui-border-default);
   border-radius: 0.75rem;
 }
 
@@ -124,18 +124,18 @@
 .settings-next-naver-connection-name input {
   min-height: 2rem;
   padding: 0.25rem 0.55rem;
-  font-weight: 650;
+  font-weight: var(--ui-weight-semibold);
 }
 
 .settings-next-naver-connection-name input[readonly] {
-  color: var(--ui-text, #173947);
+  color: var(--ui-text-primary);
   cursor: default;
 }
 
 .settings-next-naver-connection-ids {
   margin: 0;
-  color: var(--ui-text-muted, #526b78);
-  font-size: 0.82rem;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-caption-size);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -181,7 +181,7 @@
   flex: 1;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .settings-next-naver-add-row {
     grid-template-columns: 1fr;
   }

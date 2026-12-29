@@ -132,7 +132,9 @@ test('Card News is a top-level source-preview workflow', () => {
     assert.match(html, /<details id="card-news-image-model-control" class="card-news-image-model-control" data-card-news-image-model-control>[\s\S]*?id="card-news-image-model-summary"[\s\S]*?id="card-news-image-provider-select"[\s\S]*?id="card-news-image-model-select"/);
     assert.match(html, /class="ui-select-shell"><select id="card-news-image-provider-select"/);
     assert.match(html, /class="ui-select-shell"><select id="card-news-image-model-select"/);
-    assert.match(html, /id="card-news-generation-image-model-slot" class="card-news-image-model-slot">\s*<details id="card-news-image-model-control"/);
+    assert.match(html, /data-card-news-text-model-control[\s\S]*?data-card-news-text-provider[\s\S]*?data-card-news-text-model/);
+    assert.match(script, /getCardNewsTextModelSelection/);
+    assert.match(html, /id="card-news-generation-image-model-slot" class="card-news-image-model-slot">[\s\S]*?<details id="card-news-image-model-control"/);
     assert.match(html, /id="card-news-generation-image-action-group" class="card-news-image-action-group">\s*<button id="card-news-generate-button"/);
     assert.match(html, /<div class="card-news-result-actions">\s*<div class="card-news-result-header-spacer"[\s\S]*class="card-news-signature-field"[\s\S]*id="card-news-result-image-model-slot" class="card-news-image-model-slot"><\/div>\s*<div class="card-news-result-button-group">/);
     assert.match(html, /card-news-result-button-group">[\s\S]*?<div class="card-news-image-action-group card-news-result-image-actions">[\s\S]*?id="card-news-bulk-image-action"/);
@@ -274,8 +276,8 @@ test('Card News owns a focused source manager without coupling source changes to
     assert.match(html, /id="card-news-source-manager"[^>]*aria-labelledby="card-news-source-manager-title"/);
     assert.doesNotMatch(cardNewsHtml, /id="card-news-source-manager-close"/);
     assert.match(html, /id="card-news-source-manager-cancel"[^>]*>취소<\/button>/);
-    assert.match(html, /data-card-news-builtin-source[^>]*> 네이버/);
-    assert.match(html, /data-card-news-builtin-source[^>]*> WordPress/);
+    assert.match(html, /id="card-news-blog-connections"/);
+    assert.match(sourceManager, /data-card-news-connection-id=/);
     assert.match(html, /id="card-news-source-add"[^>]*>RSS 추가</);
     assert.match(html, /HTTPS RSS를 최대 3개까지 추가/);
     assert.match(app, /card-news\/source-manager\.js/);

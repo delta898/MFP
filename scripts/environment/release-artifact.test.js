@@ -1,6 +1,8 @@
 'use strict';
 
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 const {
     createReleaseArtifact,
@@ -35,7 +37,9 @@ test('release artifact deterministically fingerprints canonical migrations and f
 
     assert.equal(first.fingerprint, second.fingerprint);
     assert.equal(first.sourceRevision, REVISION);
-    assert.equal(first.payload.migrations.length, 37);
+    const migrationFiles = fs.readdirSync(path.join(process.cwd(), 'supabase/migrations'))
+        .filter((file) => file.endsWith('.sql')).sort();
+    assert.deepEqual(first.payload.migrations.map((item) => item.version), migrationFiles.map((file) => file.split('_')[0]));
     assert.equal(
         first.payload.migrations.some((item) => item.version === '202608290000'),
         true
