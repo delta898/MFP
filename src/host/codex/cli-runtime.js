@@ -11,6 +11,11 @@ const LATEST_VERSION_CACHE_MS = 6 * 60 * 60 * 1000;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 const CODEX_INSTALL_GUIDE_URL = 'https://learn.chatgpt.com/docs/cli';
 
+// Codex may return an ID-style display name. Keep the slug unchanged for execution.
+function formatCodexModelName(value) {
+    return String(value || '').trim().replace(/^(GPT-\d+(?:\.\d+)?)-([A-Za-z]+)$/i, '$1 $2');
+}
+
 function createCodexCliRuntime(options = {}) {
     const fs = options.fs || fsDefault;
     const path = options.path || pathDefault;
@@ -149,7 +154,7 @@ function createCodexCliRuntime(options = {}) {
             catch (_) { throw Object.assign(new Error('Codex CLI 모델 목록 형식이 올바르지 않습니다.'), { code: 'CODEX_MODEL_LIST_INVALID' }); }
             return (Array.isArray(parsed) ? parsed : parsed?.models || [])
                 .filter((model) => model && model.visibility === 'list' && model.supported_in_api !== false)
-                .map((model) => ({ provider: CODEX_PROVIDER, code: String(model.slug || model.id || '').trim(), name: String(model.display_name || model.name || model.slug || '').trim(), transport: 'codex_cli', capabilities: {} }))
+                .map((model) => ({ provider: CODEX_PROVIDER, code: String(model.slug || model.id || '').trim(), name: formatCodexModelName(model.display_name || model.name || model.slug || model.id), transport: 'codex_cli', capabilities: {} }))
                 .filter((model) => /^[A-Za-z0-9._/-]{1,120}$/.test(model.code));
         }
         let models;
@@ -334,4 +339,4 @@ function createCodexCliRuntime(options = {}) {
     return Object.freeze({ findExecutable, getModels, getCachedModels, getStatus, getVersionStatus, startLogin, logout, verifyModel, generate, codexHome });
 }
 
-module.exports = { createCodexCliRuntime, CODEX_PROVIDER };
+module.exports = { createCodexCliRuntime, CODEX_PROVIDER, formatCodexModelName };
