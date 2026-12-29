@@ -346,7 +346,7 @@ function renderCardNewsGeneration(generation, options = {}) {
     <article class="card-news-result-item${card.image_status === 'failed' && !card.image_url ? ' is-image-failed' : ''}" data-card-news-result-index="${card.index}">
       <div class="card-news-result-image-wrap${card.image_url ? '' : ' is-empty'}">
         ${card.image_url
-          ? `<img src="${escapeHtml(cardNewsUrlWithSignature(card.image_url))}" alt="${escapeHtml(`${card.index}번째 카드: ${card.headline}`)}">`
+          ? `<img src="${escapeHtml(cardNewsUrlWithSignature(card.image_url, { preview: true }))}" alt="${escapeHtml(`${card.index}번째 카드: ${card.headline}`)}">`
           : `<div class="card-news-result-image-empty"><span>${card.image_status === 'failed' ? '이미지 생성 실패' : '이미지 미지정'}</span><small>${card.image_status === 'failed' ? escapeHtml(card.image_error || '다시 시도하거나 내 이미지로 채울 수 있습니다.') : 'AI로 만들거나 내 이미지로 채울 수 있습니다.'}</small></div>`}
         <div class="card-news-media-actions${card.image_url ? '' : ' is-empty'}${cardNewsViewState.imageOperation?.mode === 'single' && Number(cardNewsViewState.imageOperation.cardIndex) === Number(card.index) ? ' is-working' : ''}">
           ${importedGeneration ? '' : (() => {

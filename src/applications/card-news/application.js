@@ -348,11 +348,11 @@ function createCardNewsService(deps = {}) {
                 socialPublisher: deps.socialPublisher,
                 mediaTransport: deps.mediaTransport,
                 urlService: deps.urlService,
-                prepareAssets: (assets, signature, expectedSignature, previewToken) => outgoingImageService.prepareAssets(
+                prepareAssets: (assets, signature, expectedSignature) => outgoingImageService.prepareAssets(
                     assets,
                     signature,
                     expectedSignature,
-                    { previewToken }
+                    { force: true }
                 ),
                 fileSystem: fs,
                 pathApi: path,
@@ -694,7 +694,7 @@ function createCardNewsService(deps = {}) {
         return outgoingImageService.prepareAssets([asset], signature, expectedSignature, options).then((prepared) => prepared[0]);
     }
 
-    async function createExportBundle(generationId, signature = '', expectedSignature, previewToken = '') {
+    async function createExportBundle(generationId, signature = '', expectedSignature) {
         if (!generationService?.createExportBundle) {
             throw createApiError('CARD_NEWS_EXPORT_UNAVAILABLE', '전체 이미지 받기 기능이 준비되지 않았습니다.', 500);
         }
@@ -707,7 +707,7 @@ function createCardNewsService(deps = {}) {
                 assets,
                 signature,
                 expectedSignature,
-                previewToken ? { previewToken } : { force: true }
+                { force: true }
             );
             const assetDataByName = Object.fromEntries(prepared.map((asset) => [asset.file_name, asset.buffer]));
             return generationService.createExportBundle(generationId, { assetDataByName });
@@ -730,9 +730,6 @@ function createCardNewsService(deps = {}) {
     async function publish(input = {}) {
         if (!publishingService?.publish) {
             throw createApiError('CARD_NEWS_PUBLISHING_UNAVAILABLE', '카드뉴스 SNS 발행 기능이 준비되지 않았습니다.', 500);
-        }
-        if (!String(input.preview_token || '')) {
-            throw createApiError('CARD_NEWS_SIGNATURE_PREVIEW_STALE', '미리보기 확인 정보가 없습니다. 미리보기를 새로고침한 뒤 다시 진행해 주세요.', 409);
         }
         try {
             const result = await publishingService.publish(input);

@@ -27,7 +27,6 @@ const cardNewsViewState = {
   imageModels: null,
   imageModelChoiceLoading: false,
   signaturePreviewEffectiveSignature: '',
-  signaturePreviewToken: '',
   signaturePreviewResolved: false,
   publishingOutcome: '',
   projectId: '',
@@ -58,7 +57,7 @@ async function loadCardNewsSignaturePolicy(options = {}) {
     if (signature) query.set('signature', signature);
     policy = await fetchJson(`/api/v1/card-news/signature-policy${query.size ? `?${query}` : ''}`);
   } catch (_) {
-    policy = { editable: false, default_signature: 'BlogGenius.kr', effective_signature: 'BlogGenius.kr' };
+    policy = { editable: false, default_signature: 'BlogGenius.kr', effective_signature: 'BlogGenius.kr', request_failed: true };
   }
   if (requestId !== cardNewsViewState.signaturePolicyRequestId) return;
   cardNewsViewState.signaturePolicy = policy;
@@ -91,8 +90,7 @@ async function loadCardNewsSignaturePolicy(options = {}) {
     && previousResolved
     && previousEffectiveSignature !== policy?.effective_signature;
   cardNewsViewState.signaturePreviewEffectiveSignature = String(policy?.effective_signature ?? 'BlogGenius.kr');
-  cardNewsViewState.signaturePreviewToken = String(policy?.preview_token || '');
-  cardNewsViewState.signaturePreviewResolved = true;
+  cardNewsViewState.signaturePreviewResolved = !policy.request_failed;
   if (cardNewsViewState.generation && (changed || !previousResolved)) renderCardNewsGeneration(cardNewsViewState.generation, { scroll: false });
   if (changed && options.notifyOnChange === true) {
     showUiToast({
@@ -108,8 +106,10 @@ async function loadCardNewsSignaturePolicy(options = {}) {
 
 async function ensureCardNewsSignaturePreviewCurrent() {
   const previewWasResolved = cardNewsViewState.signaturePreviewResolved;
-  const { changed } = await loadCardNewsSignaturePolicy();
-  if (!cardNewsViewState.signaturePreviewToken) {
+  const result = await loadCardNewsSignaturePolicy();
+  if (!result) return false;
+  const { changed, policy } = result;
+  if (policy?.request_failed) {
     showUiToast({ level: 'error', title: '미리보기 확인 실패', message: '서명 기준을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
     return false;
   }

@@ -255,10 +255,9 @@ test('publish uploads images to public media in order, sends an ordered Buffer a
                 },
                 async remove(item) { deleted.push(item.id); return true; }
             }),
-            async prepareAssets(assets, signature, expectedSignature, previewToken) {
+            async prepareAssets(assets, signature, expectedSignature) {
                 assert.equal(signature, 'My Brand');
                 assert.equal(expectedSignature, 'My Brand');
-                assert.equal(previewToken, 'preview-token');
                 return assets.map((asset) => ({ ...asset, buffer: Buffer.from(`watermarked-${asset.index}`) }));
             },
             pollIntervalMs: 0,
@@ -270,8 +269,7 @@ test('publish uploads images to public media in order, sends an ordered Buffer a
             channel_ids: ['instagram-1', 'bluesky-1'],
             text: '제주 카드뉴스',
             signature: 'My Brand',
-            expected_signature: 'My Brand',
-            preview_token: 'preview-token'
+            expected_signature: 'My Brand'
         });
 
         assert.equal(result.success, true);

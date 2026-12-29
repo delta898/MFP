@@ -325,7 +325,6 @@ async function publishCardNews() {
   // signature policy snapshot the user just reviewed.
   const signature = getCardNewsSignatureForRequest();
   const expectedSignature = cardNewsViewState.signaturePreviewEffectiveSignature;
-  const previewToken = cardNewsViewState.signaturePreviewToken;
   setCardNewsPublishing(true);
   const status = document.getElementById('card-news-publishing-status');
   const resultElement = document.getElementById('card-news-publishing-result');
@@ -340,8 +339,7 @@ async function publishCardNews() {
       channel_ids: channelIds,
       text,
       signature,
-      expected_signature: expectedSignature,
-      preview_token: previewToken
+      expected_signature: expectedSignature
     });
     if (status) {
       status.textContent = result.success

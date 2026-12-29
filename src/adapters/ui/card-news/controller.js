@@ -199,10 +199,7 @@ function createCardNewsController(deps = {}) {
                         fileName,
                         searchParams?.get('signature') || '',
                         searchParams?.get('expected_signature'),
-                        {
-                            force: searchParams?.get('download') === '1',
-                            previewToken: searchParams?.get('preview_token') || ''
-                        }
+                        { force: searchParams?.get('download') === '1' }
                     )
                     : service.resolveAsset(generationId, fileName));
             } catch (error) {
@@ -238,8 +235,7 @@ function createCardNewsController(deps = {}) {
                 const bundle = await service.createExportBundle(
                     generationId,
                     searchParams?.get('signature') || '',
-                    searchParams?.get('expected_signature'),
-                    searchParams?.get('preview_token') || ''
+                    searchParams?.get('expected_signature')
                 );
                 res.writeHead(200, {
                     'Content-Type': bundle.mime_type,

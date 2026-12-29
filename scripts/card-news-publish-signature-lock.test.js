@@ -15,6 +15,6 @@ test('Card News captures preview-bound signature values before locking publish c
     publishing.indexOf('\nasync function ', publishing.indexOf('async function publishCardNews()') + 1)
   );
 
-  assert.match(publishFlow, /ensureCardNewsSignaturePreviewCurrent\(\)[\s\S]*const signature = getCardNewsSignatureForRequest\(\);[\s\S]*const expectedSignature = cardNewsViewState\.signaturePreviewEffectiveSignature;[\s\S]*const previewToken = cardNewsViewState\.signaturePreviewToken;[\s\S]*setCardNewsPublishing\(true\);/);
-  assert.match(publishFlow, /signature,[\s\S]*expected_signature: expectedSignature,[\s\n]*preview_token: previewToken/);
+  assert.match(publishFlow, /ensureCardNewsSignaturePreviewCurrent\(\)[\s\S]*const signature = getCardNewsSignatureForRequest\(\);[\s\S]*const expectedSignature = cardNewsViewState\.signaturePreviewEffectiveSignature;[\s\S]*setCardNewsPublishing\(true\);/);
+  assert.match(publishFlow, /signature,[\s\S]*expected_signature: expectedSignature/);
 });
