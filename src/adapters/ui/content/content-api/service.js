@@ -13,6 +13,8 @@ const { presentNaverPublishProgress } = require('../../../../adapters/ui/naver-p
 const { createAiGenerationOperationManager } = require('../../../../services/ai/generation-operation-manager');
 const { buildCompletionLinks } = require('../../../../adapters/ui/blog-publishing-presentation');
 const { createManuscriptDraftService, validateImageBuffer } = require('../../../../applications/blog/manuscript-drafts/application');
+const { createShoppingManuscriptApplication } = require('../../../../applications/shopping/manuscript-drafts/application');
+const { readGeneratedManuscriptFolder } = require('../../../storage/manuscript-drafts/generated-folder-reader');
 const { selectManuscriptImagePromptContext } = require('../../../../applications/blog/posting/manuscript-image-prompt-context');
 const { buildSetupReadiness } = require('../../../../services/configuration-readiness/service');
 const { buildBlogGenerationPrompt } = require('../../../../applications/blog/writing/blog-generation-prompt');
@@ -1309,6 +1311,7 @@ function createContentApiService(deps = {}) {
                         });
                     }
                 });
+                if (snapshot.settings?.requireAffiliateUrl) await requireShoppingExecution();
                 const reportNaverProgress = createNaverPublishProgressReporter({
                     lease, fallbackPostStatus: snapshot.settings?.postStatus, logger: Logger
                 });
@@ -1425,6 +1428,29 @@ function createContentApiService(deps = {}) {
                         reportNaverProgress(progress);
                     }
                 }, { signal: lease.signal });
+            });
+        },
+
+        async createShoppingManuscriptDraft(requestBody = {}) {
+            await requireShoppingExecution();
+            if (Object.hasOwn(requestBody, 'markdownText')) {
+                const application = createShoppingManuscriptApplication({
+                    createDraft: (input, metadata) => getManuscriptDraftService().createFolderDraft(input, metadata)
+                });
+                return application.createManual(requestBody);
+            }
+            const selectedModel = requestBody.text_model_selection
+                ? await resolveBlogAiModel('text', requestBody.text_model_selection) : null;
+            const application = createShoppingManuscriptApplication({
+                buildPost: (url, options) => ShoppingManager.buildPostFromShortUrl(url, options),
+                readFolder: (directory) => readGeneratedManuscriptFolder(directory, { fs, path }),
+                createDraft: (input, metadata) => getManuscriptDraftService().createFolderDraft(input, metadata),
+                generation: deps.shoppingGenerationApplication,
+                relatedPostsEnabled: await resolveRelatedPostsEnabled()
+            });
+            return application.generate({
+                ...requestBody,
+                textModelSelection: selectedModel ? { provider: selectedModel.provider, code: selectedModel.code } : null
             });
         },
 

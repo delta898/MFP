@@ -98,6 +98,7 @@
 // @include scripts/shell/navigation.js
 // @include scripts/features/content-workspace/blog-topics.js
 // @include scripts/features/shopping/quick-preview.js
+// @include scripts/features/shopping/manuscript-workspace.js
 // @include scripts/features/shopping/items.js
 // @include scripts/features/shopping/image-settings.js
 // @include scripts/shared/publishing/prerequisites.js

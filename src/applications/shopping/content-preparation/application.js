@@ -4180,7 +4180,10 @@ const ShoppingManager = {
         if (typeof generation?.generateText !== 'function') {
             throw new TypeError('Shopping Generation Application is required to generate shopping manuscripts.');
         }
-        const aiRaw = await generation.generateText(aiPrompt, runtimeOptions.signal ? { signal: runtimeOptions.signal } : {});
+        const aiRaw = await generation.generateText(aiPrompt, {
+            ...(runtimeOptions.signal ? { signal: runtimeOptions.signal } : {}),
+            ...(runtimeOptions.textModelSelection ? { modelSelection: runtimeOptions.textModelSelection } : {})
+        });
         const aiData = parseAiJson(aiRaw, titleBase);
         const blockCountBefore = Array.isArray(aiData.blocks) ? aiData.blocks.length : 0;
         enrichShoppingAiData(aiData, titleBase, productData.commerceData, productData.reviewData);

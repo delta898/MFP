@@ -78,6 +78,7 @@ function createContentRouteHandler(deps = {}) {
         if (pathname === '/api/v1/blog/local-markdown/preview') return controller.localMarkdownPreview(ctx);
         if (pathname === '/api/v1/blog/local-markdown/publish') return controller.localMarkdownPublish(ctx);
         if (pathname === '/api/v1/shopping/quick-publish') return controller.shoppingQuickPublish(ctx);
+        if (pathname === '/api/v1/shopping/manuscript-drafts') return controller.shoppingManuscriptDraft(ctx);
         if (pathname === '/api/v1/shopping/preview') return controller.shoppingPreview(ctx);
         if (pathname === '/api/v1/blog/topics') return controller.blogTopics(ctx);
         if (pathname === '/api/v1/blog/ai-models') return controller.blogAiModels(ctx);

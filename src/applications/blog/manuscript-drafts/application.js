@@ -630,7 +630,7 @@ function createManuscriptDraftService(options = {}) {
         }
     }
 
-    function createFolderDraft(input = {}) {
+    function createFolderDraft(input = {}, sourceMetadata = {}) {
         const selectedFiles = Array.isArray(input.selectedFiles) ? input.selectedFiles : [];
         const { preferredEntry } = resolveMarkdownEntryFromSelectedFiles(selectedFiles);
         const entries = normalizeSelectedFiles(selectedFiles);
@@ -656,6 +656,7 @@ function createManuscriptDraftService(options = {}) {
                 id,
                 revision: 1,
                 source_kind: 'folder',
+                ...(sourceMetadata.affiliateUrl ? { source_metadata: { affiliateUrl: sourceMetadata.affiliateUrl } } : {}),
                 source_label: String(input.folderName || preview.source.folderName || '원고 폴더').slice(0, 300),
                 created_at: createdAt,
                 updated_at: createdAt,
@@ -1118,6 +1119,9 @@ function createManuscriptDraftService(options = {}) {
             selectedFiles: selectedFiles.map((entry) => ({ ...entry, relativePath: `draft-${manifest.id}/${entry.name}` })),
             settings: {
                 ...manifest.settings,
+                ...(manifest.source_metadata?.affiliateUrl ? {
+                    affiliateUrl: manifest.source_metadata.affiliateUrl, requireAffiliateUrl: true
+                } : {}),
                 imageMode: 'prompt_only',
                 postStatus: forcedDraft ? 'draft' : requestedPostStatus,
                 scheduleDate

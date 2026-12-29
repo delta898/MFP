@@ -139,6 +139,7 @@ function createProductApiRouteHandler(deps = {}) {
     });
 
     const contentApiService = createContentApiService({
+        shoppingGenerationApplication: deps.shoppingGenerationApplication,
         relatedPostsService: deps.relatedPostsService,
         fetchReferenceContent: deps.fetchReferenceContent,
         referenceSearchGateway: deps.referenceSearchGateway,

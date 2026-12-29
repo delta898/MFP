@@ -937,3 +937,14 @@ test('startup cleanup removes expired drafts while preserving recent work', () =
         fs.rmSync(workspaceDir, { recursive: true, force: true });
     }
 });
+
+test('retains shopping affiliate metadata in the publish payload after editing', () => {
+    const { workspaceDir, service, input } = fixture();
+    try {
+        const draft = service.createFolderDraft(input, { affiliateUrl: 'https://example.test/item' });
+        const edited = service.updateMarkdown({ draftId: draft.draftId, revision: draft.revision, markdownText: '# 제목\n\n수정한 본문' });
+        const payload = service.buildPublishPayload({ draftId: edited.draftId, revision: edited.revision });
+        assert.equal(payload.settings.affiliateUrl, 'https://example.test/item');
+        assert.equal(payload.settings.requireAffiliateUrl, true);
+    } finally { fs.rmSync(workspaceDir, { recursive: true, force: true }); }
+});

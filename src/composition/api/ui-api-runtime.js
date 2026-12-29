@@ -10,6 +10,7 @@ const { createSelectableAiModelsService } = require('../../services/ai/selectabl
 
 function createUiApiRuntime(deps = {}) {
     const {
+        shoppingGenerationApplication,
         APP_VERSION,
         Logger,
         Updater,
@@ -466,6 +467,7 @@ function createUiApiRuntime(deps = {}) {
 
     function createProductApiDeps() {
         const baseDeps = {
+            shoppingGenerationApplication,
             APP_VERSION,
             Logger,
             Updater,

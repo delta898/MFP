@@ -1021,6 +1021,7 @@ function scheduleUiReload(host, port) {
     }, 500);
 }
 const uiApiRouteRuntime = createUiApiRuntime({
+    shoppingGenerationApplication,
     APP_VERSION,
     Logger,
     Updater,

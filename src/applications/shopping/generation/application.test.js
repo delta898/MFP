@@ -48,3 +48,19 @@ test('Shopping Generation Application rejects unavailable models and empty promp
     await assert.rejects(application.generateText('   '), /prompt must be a non-empty string/);
     assert.equal(calls, 0);
 });
+
+test('uses the requested text model without forwarding selection as transport context', async () => {
+    const calls = [];
+    const application = createShoppingGenerationApplication({
+        getTextModel: () => ({ provider: 'google', code: 'default' }),
+        aiGeneration: {
+            resolveModel: (_kind, selection) => selection.modelId === 'chosen' ? selection : null,
+            async generateText(request, context) { calls.push({ request, context }); return { content: '원고' }; }
+        }
+    });
+    await application.generateText('prompt', { modelSelection: { provider: 'google', code: 'chosen' } });
+    assert.deepEqual(calls[0].request.modelSelection, { provider: 'google', modelId: 'chosen' });
+    assert.deepEqual(calls[0].context, {});
+    await assert.rejects(application.generateText('prompt', { modelSelection: { provider: 'google', code: 'missing' } }),
+        { code: 'SHOPPING_AI_MODEL_UNAVAILABLE' });
+});

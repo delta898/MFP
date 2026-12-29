@@ -1494,6 +1494,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                 throwIfStopped();
                 const naverRes = await publishNaver(workspace.tempDir, {
                     headless,
+                    ...(requestBody.requireAffiliateUrl ? { affiliateUrl: requestBody.affiliateUrl, requireAffiliateUrl: true } : {}),
                     category: requestBody?.naverCategory || '',
                     naverConnectionId: requestBody?.naverConnectionId || '',
                     postStatus,
@@ -1534,6 +1535,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                             content: marked.parse(wordpressContent.contentMarkdown),
                             status: postStatus,
                             category: requestBody?.wordpressCategory || '',
+                            wordpressConnectionId: requestBody?.wordpressConnectionId || '',
                             assets: wordpressContent.assets,
                             ...(featuredAsset ? { featuredAsset } : {})
                         };

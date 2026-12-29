@@ -12,7 +12,7 @@ test('shopping quick panel owns a standalone image management disclosure', () =>
   assert.match(html, /<details class="blog-next-disclosure" id="shopping-quick-image-settings">/);
   assert.ok(
     html.indexOf('id="shopping-quick-image-settings"') < html.indexOf('id="shopping-quick-writing-settings"')
-    && html.indexOf('id="shopping-quick-writing-settings"') < html.indexOf('id="shopping-quick-publish-settings"'),
+    && html.indexOf('id="shopping-quick-writing-settings"') < html.indexOf('id="shopping-step-publish"'),
     'image management comes before writing and publish settings'
   );
   assert.match(html, /<strong>이미지 관리<\/strong>/);

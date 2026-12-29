@@ -601,10 +601,7 @@ async function loadBlogNextSiteHostingTargets({ preserveSelection = true, select
     } else if (!sites.length) {
       setBlogNextSiteHostingMessage('생성된 사이트가 없습니다. 사이트를 먼저 만들어 주세요.');
     } else {
-      const disabledCount = sites.length - eligibleCount;
-      setBlogNextSiteHostingMessage(disabledCount
-        ? `포스팅 가능한 사이트 ${eligibleCount}개 · 포스팅할 수 없는 사이트 ${disabledCount}개는 사유와 함께 표시됩니다.`
-        : `포스팅 가능한 사이트 ${eligibleCount}개`);
+      setBlogNextSiteHostingMessage('');
     }
     const activeType = BLOG_NEXT_DRAFT_TYPES.includes(blogNextActiveInputMode) ? blogNextActiveInputMode : 'ai';
     if (isBlogNextSiteHostingTarget(activeType)) {

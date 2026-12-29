@@ -2285,11 +2285,76 @@ async function run() {
         });
 
         reportSmokePhase('Opening app (waiting for DOMContentLoaded; navigation timeout 30s)');
+        if (process.argv.includes('--shopping-manuscript')) {
+            await page.route('**/api/v1/blog/ai-models', (route) => route.fulfill({ json: { success: true, data: {
+                text: { options: [{ provider: 'google', code: 'first', name: 'First' }, { provider: 'google', code: 'second', name: 'Second' }],
+                    default: { provider: 'google', code: 'first' } }
+            } } }));
+        }
         await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
         smokeProgress.pageUrl = page.url();
         await awaitSmokeCheck('Waiting for app navigation API', page.waitForFunction(() => typeof window.navigateTo === 'function'));
         await awaitSmokeCheck('Waiting for Dashboard activation', page.waitForFunction(() => document.getElementById('view-dashboard')?.classList.contains('active')));
         await awaitSmokeCheck('Waiting for Dashboard initial flow state', page.waitForFunction(() => document.getElementById('dashboard-flow-subject')?.textContent === '현재 실행 중인 글이 없습니다.'));
+        if (process.argv.includes('--shopping-manuscript')) {
+            reportSmokePhase('Checking shopping manuscript editing');
+            const draftId = '33333333-3333-4333-8333-333333333333';
+            let draft = { draftId, revision: 1, rawMarkdown: '# 쇼핑 제목\n\n상품 본문', images: [] };
+            let generationRequest;
+            await page.route('**/api/v1/shopping/manuscript-drafts', (route) => {
+                generationRequest = route.request().postDataJSON();
+                return route.fulfill({ json: { success: true, data: draft } });
+            });
+            await page.route(`**/api/v1/blog/manuscript-drafts/${draftId}/*`, async (route) => {
+                const action = new URL(route.request().url()).pathname.split('/').at(-1);
+                const body = route.request().postDataJSON();
+                if (action === 'markdown') draft = { ...draft, rawMarkdown: body.markdownText, revision: draft.revision + 1 };
+                if (action === 'settings') draft = { ...draft, revision: draft.revision + 1 };
+                const data = action === 'publish' ? { results: { naver: { success: true } }, manuscriptPreview: draft } : draft;
+                await route.fulfill({ json: { success: true, data } });
+            });
+            await page.evaluate(() => navigateTo('shopping'));
+            await page.locator('#shopping-step-prepare').waitFor({ state: 'visible' });
+            assert.equal(await page.locator('#shopping-step-preview [role="toolbar"]').isVisible(), true);
+            assert.equal(await page.locator('#shopping-step-preview .ProseMirror').isVisible(), true);
+            assert.equal(await page.locator('#shopping-step-publish input[value="site-hosting"]').count(), 0);
+            assert.equal(await page.locator('#shopping-step-publish #shopping-quick-category').count(), 1);
+            assert.equal(await page.locator('#shopping-quick-headless').isVisible(), true);
+            assert.equal(await page.locator('#shopping-quick-headless').isEnabled(), true);
+            const layout = await page.evaluate(() => {
+                const stage = document.getElementById('shopping-step-prepare').getBoundingClientRect();
+                const content = document.querySelector('#shopping-step-prepare .shopping-quick-source').getBoundingClientRect();
+                const preview = document.getElementById('shopping-quick-preview').getBoundingClientRect();
+                return { inset: content.left - stage.left, previewWidth: preview.width, contentWidth: content.width };
+            });
+            assert.ok(layout.inset > 0 && layout.previewWidth <= layout.contentWidth + 1, `shopping stage content should be inset and fit its container: ${JSON.stringify(layout)}`);
+            if (process.env.SHOPPING_SMOKE_SCREENSHOT) await page.screenshot({ path: process.env.SHOPPING_SMOKE_SCREENSHOT });
+            await page.locator('#shopping-quick-url').fill('https://naver.me/fixture');
+            await page.locator('#shopping-step-prepare .blog-next-ai-model-control > summary').click();
+            await page.locator('#shopping-text-model').selectOption('google|second');
+            assert.equal(await page.locator('#shopping-step-prepare .blog-next-ai-model-control').count(), 1);
+            await page.locator('#shopping-quick-generate-btn').click();
+            await page.locator('[data-shopping-mode="markdown"]').click();
+            assert.deepEqual(generationRequest.text_model_selection, { provider: 'google', code: 'second' });
+            await page.locator('#shopping-manuscript-markdown').fill('# 쇼핑 제목\n\n편집한 본문');
+            assert.equal(await page.locator('#shopping-step-publish #shopping-quick-target-wordpress').count(), 1);
+            assert.equal(await page.locator('#shopping-step-prepare #shopping-quick-target-wordpress').count(), 0);
+            await page.locator('#shopping-quick-target-wordpress').check();
+            assert.equal(await page.locator('#shopping-quick-headless').isVisible(), true);
+            assert.equal(await page.locator('#shopping-quick-headless').isDisabled(), true);
+            await page.locator('#shopping-quick-category').fill('상품');
+            assert.equal(await page.locator('#shopping-quick-wp-category').inputValue(), '상품');
+            await page.locator('#shopping-quick-target-naver').check();
+            assert.equal(await page.locator('#shopping-quick-headless').isEnabled(), true);
+            await page.locator('#shopping-manuscript-publish-btn').click();
+            await page.locator('#ui-dialog-confirm').click();
+            await page.waitForFunction(() => document.getElementById('shopping-manuscript-status')?.textContent.includes('완료'));
+            assert.match(draft.rawMarkdown, /편집한 본문/);
+            assert.equal(await page.locator('#shopping-manuscript-publish-btn').isDisabled(), true);
+            assert.deepEqual(pageErrors, []);
+            console.log('✅ shopping manuscript browser smoke passed');
+            return;
+        }
         if (process.argv.includes('--shopping-connections')) {
             reportSmokePhase('Checking shopping publishing connections');
             await page.evaluate(() => navigateTo('shopping'));

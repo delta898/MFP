@@ -10,12 +10,16 @@ test('shopping quick writing keeps direction visible and moves optional settings
   const view = read('ui/partials/views/shopping.html');
   const directionIndex = view.indexOf('id="shopping-quick-instruction"');
   const writingIndex = view.indexOf('id="shopping-quick-writing-settings"');
-  const publishIndex = view.indexOf('id="shopping-quick-publish-settings"');
+  const publishIndex = view.indexOf('id="shopping-step-publish"');
 
   assert.ok(directionIndex >= 0 && writingIndex > directionIndex && publishIndex > writingIndex);
   assert.match(view, /id="shopping-quick-writing-strategy"[\s\S]*value="search"[\s\S]*value="discovery"/);
   assert.match(view, /id="shopping-quick-content-focus"[\s\S]*value="auto"[\s\S]*value="product_intro"[\s\S]*value="comparison"[\s\S]*value="usage"/);
-  assert.match(view, /id="shopping-quick-publish-settings"[\s\S]*id="shopping-quick-target-naver"[\s\S]*id="shopping-quick-target-wordpress"/);
+  assert.match(view, /id="shopping-publish-settings-template"[\s\S]*@include blog-next\/publish-settings\.html/);
+  const workspace = read('ui/scripts/features/shopping/manuscript-workspace.js');
+  assert.match(workspace, /'blog-next-target-naver': 'shopping-quick-target-naver'/);
+  assert.match(workspace, /'blog-next-target-wordpress': 'shopping-quick-target-wordpress'/);
+  assert.match(workspace, /\[data-blog-next-site-target\]/);
   assert.doesNotMatch(view.slice(0, view.indexOf('id="shopping-tab-batch"')), /\sstyle=|\sonchange=/);
 });
 
@@ -39,10 +43,10 @@ test('shopping quick writing styles use semantic tokens for the new controls', (
   const view = read('ui/partials/views/shopping.html');
   const css = read('ui/styles/features/shopping-connect.css');
 
-  assert.match(view, /class="blog-next-disclosures shopping-quick-disclosures"/);
+  assert.match(view, /class="blog-next-preparation-disclosure"/);
   assert.match(view, /class="blog-next-disclosure" id="shopping-quick-writing-settings"/);
-  assert.match(view, /class="shopping-quick-action-groups"/);
-  assert.equal((view.match(/class="shopping-quick-action-row"/g) || []).length, 2);
+  assert.match(view, /class="blog-next-ai-action-row"/);
+  assert.match(view, /id="shopping-step-preview"[\s\S]*role="toolbar"/);
   assert.match(view, /class="shopping-quick-preview-icon"[\s\S]*?<svg viewBox="0 0 24 24"/);
   assert.match(css, /var\(--ui-border-default\)/);
   assert.match(css, /\.shopping-quick-preview-icon svg[\s\S]*?stroke:\s*currentColor/);
@@ -56,7 +60,8 @@ test('shopping quick writing copy describes user actions instead of internal con
   assert.match(view, />상품으로 글 만들기</);
   assert.match(view, />상품 불러오기<\/button>/);
   assert.match(view, /id="shopping-quick-product-label">상품명</);
-  assert.match(view, />글감 보관<\/button>[\s\S]*>바로 포스팅<\/button>/);
+  assert.match(view, />원고 만들기<\/button>/);
+  assert.match(view, /id="shopping-manuscript-publish-btn"[^>]*>즉시 발행/);
   assert.match(view, /id="shopping-quick-result" class="blog-next-form-result" role="status"/);
   assert.doesNotMatch(view.slice(0, view.indexOf('id="shopping-tab-batch"')), /id="shopping-quick-result"[^>]*scrollable-log/);
   assert.doesNotMatch(previewController, /확인된 상품명|상품 정보 확인/);
@@ -83,16 +88,15 @@ test('shopping quick save mirrors Blog Beta busy feedback and completion toast',
   );
 });
 
-test('shopping quick writing hides deferred storage actions until management returns', () => {
+test('shopping quick writing keeps deferred storage actions hidden', () => {
   const html = read('ui/partials/views/shopping.html');
   const source = read('ui/scripts/features/legacy-actions-controllers.js');
 
   assert.match(html, /id="shopping-quick-deferred-actions" hidden>[\s\S]*id="shopping-quick-save-btn"[\s\S]*id="shopping-quick-enqueue-btn"/);
   assert.doesNotMatch(html.match(/id="shopping-quick-deferred-actions"[\s\S]*?<\/div>/)?.[0] || '', /shopping-sheet-readiness/);
-  assert.match(html, />지금 포스팅<[\s\S]*id="shopping-sheet-readiness"/);
+  assert.match(html, /id="shopping-step-publish"[\s\S]*id="shopping-manuscript-publish-btn"/);
   assert.match(html, /id="shopping-quick-save-btn"[^>]*>글감 보관/);
   assert.match(html, /id="shopping-quick-enqueue-btn"[^>]*>발행 대기열에 추가/);
-  assert.match(html, /id="shopping-quick-publish-btn"[^>]*>바로 포스팅/);
   assert.match(source, /const enqueueShoppingQuickTopic = async/);
   assert.match(source, /action: 'enqueue'/);
 });

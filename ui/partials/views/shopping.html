@@ -25,6 +25,9 @@
             </div>
           </div>
 
+          <details class="blog-next-preparation-disclosure" open id="shopping-step-prepare">
+            <summary class="blog-next-workflow-step-head"><span class="blog-next-preparation-step">1</span><div><strong>원고 준비</strong><small>상품 정보를 확인하고 원고를 만듭니다.</small></div></summary>
+          <div class="shopping-step-content">
           <div class="shopping-quick-source">
             <label class="blog-next-field shopping-quick-url-field">
               <span>상품 URL <small>(필수)</small></span>
@@ -211,57 +214,7 @@
               </div>
             </details>
 
-            <details class="blog-next-disclosure" id="shopping-quick-publish-settings">
-              <summary>
-                <strong>발행 설정</strong>
-                <span id="shopping-quick-publish-summary">발행 대상 선택 · 즉시 발행</span>
-              </summary>
-              <div class="blog-next-disclosure-grid blog-next-form-grid">
-                <label class="blog-next-field">
-                  <span>네이버 카테고리 <small>(선택)</small></span>
-                  <input type="text" id="shopping-quick-naver-category" placeholder="예: 일상/생각">
-                </label>
-
-                <label class="blog-next-field">
-                  <span>워드프레스 카테고리 <small>(선택)</small></span>
-                  <input type="text" id="shopping-quick-wp-category" placeholder="예: Daily">
-                </label>
-
-                <label class="blog-next-field">
-                  <span>포스팅 옵션</span>
-                  <span class="ui-select-shell">
-                    <select id="shopping-quick-wp-post-status">
-                      <option value="publish" selected>즉시 발행</option>
-                      <option value="draft">임시 저장</option>
-                      <option value="schedule">예약 발행</option>
-                    </select>
-                  </span>
-                </label>
-
-                <label id="shopping-quick-wp-schedule-date-field" class="blog-next-field">
-                  <span>예약 일시 <small id="shopping-quick-schedule-required" hidden>(필수)</small></span>
-                  <input id="shopping-quick-wp-schedule-date" type="datetime-local" disabled>
-                </label>
-
-                <fieldset class="blog-next-field blog-next-field-wide blog-next-targets">
-                  <legend>포스팅 대상</legend>
-                  <label><input id="shopping-quick-target-naver" name="shopping-quick-target" type="radio"> 네이버 블로그</label>
-                  <label><input id="shopping-quick-target-wordpress" name="shopping-quick-target" type="radio"> 워드프레스</label>
-                  <span class="blog-next-target-picker">
-                    <span class="ui-select-shell blog-next-target-picker-select-shell">
-                      <select id="shopping-quick-naver-connection" aria-label="네이버 블로그 선택" hidden disabled></select>
-                      <select id="shopping-quick-wordpress-connection" aria-label="워드프레스 사이트 선택" hidden disabled></select>
-                    </span>
-                  </span>
-                </fieldset>
-
-                <div class="blog-next-field blog-next-field-wide blog-next-execution-options">
-                  <label class="blog-next-check-label" title="발행 시 브라우저 창을 띄우지 않고 백그라운드에서 조용히 실행합니다.">
-                    <input id="shopping-quick-headless" type="checkbox" checked> 보이지 않게 실행
-                  </label>
-                </div>
-              </div>
-            </details>
+          </div>
           <div class="blog-next-form-result-row">
             <p id="shopping-quick-result" class="blog-next-form-result" role="status" aria-live="polite"></p>
           </div>
@@ -276,26 +229,66 @@
                 <button id="shopping-quick-enqueue-btn" class="secondary" type="button">발행 대기열에 추가</button>
               </span>
             </div>
-            <div class="shopping-quick-action-row">
-              <span class="shopping-quick-action-copy">
-                <strong>지금 포스팅</strong>
-                <small>현재 상품 정보와 설정으로 원고를 만들고 포스팅합니다.</small>
-                <span id="shopping-sheet-readiness" class="blog-next-action-readiness" role="status" hidden>
-                  Google Spreadsheet 연결이 필요합니다.
-                  <button class="ui-text-action" type="button" data-shopping-capability-settings="content.sheet">Spreadsheet 설정하기</button>
-                </span>
-                <span id="shopping-ai-readiness" class="blog-next-action-readiness" role="status" hidden>
-                  AI 글쓰기 모델 설정이 필요합니다.
-                  <button class="ui-text-action" type="button" data-shopping-capability-settings="ai.text">AI 설정하기</button>
-                </span>
-                <span id="shopping-publish-readiness" class="blog-next-action-readiness" role="status" hidden>
-                  <span id="shopping-publish-readiness-message">발행 채널 설정이 필요합니다.</span>
-                  <button class="ui-text-action" type="button" data-shopping-capability-settings="publish.any">발행 채널 설정하기</button>
-                </span>
+            <div class="blog-next-ai-action-row">
+              <span class="blog-next-ai-action-copy"><strong>AI 원고 만들기</strong><small>상품 정보를 바탕으로 편집할 원고를 준비합니다.</small></span>
+              <span class="blog-next-ai-action-buttons">
+                <details class="blog-next-ai-model-control">
+                  <summary><span>Text Model</span><strong id="shopping-text-model-summary">모델 불러오는 중…</strong></summary>
+                  <div class="blog-next-ai-model-fields">
+                    <label><span>공급자</span><span class="ui-select-shell"><select id="shopping-text-provider" aria-label="Text Model 공급자" disabled></select></span></label>
+                    <label><span>모델</span><span class="ui-select-shell"><select id="shopping-text-model" aria-label="Text Model 모델" disabled></select></span></label>
+                    <small>쇼핑 원고 작성에 적용됩니다.</small>
+                  </div>
+                </details>
+                <button id="shopping-quick-generate-btn" class="primary" type="button">원고 만들기</button>
               </span>
-              <button id="shopping-quick-publish-btn" class="primary" type="button">바로 포스팅</button>
             </div>
           </div>
+          </div>
+          </details>
+          <details class="blog-next-disclosure blog-next-preview-disclosure" id="shopping-step-preview" open>
+            <summary class="blog-next-workflow-step-head"><span>2</span><div><strong>미리보기 · 원고 편집</strong><small>생성된 원고를 확인하고 수정합니다.</small></div></summary>
+            <div id="shopping-manuscript-workspace">
+              <div class="manuscript-editor-sticky-rail">
+                <div class="manuscript-editor-toolbar" role="toolbar" aria-label="원고 서식">
+                  <button type="button" data-shopping-command="paragraph" aria-label="본문">¶</button>
+                  <button type="button" data-shopping-command="heading" aria-label="소제목">H₂</button>
+                  <button type="button" data-shopping-command="bold" aria-label="굵게">B</button>
+                  <button type="button" data-shopping-command="italic" aria-label="기울임">I</button>
+                  <button type="button" data-shopping-command="bulletList" aria-label="글머리 목록">•≡</button>
+                  <button type="button" data-shopping-command="orderedList" aria-label="번호 목록">1≡</button>
+                  <button type="button" data-shopping-command="blockquote" aria-label="인용">❞</button>
+                  <button type="button" data-shopping-command="image" aria-label="이미지 추가">▧+</button>
+                  <button type="button" data-shopping-command="undo" aria-label="되돌리기">↶</button>
+                  <button type="button" data-shopping-command="redo" aria-label="다시 실행">↷</button>
+                </div>
+                <div class="manuscript-editor-counts" role="group" aria-label="원고 상태와 통계">
+                  <div class="manuscript-editor-counts-summary">
+                    <span id="shopping-manuscript-title-count">제목 0자</span>
+                    <span id="shopping-manuscript-body-count">본문 0자</span>
+                  </div>
+                </div>
+                <div class="manuscript-editor-mode" role="group" aria-label="원고 작업 방식">
+                  <button type="button" data-shopping-mode="block" aria-pressed="true">블록</button>
+                  <button type="button" data-shopping-mode="markdown" aria-pressed="false">Markdown</button>
+                  <button type="button" data-shopping-mode="view" aria-pressed="false">보기</button>
+                </div>
+              </div>
+              <div id="shopping-manuscript-editor" class="manuscript-editor-canvas" role="region" aria-label="쇼핑 원고 편집기"></div>
+              <textarea id="shopping-manuscript-markdown" class="blog-next-markdown-input" rows="18" aria-label="Markdown 원고 편집" hidden></textarea>
+            </div>
+            <p id="shopping-manuscript-status" role="status" aria-live="polite"></p>
+          </details>
+          <details class="blog-next-disclosure blog-next-publish-disclosure" id="shopping-step-publish" open>
+            <summary class="blog-next-workflow-step-head"><span>3</span><div><strong>포스팅 설정</strong><small>발행 대상과 옵션을 선택합니다.</small></div></summary>
+            <div id="shopping-publish-settings-slot"></div>
+            <template id="shopping-publish-settings-template">
+              <!-- @include blog-next/publish-settings.html -->
+            </template>
+            <div class="blog-next-draft-actions">
+              <button id="shopping-manuscript-publish-btn" class="primary" type="button" disabled>즉시 발행</button>
+            </div>
+          </details>
         </div>
 
         <div class="card form-card shopping-tab-panel blog-next-panel shopping-management-panel" id="shopping-tab-batch" role="tabpanel"

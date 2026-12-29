@@ -338,6 +338,15 @@ function createContentController(deps = {}) {
             }
         },
 
+        async shoppingManuscriptDraft({ requestId, method, requestBody, res }) {
+            if (method !== 'POST') return sendMethodNotAllowed(sendError, res, requestId);
+            try {
+                return sendSuccess(res, requestId, await service.createShoppingManuscriptDraft(requestBody || {}));
+            } catch (error) {
+                return toErrorResponse(sendError, requestId, 'SHOPPING_MANUSCRIPT_FAILED', '쇼핑 원고를 만들지 못했습니다.', error);
+            }
+        },
+
         async shoppingQuickPublish({ requestId, method, requestBody, res }) {
             if (method !== 'POST') {
                 return sendMethodNotAllowed(sendError, res, requestId);

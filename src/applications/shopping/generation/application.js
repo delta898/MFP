@@ -18,7 +18,7 @@ function createShoppingGenerationApplication(options = {}) {
     async function generateText(prompt, context = {}) {
         const normalizedPrompt = String(prompt || '').trim();
         if (!normalizedPrompt) throw new TypeError('Shopping manuscript prompt must be a non-empty string.');
-        const configuredModel = safeModelSelection(getTextModel() || {});
+        const configuredModel = safeModelSelection(context.modelSelection || getTextModel() || {});
         const selection = configuredModel && aiGeneration.resolveModel('text', configuredModel);
         if (!selection) {
             throw Object.assign(new Error('쇼핑 글쓰기 모델을 AI Gateway에서 사용할 수 없습니다.'), {
@@ -36,7 +36,7 @@ function createShoppingGenerationApplication(options = {}) {
                 prompt: normalizedPrompt,
                 ...(context.generationOptions ? { options: context.generationOptions } : {}),
                 ...(aiGeneration.supportsFeature?.('text', selection, 'jsonResponse') ? { responseFormat: 'json' } : {})
-            }, Object.fromEntries(Object.entries(context).filter(([key]) => key !== 'generationOptions')));
+            }, Object.fromEntries(Object.entries(context).filter(([key]) => !['generationOptions', 'modelSelection'].includes(key))));
             const content = String(result?.content || '').trim();
             if (!content) {
                 throw Object.assign(new Error('AI Gateway가 빈 쇼핑 원고 응답을 반환했습니다.'), {

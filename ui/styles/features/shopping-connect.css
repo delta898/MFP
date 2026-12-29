@@ -275,3 +275,83 @@
   }
 
 }
+
+/* Match the Blog Beta workflow's stage headings and content spacing. */
+#shopping-tab-quick {
+  --blog-next-stage-content-inset: var(--ui-space-2);
+  flex-direction: column;
+  min-width: 0;
+}
+
+#shopping-step-prepare > summary {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-3);
+  list-style: none;
+  cursor: pointer;
+}
+
+#shopping-step-prepare > summary::-webkit-details-marker {
+  display: none;
+}
+
+#shopping-step-prepare > .shopping-step-content {
+  display: grid;
+  gap: var(--ui-density-page-gap);
+  min-width: 0;
+  padding: 0 var(--blog-next-stage-content-inset) var(--ui-density-page-gap);
+}
+
+#shopping-step-prepare .shopping-quick-disclosures,
+#shopping-step-prepare .shopping-quick-action-groups {
+  min-width: 0;
+}
+
+#shopping-step-prepare .shopping-quick-action-groups {
+  gap: 0;
+  border: 0;
+}
+
+#shopping-step-prepare .blog-next-ai-action-row {
+  padding-bottom: 0;
+}
+
+#shopping-step-prepare .shopping-quick-preview {
+  min-height: 0;
+}
+
+#shopping-step-prepare .shopping-quick-preview-empty,
+#shopping-step-prepare .shopping-quick-preview-loading,
+#shopping-step-prepare .shopping-quick-preview-error {
+  min-height: 72px;
+}
+
+#shopping-step-preview .manuscript-editor-sticky-rail {
+  margin-bottom: var(--ui-density-page-gap);
+}
+
+#shopping-step-preview .manuscript-editor-canvas {
+  min-width: 0;
+}
+
+#shopping-step-publish > .blog-next-draft-actions {
+  margin-top: var(--ui-density-page-gap);
+  padding-bottom: var(--ui-density-page-gap);
+}
+
+@media (max-width: 768px) {
+  #shopping-step-prepare > .shopping-step-content {
+    padding-inline: 0;
+  }
+
+  #shopping-step-prepare .blog-next-ai-action-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--ui-space-3);
+  }
+
+  #shopping-step-prepare .blog-next-ai-action-copy {
+    flex-basis: auto;
+  }
+}

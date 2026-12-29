@@ -127,12 +127,14 @@ function updateShoppingQuickSettingsSummaries() {
   const publishSummary = document.getElementById('shopping-quick-publish-summary');
   if (!publishSummary) return;
   const targets = [
-    document.getElementById('shopping-quick-target-naver')?.checked ? '네이버' : '',
+    document.getElementById('shopping-quick-target-naver')?.checked ? '네이버 블로그' : '',
     document.getElementById('shopping-quick-target-wordpress')?.checked ? '워드프레스' : ''
   ].filter(Boolean);
   const status = document.getElementById('shopping-quick-wp-post-status')?.value || 'publish';
   const statusLabel = status === 'draft' ? '임시 저장' : (status === 'schedule' ? '예약 발행' : '즉시 발행');
-  publishSummary.textContent = `${targets.length > 0 ? targets.join('·') : '발행 대상 선택'} · ${statusLabel}`;
+  const browser = document.getElementById('shopping-quick-target-naver')?.checked
+    ? (document.getElementById('shopping-quick-headless')?.checked ? '보이지 않게 실행' : '브라우저 표시') : '';
+  publishSummary.textContent = [targets.join(' · ') || '포스팅 대상 선택', statusLabel, browser].filter(Boolean).join(' · ');
   if (typeof updateShoppingQuickActionAvailability === 'function') updateShoppingQuickActionAvailability();
 }
 
@@ -189,5 +191,8 @@ function initShoppingQuickCategoryPersistence() {
   }));
   void loadShoppingConnections();
   toggleShoppingQuickWpScheduleDate();
+  const category = document.getElementById('shopping-quick-category');
+  if (category) category.value = (getShoppingTargetPlatform('shopping-quick') === 'wordpress' ? wpCatEl : naverCatEl)?.value || '';
+  window.syncShoppingPublishSettings?.();
   updateShoppingQuickSettingsSummaries();
 }
