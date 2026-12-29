@@ -477,7 +477,7 @@ function createBlogManualPublishingApplication(deps = {}) {
                 const wpCompletionLabel = getPlatformCompletionLabel('워드프레스', context.postStatus);
                 const wpOptions = {
                     category: context.wordpressCategory || context.category || '',
-                    wordpressConnectionId: context.wordpressConnectionId || requestBody?.wordpressConnectionId || '',
+                    wordpressConnectionId: context.wordpressConnectionId || '',
                     postStatus: context.postStatus || 'draft',
                     wpScheduleDate: context.scheduleDate || '',
                     imageGeneration: imageGenerationFinal
