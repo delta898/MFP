@@ -388,7 +388,8 @@ function buildKieImageRequest(modelId, prompt, options = {}) {
     } else if (modelId === 'seedream/5-5-text-to-image') {
         Object.assign(input, { size, output_format: 'png' });
     } else if (modelId === 'kling-4-0/image') {
-        Object.assign(input, { resolution: size.toLowerCase() });
+        // Shared callers default to 1K. Kling's smallest supported resolution is 2k.
+        Object.assign(input, { resolution: (size === '1K' ? '2K' : size).toLowerCase() });
     } else if (modelId === 'muse/image-2-0') {
         Object.assign(input, { resolution: size === '2K' ? '2K' : '1K', output_format: 'png' });
     } else if (modelId === 'minimax-h3/text-to-image') {

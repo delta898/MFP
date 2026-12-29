@@ -315,6 +315,14 @@ test('Gateway transport returns bounded provider diagnostics with keys and echoe
     assert.equal(keyOnlyDiagnostic, 'Invalid credential [redacted] was rejected.');
 });
 
+test('Kling Image 4.0 uses supported lowercase resolutions and preserves portrait aspect ratio', () => {
+    for (const [size, resolution] of [['1K', '2k'], ['2K', '2k'], ['4K', '4k'], ['8K', '8k']]) {
+        assert.deepEqual(buildKieImageRequest('kling-4-0/image', 'poster', { aspectRatio: '3:4', size }), {
+            model: 'kling-4-0/image', input: { prompt: 'poster', aspect_ratio: '3:4', resolution }
+        });
+    }
+});
+
 test('Muse Image sends supported resolution and format fields', () => {
     assert.deepEqual(buildKieImageRequest('muse/image-2-0', 'poster', { aspectRatio: '3:4', size: '2K' }), {
         model: 'muse/image-2-0',
