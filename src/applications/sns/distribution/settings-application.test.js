@@ -58,4 +58,3 @@ test('SNS settings preserve a missing selected connection so the user can remove
     assert.equal(fields.SNS_AVAILABLE_SOURCE_CONNECTIONS.at(-1).unavailable, true);
     assert.equal(fields.SNS_AVAILABLE_SOURCE_CONNECTIONS.at(-1).label, 'removed-blog-id');
 });
-
