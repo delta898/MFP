@@ -428,6 +428,23 @@ test('manifest Host contract accepts the catalog transport for text generation',
     assert.equal(requests[0].path, '/claude/v1/messages');
 });
 
+test('Host accepts large Codex images within the gateway limit', async () => {
+    const dataBase64 = Buffer.alloc(5 * 1024 * 1024, 1).toString('base64');
+    const plugin = createCorePluginRegistry().createPlugin('ai-gateway', {
+        transport: {
+            async request() { throw new Error('Unexpected request'); },
+            async generateCodex() { return { images: [{ mimeType: 'image/png', dataBase64 }] }; }
+        }
+    });
+    const host = createPluginHost({ plugins: [plugin] });
+    const result = await host.execute('ai-gateway', 'image.generate', {
+        model: { provider: 'openai-codex', modelId: 'gpt-6.3-astra', transport: 'codex_cli' },
+        input: { prompt: 'A green tea cup' },
+        options: { count: 1 }
+    });
+    assert.equal(result.images[0].dataBase64.length, dataBase64.length);
+});
+
 test('manifest Host contract accepts the catalog transport for KIE image generation', async () => {
     const plugin = createCorePluginRegistry().createPlugin('ai-gateway', {
         sleep: async () => {},
