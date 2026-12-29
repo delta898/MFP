@@ -132,3 +132,16 @@ test('omitting Korean allows short non-Korean text when it fits the image', () =
     assert.match(imagePrompt, /영어 등 다른 언어의 짧은 문구는[\s\S]*?필요한 경우에만 사용/);
     assert.doesNotMatch(imagePrompt, /글자, 문자, 로고, 워터마크를 절대 넣지 않음/);
 });
+
+test('retro poster and webtoon styles reach both planning and image prompts', () => {
+    for (const [style, guide] of [['retro_poster', /실크스크린/], ['webtoon', /셀 채색/]]) {
+        const settings = normalizeGenerationSettings({ style, slide_count: 3 });
+        assert.equal(settings.style, style);
+        const variation = createVariation('style-test');
+        assert.match(buildCardPlanPrompt({ title: '여행', text: '여행 이야기' }, settings, variation), guide);
+        assert.match(buildSlideImagePrompt(
+            { index: 1, headline: '여행', body: '', image_prompt: '풍경' },
+            { art_direction: '일관된 구성' }, settings, variation
+        ), guide);
+    }
+});

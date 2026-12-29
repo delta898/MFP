@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const CARD_NEWS_GENERATION_SCHEMA_VERSION = 1;
 const CARD_NEWS_SLIDE_COUNTS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const CARD_NEWS_ASPECT_RATIOS = Object.freeze(['1:1', '3:4', '9:16']);
-const CARD_NEWS_STYLES = Object.freeze(['ai_recommended', 'informative', 'magazine', 'emotional', 'impact']);
+const CARD_NEWS_STYLES = Object.freeze(['ai_recommended', 'informative', 'magazine', 'emotional', 'impact', 'retro_poster', 'webtoon']);
 const CARD_NEWS_IMAGE_MODES = Object.freeze(['prompt_only', 'generate']);
 
 const STYLE_GUIDES = Object.freeze({
@@ -11,7 +11,9 @@ const STYLE_GUIDES = Object.freeze({
     informative: '정보가 빠르게 읽히는 명확한 구조, 절제된 장식, 높은 가독성',
     magazine: '에디토리얼 매거진 같은 세련된 여백, 대담한 구도, 고급스러운 이미지',
     emotional: '따뜻한 색감과 분위기, 자연스러운 장면, 감정적 공감이 느껴지는 이미지',
-    impact: '강한 대비, 단순하고 대담한 구도, 핵심 메시지가 즉시 보이는 이미지'
+    impact: '강한 대비, 단순하고 대담한 구도, 핵심 메시지가 즉시 보이는 이미지',
+    retro_poster: '빈티지 인쇄 포스터 스타일. 제한된 복고 색상 팔레트, 실크스크린 잉크 질감과 망점, 기하학적 면과 대담한 실루엣을 사용',
+    webtoon: '한국 웹툰 스타일. 선명한 펜선, 표정과 동작이 살아 있는 캐릭터, 셀 채색과 장면 중심의 만화 연출을 사용'
 });
 
 const VARIATION_POOLS = Object.freeze({
@@ -85,6 +87,7 @@ function buildCardPlanPrompt(snapshot, settings, variation) {
         `화면 비율: ${settings.aspect_ratio}`,
         `스타일: ${STYLE_GUIDES[settings.style]}`,
         `세트 변주: ${variation.palette}, ${variation.composition}, ${variation.treatment}, ${variation.emphasis}`,
+        '선택한 스타일의 특징을 우선하고 세트 변주는 그 스타일 안에서 적용하세요.',
         textRule,
         storyArcRule,
         '모든 카드는 같은 팔레트·조형 언어·이미지 처리 방식을 유지해야 합니다.',
@@ -161,8 +164,9 @@ function buildSlideImagePrompt(card, plan, settings, variation) {
         : '이미지 안에 한글은 넣지 않음. 영어 등 다른 언어의 짧은 문구는 장면과 디자인에 자연스럽게 필요한 경우에만 사용하고, 글자를 억지로 넣지 않음. 로고나 워터마크는 만들지 않음.';
     return [
         `카드뉴스 세트 ${card.index}/${settings.slide_count}.`,
+        `선택한 스타일: ${STYLE_GUIDES[settings.style]}.`,
         `세트 시각 방향: ${plan.art_direction || STYLE_GUIDES[settings.style]}.`,
-        `고정 변주: ${variation.palette}, ${variation.composition}, ${variation.treatment}, ${variation.emphasis}.`,
+        `스타일에 맞춘 고정 변주: ${variation.palette}, ${variation.composition}, ${variation.treatment}, ${variation.emphasis}. 선택한 스타일을 우선 적용.`,
         `장면 지시: ${card.image_prompt}`,
         settings.additional_request ? `사용자 추가 요청: ${settings.additional_request}` : '',
         copy,
