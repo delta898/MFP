@@ -166,6 +166,19 @@ function createSettingsController(deps = {}) {
             return sendMethodNotAllowed(sendError, res, requestId);
         },
 
+        async handleAntigravity({ requestId, method, requestBody, res }) {
+            try {
+                if (method === 'GET') return sendSuccess(res, requestId, await service.getAntigravityStatus());
+                if (method !== 'POST') return sendMethodNotAllowed(sendError, res, requestId);
+                const action = String(requestBody?.action || '');
+                if (action === 'login') return sendSuccess(res, requestId, await service.startAntigravityLogin());
+                if (action === 'logout') return sendSuccess(res, requestId, await service.logoutAntigravity());
+                return toErrorResponse(res, requestId, 'ANTIGRAVITY_ACTION_INVALID', 'Antigravity 계정 작업을 확인해 주세요.', new Error('Invalid action'));
+            } catch (e) {
+                return toErrorResponse(res, requestId, 'ANTIGRAVITY_ACCOUNT_FAILED', 'Antigravity 계정 연결을 처리하지 못했습니다.', e);
+            }
+        },
+
         async handleCodex({ requestId, method, requestBody, res }) {
             try {
                 if (method === 'GET') return sendSuccess(res, requestId, await service.getCodexStatus());

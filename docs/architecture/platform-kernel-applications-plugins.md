@@ -293,6 +293,14 @@ The Blog menu follows this vertical grouping without collapsing layers into one 
 
 ## AI model inventory and local Codex runtime
 
+The experimental Antigravity integration uses the installed official CLI through
+`src/host/antigravity/`. Host owns process lifetime and temporary workspaces;
+the AI Gateway delegates through a narrow transport port. Text models are
+discovered from the CLI. Image generation selects the built-in image-generator
+agent, whose underlying model is controlled by Antigravity. No OAuth tokens are
+read or forwarded. Real image output and sandbox compatibility require a
+separately authorized live generation check.
+
 Supabase remains the source for API-provider model availability. The locally installed Codex CLI is the runtime source for Codex models; Host discovers and lists those models in Settings, and validates the selected model before generation. Host also compares the installed CLI version with the current `@openai/codex` package version and provides installation/update guidance without changing the user's CLI installation. AI Gateway delegates Codex execution through a narrow Host port and never reads Codex credentials or launches arbitrary commands. Settings combines the Gateway catalog with the Host-discovered CLI list and version status.
 
 ## Dependency direction

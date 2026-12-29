@@ -6,6 +6,7 @@ const settingsNextAiState = {
   drafts: { text: {}, image: {}, chat: {} },
   verification: { text: null, image: null, chat: null },
   codex: { installed: false, connected: false, loginPending: false },
+  antigravity: { installed: false, connected: false, loginPending: false },
   verifiedSnapshot: {},
   busy: new Set()
 };
@@ -136,7 +137,7 @@ function settingsNextAiProviderLabel(role, provider) {
   const type = role === 'chat' ? 'text' : role;
   const configured = Array.isArray(settingsNextAiState.presets?.providers?.[type]) ? settingsNextAiState.presets.providers[type] : [];
   const item = configured.find((candidate) => String(candidate?.id || candidate || '') === provider);
-  return String(item?.name || item?.display_name || ({ google: 'Google', openai: 'OpenAI', 'openai-codex': 'OpenAI (Codex)', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' }[provider]) || provider);
+  return String(item?.name || item?.display_name || ({ google: 'Google', openai: 'OpenAI', 'openai-codex': 'OpenAI (Codex)', 'google-antigravity': 'Google (Antigravity)', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' }[provider]) || provider);
 }
 
 function settingsNextAiModelLabel(role, provider, code, directName = '') {
@@ -211,9 +212,18 @@ function settingsNextAiFieldMarkup(role) {
     <label class="ui-settings-field" data-ai-name-wrap hidden>모델 이름<input data-ai-field="name" type="text" placeholder="예: gpt-4.1-mini"><small>직접 입력 모델의 이름 또는 코드를 입력하세요.</small></label>
     <label class="ui-settings-field" data-ai-base-wrap>Base URL<input data-ai-field="baseUrl" type="url" placeholder="https://api.example.com/v1"><small data-ai-summary></small></label>
     <label class="ui-settings-field" data-ai-key-wrap>API Key<span class="settings-next-secret-input"><input id="settings-next-ai-${role}-api-key" data-ai-field="apiKey" type="password" autocomplete="new-password" placeholder="선택한 AI 모델의 API Key"><button class="settings-next-icon-button" type="button" data-settings-next-secret-toggle="settings-next-ai-${role}-api-key" aria-label="새 API Key 표시" aria-pressed="false" title="API Key 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span><small data-ai-key-hint></small></label>
+    <div class="settings-next-ai-codex-connect" data-antigravity-connection hidden>
+      <div class="settings-next-ai-codex-version"><p data-ai-antigravity-hint role="status"></p></div>
+      <div class="settings-next-ai-codex-controls">
+        <div class="settings-next-ai-codex-actions">
+          <button type="button" class="secondary" data-antigravity-action="login">Google 계정 연결</button>
+          <button type="button" class="secondary" data-antigravity-action="logout" hidden>연결 해제</button>
+        </div>
+      </div>
+    </div>
     <div class="settings-next-ai-codex-connect" data-codex-connection hidden>
       <div class="settings-next-ai-codex-version"><p data-codex-version role="status" aria-live="polite"></p><code data-codex-update-command hidden></code><a href="https://learn.chatgpt.com/docs/cli" target="_blank" rel="noopener noreferrer" data-codex-install-guide hidden>Codex CLI 설치·업데이트 안내 ↗</a><button type="button" class="ui-text-action" data-codex-copy-upgrade hidden>업데이트 명령 복사</button></div>
-      <div class="settings-next-ai-codex-controls"><div class="settings-next-ai-codex-actions"><button type="button" class="secondary" data-codex-action="login">ChatGPT 계정 연결</button><button type="button" class="secondary" data-codex-action="logout" hidden>연결 해제</button></div><button class="primary" type="submit" data-settings-next-ai-action="${role}">모델 저장</button></div>
+      <div class="settings-next-ai-codex-controls"><div class="settings-next-ai-codex-actions"><button type="button" class="secondary" data-codex-action="login">ChatGPT 계정 연결</button><button type="button" class="secondary" data-codex-action="logout" hidden>연결 해제</button></div></div>
     </div>`;
 }
 
@@ -235,6 +245,7 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   provider.dataset.activeProvider = provider.value;
   const direct = provider.value === 'direct';
   const codex = provider.value === 'openai-codex';
+  const antigravity = provider.value === 'google-antigravity';
   const codexImage = role === 'image' && codex;
   const profile = settingsNextAiProfile(role, provider.value);
   const draft = options.restore ? settingsNextAiDraft(role, provider.value) : null;
@@ -253,19 +264,29 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   const codexImageLabel = root.querySelector('[data-ai-codex-image]');
   if (codexImageLabel) codexImageLabel.hidden = !codexImage;
   root.querySelector('[data-ai-name-wrap]').hidden = !direct;
-  root.querySelector('[data-ai-base-wrap]').hidden = codex;
-  root.querySelector('[data-ai-key-wrap]').hidden = codex;
+  root.querySelector('[data-ai-base-wrap]').hidden = codex || antigravity;
+  root.querySelector('[data-ai-key-wrap]').hidden = codex || antigravity;
+  const antigravityHint = root.querySelector('[data-ai-antigravity-hint]');
+  antigravityHint.hidden = !antigravity;
+  antigravityHint.textContent = settingsNextAiState.antigravity.connected
+    ? 'Antigravity 계정 연결됨. 이미지 생성은 내장 에이전트가 담당합니다.'
+    : settingsNextAiState.antigravity.installed ? 'Google 계정을 연결해 주세요.' : 'Antigravity CLI 설치 후 설정을 다시 여세요.';
   root.querySelector('[data-codex-connection]').hidden = !codex;
-  const codexSubmitButton = root.querySelector('[data-codex-connection] [data-settings-next-ai-action]');
+  root.querySelector('[data-antigravity-connection]').hidden = !antigravity;
+  const accountSubmitButton = document.querySelector(
+    `#settings-next-ai-${role}-form [data-settings-next-ai-action="${role}"]`
+  );
   const footer = document.querySelector(`#settings-next-ai-${role}-form .ui-settings-card-footer`);
-  const footerSubmitButton = footer?.querySelector(`[data-settings-next-ai-action="${role}"]`);
-  if (codex && footerSubmitButton && codexSubmitButton) footerSubmitButton.remove();
-  else if (!codex && !footerSubmitButton && codexSubmitButton && footer) footer.append(codexSubmitButton);
+  const submitContainer = codex ? root.querySelector('[data-codex-connection] .settings-next-ai-codex-controls')
+    : antigravity ? root.querySelector('[data-antigravity-connection] .settings-next-ai-codex-controls') : footer;
+  if (accountSubmitButton && submitContainer && accountSubmitButton.parentElement !== submitContainer) {
+    submitContainer.append(accountSubmitButton);
+  }
   preset.disabled = direct;
   name.disabled = !direct;
   if (!direct) {
     const model = models.find((item) => item.code === preset.value) || models[0];
-    baseUrl.value = codex ? '' : provider.value === 'google'
+    baseUrl.value = (codex || antigravity) ? '' : provider.value === 'google'
       ? 'https://generativelanguage.googleapis.com/v1beta'
       : String(model?.base_url || '');
     baseUrl.readOnly = true;
@@ -278,11 +299,58 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   settingsNextAiSetApiKeyPresentation(role, provider.value);
   settingsNextAiRenderAction(role, provider.value);
   settingsNextAiRenderCodexStatus(root);
+  settingsNextAiRenderAntigravityStatus(root);
+}
+
+function settingsNextAiRenderAntigravityStatus(root = document) {
+  root.querySelectorAll('[data-antigravity-connection]').forEach((panel) => {
+    const state = settingsNextAiState.antigravity;
+    const login = panel.querySelector('[data-antigravity-action="login"]');
+    const logout = panel.querySelector('[data-antigravity-action="logout"]');
+    login.hidden = state.connected;
+    login.disabled = !state.installed || state.loginPending;
+    login.textContent = state.loginPending ? '로그인 대기 중...' : 'Google 계정 연결';
+    logout.hidden = !state.connected;
+  });
+}
+
+async function settingsNextAiAntigravityAction(action, button) {
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
+  try {
+    settingsNextAiState.antigravity = await postJson('/api/v1/settings/antigravity', { action });
+    settingsNextAiRenderAntigravityStatus();
+    if (action === 'login') {
+      for (let attempt = 0; attempt < 60 && !settingsNextAiState.antigravity.connected; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        settingsNextAiState.antigravity = await fetchJson('/api/v1/settings/antigravity');
+        settingsNextAiRenderAntigravityStatus();
+        if (!settingsNextAiState.antigravity.loginPending && !settingsNextAiState.antigravity.connected) break;
+      }
+    }
+    const data = await fetchJson('/api/v1/settings/ai-roles');
+    if (data.aiPresets) settingsNextAiState.presets = data.aiPresets;
+    ['text', 'image', 'chat'].forEach((role) => {
+      const provider = settingsNextAiGetField(role, 'provider')?.value;
+      if (provider !== 'google-antigravity') return;
+      const code = settingsNextAiGetField(role, 'presetCode')?.value;
+      settingsNextAiRenderRoleFields(role, { provider });
+      const preset = settingsNextAiGetField(role, 'presetCode');
+      if (code && Array.from(preset?.options || []).some((option) => option.value === code)) preset.value = code;
+    });
+    settingsNextAiRenderStatuses();
+  } catch (error) {
+    const role = button?.closest('[data-settings-next-ai-fields]')?.dataset.settingsNextAiFields || 'text';
+    setUiSettingsCardFeedback(`settings-next-ai-${role}-feedback`, error.message || 'Antigravity 계정 연결에 실패했습니다.', 'danger');
+  } finally {
+    if (button) button.disabled = false;
+    settingsNextAiRenderAntigravityStatus();
+  }
 }
 
 function settingsNextAiRenderAction(role, provider = settingsNextAiGetField(role, 'provider')?.value) {
   const button = document.querySelector(`[data-settings-next-ai-action="${role}"]`);
-  if (button) button.textContent = provider === 'openai-codex' ? '모델 저장' : '연결 확인';
+  if (button) button.textContent = ['openai-codex', 'google-antigravity'].includes(provider) ? '모델 저장' : '연결 확인';
 }
 
 function settingsNextAiRenderCodexStatus(root = document) {
@@ -403,6 +471,11 @@ function settingsNextAiHasSelectedModel(values) {
 
 function settingsNextAiReadiness(values, role, verified) {
   const selected = settingsNextAiHasSelectedModel(values);
+  if (values.provider === 'google-antigravity') {
+    return settingsNextAiState.antigravity.connected && selected
+      ? { readiness: '계정 연결됨', status: '계정 연결됨', tone: 'success' }
+      : { readiness: 'Antigravity 연결 필요', status: '연결 필요', tone: 'warning' };
+  }
   if (values.provider === 'openai-codex' && selected && !settingsNextAiState.codex.connected) return { readiness: 'ChatGPT 계정 연결 필요', status: '계정 연결 필요', tone: 'warning' };
   if (values.provider === 'openai-codex' && selected && settingsNextAiState.codex.connected) return { readiness: 'ChatGPT 계정 연결됨', status: '계정 연결됨', tone: 'success' };
   if (verified) return { readiness: '연결됨', status: '연결됨', tone: 'success' };
@@ -453,6 +526,12 @@ async function settingsNextAiSubmit(role, event) {
   settingsNextAiSetFeedback(role, '');
   try {
     await settingsNextPersistAiRoleValues(role, values);
+    if (selected.provider === 'google-antigravity') {
+      settingsNextAiState.verification[role] = null;
+      settingsNextAiSetFeedback(role, '모델 선택을 저장했습니다.', 'success');
+      settingsNextClearScopeDirty(`ai-${role}`);
+      return;
+    }
     if (codex) {
       settingsNextAiState.verification[role] = null;
       const message = settingsNextAiState.codex.connected
@@ -492,6 +571,7 @@ function loadSettingsNextAi(data = {}) {
   settingsNextAiState.presets = data?.aiPresets || settingsNextAiState.presets;
   settingsNextAiState.profiles = data?.aiProviderProfiles || settingsNextAiState.profiles;
   settingsNextAiState.codex = data?.codex || settingsNextAiState.codex;
+  settingsNextAiState.antigravity = data?.antigravity || settingsNextAiState.antigravity;
   const serverVerification = data?.verification || {};
   ['text', 'image', 'chat'].forEach((role) => {
     if (serverVerification[role]?.trusted === true) settingsNextAiState.verification[role] = true;
@@ -536,6 +616,8 @@ function initSettingsNextAi() {
     root.addEventListener('change', invalidate);
   });
   document.querySelectorAll('[data-settings-next-ai-fields]').forEach((root) => root.addEventListener('click', (event) => {
+    const antigravityButton = event.target.closest('[data-antigravity-action]');
+    if (antigravityButton) void settingsNextAiAntigravityAction(antigravityButton.dataset.antigravityAction, antigravityButton);
     const button = event.target.closest('[data-codex-action]');
     if (button) void settingsNextAiCodexAction(button.dataset.codexAction, button);
     const copyButton = event.target.closest('[data-codex-copy-upgrade]');

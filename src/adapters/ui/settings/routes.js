@@ -64,6 +64,11 @@ function createSettingsRouteHandler(deps = {}) {
             return true;
         }
 
+        if (pathname === '/api/v1/settings/antigravity') {
+            await controller.handleAntigravity(ctx);
+            return true;
+        }
+
         if (pathname === '/api/v1/settings/optional-services') {
             await controller.handleOptionalServices(ctx);
             return true;

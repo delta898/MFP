@@ -120,6 +120,16 @@ function createProviderTransport(options = {}) {
     if (typeof fetchImpl !== 'function') throw new TypeError('AI transport requires fetch().');
     const maxDownloadBytes = Number.isInteger(options.maxDownloadBytes) ? options.maxDownloadBytes : 10 * 1024 * 1024;
 
+    async function generateAntigravity(input = {}) {
+        if (typeof options.runAntigravity !== 'function') throw Object.assign(new Error('Antigravity CLI runtime is unavailable.'), { code: 'ANTIGRAVITY_CLI_NOT_FOUND' });
+        return options.runAntigravity(input);
+    }
+
+    async function verifyAntigravity(input = {}) {
+        if (typeof options.verifyAntigravity !== 'function') throw Object.assign(new Error('Antigravity CLI runtime is unavailable.'), { code: 'ANTIGRAVITY_CLI_NOT_FOUND' });
+        return options.verifyAntigravity(input);
+    }
+
     async function generateCodex(input = {}) {
         if (typeof options.runCodex !== 'function') throw Object.assign(new Error('Codex CLI runtime is unavailable.'), { code: 'CODEX_CLI_NOT_FOUND' });
         return options.runCodex(input);
@@ -266,7 +276,7 @@ function createProviderTransport(options = {}) {
         return { bytes, mimeType };
     }
 
-    return Object.freeze({ request, inspectModel, downloadUrl, generateCodex, verifyCodex });
+    return Object.freeze({ request, inspectModel, downloadUrl, generateCodex, verifyCodex, generateAntigravity, verifyAntigravity });
 }
 
 async function readBoundedImageBody(response, maxBytes) {

@@ -102,7 +102,8 @@ function initShoppingTextModelSelection() {
   };
   const updateSummary = () => {
     const selected = options.find((item) => blogNextAiModelValue(item) === model.value);
-    summary.textContent = selected ? `${selected.provider_name || selected.provider} · ${selected.name || selected.code}` : '연결된 모델 없음';
+    summary.textContent = blogNextAiCompactModelLabel(selected, 'text');
+    summary.title = selected ? `${selected.provider_name || selected.provider} · ${selected.name || selected.code}` : '';
   };
   const populate = () => {
     const models = options.filter((item) => item.provider === provider.value);
@@ -119,7 +120,10 @@ function initShoppingTextModelSelection() {
     options = (Array.isArray(data?.text?.options) ? data.text.options : []).filter((item) => item?.provider && item?.code);
     defaultSelection = data?.text?.default;
     const providers = [...new Set(options.map((item) => item.provider))];
-    provider.replaceChildren(...providers.map((id) => new Option(options.find((item) => item.provider === id)?.provider_name || id, id)));
+    provider.replaceChildren(...providers.map((id) => {
+      const label = blogNextAiProviderLabel(options.find((item) => item.provider === id)) || id;
+      return new Option(label, id);
+    }));
     if (!providers.length) provider.add(new Option('연결된 공급자 없음', ''));
     provider.value = providers.includes(defaultSelection?.provider) ? defaultSelection.provider : (providers[0] || '');
     provider.disabled = !providers.length;

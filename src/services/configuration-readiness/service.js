@@ -26,7 +26,7 @@ function buildSetupReadiness({ CONFIG = {}, googleOauth = {}, naverConnected = f
         .trim()
         .toLowerCase();
     const textModelIdentity = CONFIG.TEXT_MODEL || CONFIG.TEXT_MODEL_NAME || CONFIG.TEXT_MODEL_CONFIG?.code;
-    const textModelConfigured = textModelProvider === 'openai-codex'
+    const textModelConfigured = ['openai-codex', 'google-antigravity'].includes(textModelProvider)
         ? hasUsableConfigValue(textModelIdentity)
         : textModelProvider === 'direct'
         ? hasUsableConfigValue(textModelIdentity)
@@ -35,7 +35,7 @@ function buildSetupReadiness({ CONFIG = {}, googleOauth = {}, naverConnected = f
     const imageModel = CONFIG.IMAGE_MODEL_CONFIG || {};
     const imageModelProvider = String(CONFIG.IMAGE_MODEL_PROVIDER || imageModel.provider || '').trim().toLowerCase();
     const imageModelIdentity = CONFIG.IMAGE_MODEL || CONFIG.IMAGE_MODEL_NAME || imageModel.code;
-    const imageModelConfigured = imageModelProvider === 'openai-codex'
+    const imageModelConfigured = ['openai-codex', 'google-antigravity'].includes(imageModelProvider)
         ? hasUsableConfigValue(imageModelIdentity)
         : imageModelProvider === 'direct'
         ? hasUsableConfigValue(imageModelIdentity)

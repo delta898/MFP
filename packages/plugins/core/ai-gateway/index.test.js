@@ -3,8 +3,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPlugin, describeSupport } = require('./index');
+const { normalizeProviderError } = require('./provider-adapters');
 const { createCorePluginRegistry } = require('../../../../src/composition/core-plugin-registry');
 const { createPluginHost } = require('../../../../src/platform/plugin-host');
+
+test('maps Antigravity image quota and capacity failures to actionable errors', () => {
+    const quota = normalizeProviderError({ code: 'ANTIGRAVITY_IMAGE_QUOTA_EXHAUSTED' }, 'google-antigravity');
+    const capacity = normalizeProviderError({ code: 'ANTIGRAVITY_IMAGE_UNAVAILABLE' }, 'google-antigravity');
+    assert.equal(quota.code, 'AI_GATEWAY_RATE_LIMITED');
+    assert.equal(quota.status, 429);
+    assert.equal(capacity.code, 'AI_GATEWAY_PROVIDER_UNAVAILABLE');
+    assert.equal(capacity.status, 503);
+});
 
 test('text operation normalizes a supported provider response and never accepts credentials in input', async () => {
     const requests = [];
@@ -426,6 +436,32 @@ test('manifest Host contract accepts the catalog transport for text generation',
 
     assert.equal(result.content, 'Claude result');
     assert.equal(requests[0].path, '/claude/v1/messages');
+});
+
+test('Antigravity routes text, image and metadata checks to the CLI runtime', async () => {
+    const calls = [];
+    const plugin = createCorePluginRegistry().createPlugin('ai-gateway', {
+        getProviderProfile: () => ({}),
+        runAntigravity: async (request) => {
+            calls.push(request.kind);
+            return request.kind === 'text'
+                ? { content: '작성 결과' }
+                : { images: [{ mimeType: 'image/png', dataBase64: Buffer.from('image').toString('base64') }] };
+        },
+        verifyAntigravity: async ({ modelId, kind }) => {
+            assert.equal(modelId, 'gemini-test');
+            calls.push('verify-' + kind);
+        }
+    });
+    const host = createPluginHost({ plugins: [plugin] });
+    const model = { provider: 'google-antigravity', modelId: 'gemini-test', transport: 'antigravity_cli' };
+    const text = await host.execute('ai-gateway', 'text.generate', { model, messages: [{ role: 'user', content: 'Hello' }] });
+    const image = await host.execute('ai-gateway', 'image.generate', { model, input: { prompt: 'A cup' }, options: { count: 1 } });
+    const verification = await host.execute('ai-gateway', 'models.verify', { kind: 'text', model });
+    assert.equal(text.content, '작성 결과');
+    assert.equal(image.images.length, 1);
+    assert.equal(verification.generation_performed, false);
+    assert.deepEqual(calls, ['text', 'image', 'verify-text']);
 });
 
 test('Host accepts large Codex images within the gateway limit', async () => {

@@ -18,11 +18,17 @@ test('Blog Beta composition wires AI Gateway, WordPress publisher, and Blog Publ
         IMAGE_MODEL_CONFIG: { provider: 'google', code: 'image-model' },
         AI_MODEL_PROFILES: { text: { direct: {
             provider: 'direct', code: 'saved-text', name: 'Saved Local Text', base_url: 'http://127.0.0.1:1234/v1', api_key: 'secret'
+        } }, image: { 'google-antigravity': {
+            provider: 'google-antigravity', code: 'image-generator', name: 'FLUX 3'
         } } }, WORDPRESS_URL: 'https://site.test',
         WORDPRESS_USER_ID: 'publisher', WORDPRESS_APP_PASSWORD: 'app-password'
     };
     const composition = createBlogBetaRuntimeComposition({
         corePluginRuntime,
+        antigravityRuntime: { getCachedModels: (kind) => kind === 'image' ? [{
+            provider: 'google-antigravity', code: 'image-generator',
+            name: 'Antigravity 이미지 생성 에이전트', transport: 'antigravity_cli'
+        }] : [] },
         CONFIG: config,
         getAiModelCatalog: () => ({ text: [], image: [] }),
         getGatewaySupport: () => ({ routes: [
@@ -58,6 +64,9 @@ test('Blog Beta composition wires AI Gateway, WordPress publisher, and Blog Publ
         { provider: 'direct', code: 'local-chat' }
     ]);
     assert.equal(JSON.stringify(composition.aiGenerationSystem.service.getSupportedModels('text')).includes('secret'), false);
+    assert.equal(composition.aiGenerationSystem.service.getSupportedModels('image')
+        .find((model) => model.provider === 'google-antigravity' && model.code === 'image-generator')?.name,
+    'Antigravity 이미지 생성 에이전트');
 });
 
 test('WordPress credentials are unavailable for connections paused by the current plan', async () => {

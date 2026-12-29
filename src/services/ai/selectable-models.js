@@ -1,7 +1,7 @@
 'use strict';
 
 function createSelectableAiModelsService(deps = {}) {
-    const { CONFIG = {}, modelConfiguration, connectionVerification, codexRuntime } = deps;
+    const { CONFIG = {}, modelConfiguration, connectionVerification, codexRuntime, antigravityRuntime } = deps;
 
     async function listModels(kind = 'text', options = {}) {
         const scope = kind === 'image' ? 'image' : 'text';
@@ -22,7 +22,7 @@ function createSelectableAiModelsService(deps = {}) {
         for (const stored of Object.values(profileMap[scope] || {})) {
             const provider = String(stored?.provider || '').trim().toLowerCase();
             const code = String(stored?.code || '').trim();
-            if (!provider || !code || provider === 'openai-codex') continue;
+            if (!provider || !code || ['openai-codex', 'google-antigravity'].includes(provider)) continue;
             const activeMatch = current?.provider === provider && current?.code === code;
             const profile = {
                 ...stored,
@@ -64,6 +64,14 @@ function createSelectableAiModelsService(deps = {}) {
             } catch (_error) {
                 // Keep verified API models available while Codex discovery is temporarily unavailable.
             }
+        }
+
+        if (antigravityRuntime) {
+            try {
+                const models = await antigravityRuntime.getModels(false, scope);
+                // CLI models are discovered lazily and may not yet be in the gateway model cache.
+                result.push(...models);
+            } catch (_) { /* Keep other providers available. */ }
         }
 
         const seen = new Set();

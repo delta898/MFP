@@ -83,6 +83,7 @@ function createContentApiService(deps = {}) {
         modelConfiguration,
         connectionVerification,
         codexRuntime,
+        antigravityRuntime,
         selectableAiModels,
         executeQuickPreviewPublish,
         getQuickPreviewImagePayload,
@@ -153,6 +154,13 @@ function createContentApiService(deps = {}) {
         const provider = String(selection.provider || '').trim().toLowerCase();
         const code = String(selection.code || selection.modelId || '').trim();
         if (!provider || !code) throw createApiError(400, 'BLOG_AI_MODEL_SELECTION_INVALID', `${kind === 'text' ? 'Text' : 'Image'} Model 선택을 확인해 주세요.`);
+        if (provider === 'google-antigravity') {
+            if (!antigravityRuntime) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', 'Antigravity CLI를 사용할 수 없습니다.');
+            const models = await antigravityRuntime.getModels(false, kind);
+            const model = models.find((item) => item.code === code);
+            if (!model) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', 'Antigravity 계정 연결 또는 모델 목록을 확인해 주세요.');
+            return model;
+        }
         if (provider === 'openai-codex') {
             if (!codexRuntime) throw createApiError(400, 'BLOG_AI_MODEL_UNAVAILABLE', 'Codex CLI를 사용할 수 없습니다. 설정에서 연결 상태를 확인해 주세요.');
             const [status, models] = await Promise.all([codexRuntime.getStatus(), codexRuntime.getModels()]);

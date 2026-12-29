@@ -557,7 +557,11 @@ test('quick writing keeps one editable manuscript workspace available before pre
   assert.doesNotMatch(html, /data-blog-next-draft-result=/);
   assert.match(css, /\.blog-next-ai-action-row\s*\{[\s\S]*?justify-content:\s*space-between/);
   assert.match(css, /\.blog-next-ai-action-buttons\s*\{[\s\S]*?display:\s*inline-flex/);
-  assert.match(css, /\.blog-next-ai-action-buttons\s*\{[^}]*flex-wrap:\s*nowrap/s);
+  assert.match(css, /\.blog-next-ai-action-buttons\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(html, /blog-next-ai-model-controls[\s\S]*?data-blog-ai-model-select="text"[\s\S]*?data-blog-ai-model-select="image"[\s\S]*?blog-next-ai-submit-actions[\s\S]*?id="blog-next-save-topic"/);
+  assert.match(css, /\.blog-next-ai-submit-actions\s*\{[^}]*margin-inline-start:\s*auto;[^}]*justify-content:\s*flex-end/s);
+  assert.match(css, /\.blog-next-ai-model-controls\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(css, /\.blog-next-ai-action-row\s*\{[^}]*flex-wrap:\s*wrap/s);
   assert.match(html, /id="blog-next-topic-recommend"[^>]*aria-label="AI로 주제 글감 추천" data-tooltip="AI로 주제 글감 추천"><svg[^>]*aria-hidden="true"/);
   assert.doesNotMatch(execution, /runWithLiveProgress/);
   assert.doesNotMatch(inputs, /runWithLiveProgress/);

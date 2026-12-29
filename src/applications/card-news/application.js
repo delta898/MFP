@@ -139,6 +139,7 @@ function createCardNewsService(deps = {}) {
         CONFIG = {},
         License,
         codexRuntime,
+        antigravityRuntime,
         selectableAiModels,
         fs,
         path,
@@ -237,6 +238,15 @@ function createCardNewsService(deps = {}) {
                     }))
                 };
             }).filter(Boolean);
+        if (antigravityRuntime) {
+            try {
+                const models = await antigravityRuntime.getModels(false, 'image');
+                if (models.length) providers.push({
+                    provider: 'google-antigravity', name: 'Google (Antigravity)',
+                    models: models.map((model) => ({ ...model, identity: imageModelIdentity(model) }))
+                });
+            } catch (_) { }
+        }
         if (codexRuntime) {
             try {
                 const status = await codexRuntime.getStatus();
@@ -272,6 +282,11 @@ function createCardNewsService(deps = {}) {
     async function resolveImageModelSelection(selection) {
         if (!selection || typeof selection !== 'object') {
             const current = CONFIG.IMAGE_MODEL_CONFIG || {};
+            if (current.provider === 'google-antigravity') {
+                if (!antigravityRuntime) throw createApiError('CARD_NEWS_IMAGE_MODEL_UNAVAILABLE', 'Antigravity CLI를 사용할 수 없습니다.');
+                await antigravityRuntime.verifyModel(current.code, 'image');
+                return { provider: current.provider, code: current.code, transport: 'antigravity_cli' };
+            }
             if (current.provider === 'openai-codex') return resolveCodexImageModelSelection(String(current.code || '').trim());
             if (!isConfiguredAiModel(current)) {
                 throw createApiError('CARD_NEWS_IMAGE_MODEL_UNAVAILABLE', '선택한 이미지 모델을 찾을 수 없습니다. 기본 이미지 모델 또는 다른 연결된 모델을 선택해 주세요.');
@@ -284,6 +299,11 @@ function createCardNewsService(deps = {}) {
         }
         const provider = String(selection.provider || '').trim().toLowerCase();
         const code = String(selection.code || '').trim();
+        if (provider === 'google-antigravity') {
+            if (!antigravityRuntime) throw createApiError('CARD_NEWS_IMAGE_MODEL_UNAVAILABLE', 'Antigravity CLI를 사용할 수 없습니다.');
+            await antigravityRuntime.verifyModel(code, 'image');
+            return { provider, code, transport: 'antigravity_cli' };
+        }
         if (provider === 'openai-codex') return resolveCodexImageModelSelection(code);
         const profiles = resolveStoredModelProfiles({
             ai_settings: { MODEL_PROFILES: CONFIG.AI_MODEL_PROFILES || {} }

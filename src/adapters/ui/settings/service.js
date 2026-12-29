@@ -172,6 +172,7 @@ function createSettingsService(deps = {}) {
         writingProfileApplication,
         aiGateway = null,
         codexRuntime = null,
+        antigravityRuntime = null,
         connectionVerification,
         modelConfiguration,
         License
@@ -330,6 +331,7 @@ function createSettingsService(deps = {}) {
         configRepository: settingsConfigRepository,
         aiGateway,
         codexRuntime,
+        antigravityRuntime,
         getModelCatalog: getAiModelCatalog,
         buildMajorSettings,
         modelConfig: modelConfiguration,
@@ -452,6 +454,9 @@ function createSettingsService(deps = {}) {
         async getCodexStatus() { return aiModelsApplication.getCodexStatus(); },
         async startCodexLogin() { return aiModelsApplication.startCodexLogin(); },
         async logoutCodex() { return aiModelsApplication.logoutCodex(); },
+        async getAntigravityStatus() { return aiModelsApplication.getAntigravityStatus(); },
+        async startAntigravityLogin() { return aiModelsApplication.startAntigravityLogin(); },
+        async logoutAntigravity() { return aiModelsApplication.logoutAntigravity(); },
 
         async getOptionalServiceSettings() {
             const [optionalSettings, distributionSettings] = await Promise.all([

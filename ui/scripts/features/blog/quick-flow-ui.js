@@ -43,6 +43,20 @@ function syncBlogNextAiModelField(kind) {
   if (codexImage) codexImage.hidden = !isCodex;
 }
 
+function blogNextAiProviderLabel(model) {
+  return ({ 'google-antigravity': 'Antigravity', 'openai-codex': 'Codex' })[model?.provider]
+    || model?.provider_name || ({ openai: 'OpenAI', google: 'Google', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' })[model?.provider]
+    || model?.provider || '';
+}
+
+function blogNextAiCompactModelLabel(model, kind) {
+  if (!model) return '연결된 모델 없음';
+  const provider = blogNextAiProviderLabel(model);
+  const name = model.provider === 'google-antigravity' && kind === 'image' ? '이미지 에이전트'
+    : kind === 'image' && model.provider === 'openai-codex' ? 'Codex image' : (model.name || model.code);
+  return `${provider} · ${name}`;
+}
+
 function persistBlogNextAiModelSelections() {
   try {
     localStorage.setItem(BLOG_NEXT_AI_MODEL_SELECTION_STORAGE_KEY, JSON.stringify({
@@ -53,9 +67,10 @@ function persistBlogNextAiModelSelections() {
     const summary = document.querySelector(`[data-blog-ai-model-summary="${kind}"]`);
     const selected = getBlogNextAiModelSelection(kind);
     const model = selected && blogNextAiModelOptions[kind].find((item) => item.provider === selected.provider && item.code === selected.code);
-    if (summary) summary.textContent = model
-      ? `${model.provider_name || model.provider} · ${kind === 'image' && model.provider === 'openai-codex' ? 'Codex image' : (model.name || model.code)}`
-      : '연결된 모델 없음';
+    if (summary) {
+      summary.textContent = blogNextAiCompactModelLabel(model, kind);
+      summary.title = model ? `${model.provider_name || model.provider} · ${model.name || model.code}` : '';
+    }
   }
 }
 
@@ -87,7 +102,7 @@ async function initBlogNextAiModelSelection() {
       }
       const providers = [...new Set(blogNextAiModelOptions[kind].map((model) => model.provider))];
       providers.forEach((providerId) => {
-        const providerName = blogNextAiModelOptions[kind].find((model) => model.provider === providerId)?.provider_name
+        const providerName = blogNextAiProviderLabel(blogNextAiModelOptions[kind].find((model) => model.provider === providerId))
           || ({ 'openai-codex': 'OpenAI (Codex)', openai: 'OpenAI', google: 'Google', anthropic: 'Anthropic', kie: 'KIE.ai', direct: '직접 입력' })[providerId]
           || providerId;
         providerSelect.add(new Option(providerName, providerId));
@@ -98,7 +113,10 @@ async function initBlogNextAiModelSelection() {
       const populateModels = (preferredCode = '') => {
         const models = blogNextAiModelOptions[kind].filter((item) => item.provider === providerSelect.value);
         modelSelect.replaceChildren();
-        models.forEach((item) => modelSelect.add(new Option(item.name || item.code, blogNextAiModelValue(item))));
+        models.forEach((item) => {
+          const label = kind === 'image' && item.provider === 'google-antigravity' ? '이미지 에이전트' : (item.name || item.code);
+          modelSelect.add(new Option(label, blogNextAiModelValue(item)));
+        });
         const selected = models.find((item) => item.code === preferredCode) || models.find((item) => item.provider === data?.[kind]?.default?.provider && item.code === data?.[kind]?.default?.code) || models[0];
         modelSelect.value = selected ? blogNextAiModelValue(selected) : '';
         modelSelect.disabled = models.length === 0;

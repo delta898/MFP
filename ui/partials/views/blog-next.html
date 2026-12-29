@@ -69,7 +69,8 @@
                       <button id="blog-next-ai-image-settings-btn" class="ui-text-action" type="button">이미지 AI 설정하기</button>
                     </span>
                   </span>
-                  <span class="blog-next-ai-action-buttons">
+                  <div class="blog-next-ai-action-buttons blog-next-ai-controls">
+                    <div class="blog-next-ai-model-controls">
                     <details class="blog-next-ai-model-control" data-blog-ai-model-select="text">
                       <summary><span>Text Model</span><strong data-blog-ai-model-summary="text">모델 불러오는 중…</strong></summary>
                       <div class="blog-next-ai-model-fields">
@@ -87,6 +88,8 @@
                         <small data-blog-ai-model-note="image">블로그 이미지 생성에 적용됩니다.</small>
                       </div>
                     </details>
+                    </div>
+                    <div class="blog-next-ai-submit-actions">
                     <button class="secondary" id="blog-next-save-topic" type="button"
                       aria-describedby="blog-next-queue-action-hint blog-next-sheet-readiness" disabled>글감 보관</button>
                     <span class="blog-next-ai-generate-action" data-blog-next-ai-generate-action>
@@ -95,7 +98,8 @@
                         <svg class="ui-ai-icon" aria-hidden="true"><use href="#ui-icon-ai"></use></svg><span id="blog-next-publish-now-label">원고 만들기</span>
                       </button>
                     </span>
-                  </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </form>

@@ -150,6 +150,7 @@ function createUiApiRuntime(deps = {}) {
         aiGenerationService,
         aiGateway,
         codexRuntime,
+        antigravityRuntime,
         connectionVerification,
         blogPublishingApplication,
         normalizeListenHost,
@@ -170,7 +171,8 @@ function createUiApiRuntime(deps = {}) {
         CONFIG,
         modelConfiguration,
         connectionVerification,
-        codexRuntime
+        codexRuntime,
+        antigravityRuntime
     });
 
     let blogAutoRouteHandler = null;
@@ -306,6 +308,7 @@ function createUiApiRuntime(deps = {}) {
                 aiGenerationService,
                 aiGateway,
                 codexRuntime,
+                antigravityRuntime,
                 connectionVerification,
                 modelConfiguration
             });
@@ -345,6 +348,7 @@ function createUiApiRuntime(deps = {}) {
             const service = createCardNewsService({
                 CONFIG,
                 codexRuntime,
+                antigravityRuntime,
                 selectableAiModels,
                 License,
                 fs,
@@ -483,6 +487,7 @@ function createUiApiRuntime(deps = {}) {
             modelConfiguration,
             connectionVerification,
             codexRuntime,
+            antigravityRuntime,
             selectableAiModels,
             getSiteHostingSiteService: getSiteHostingSiteServiceInstance,
             BrowserLauncher,

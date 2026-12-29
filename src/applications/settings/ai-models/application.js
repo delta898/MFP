@@ -55,6 +55,7 @@ function createSettingsAiModelsApplication(deps = {}) {
         configRepository,
         aiGateway,
         codexRuntime,
+        antigravityRuntime,
         getModelCatalog,
         buildMajorSettings,
         modelConfig,
@@ -101,6 +102,16 @@ function createSettingsAiModelsApplication(deps = {}) {
             if (versionStatus.status === 'fulfilled') codex = { ...codex, ...versionStatus.value };
             if (modelResult.status === 'fulfilled') codexModels = modelResult.value;
         }
+        let antigravity = { installed: false, connected: false };
+        let antigravityModels = { text: [], image: [] };
+        if (antigravityRuntime) {
+            const [status, text, image] = await Promise.allSettled([
+                antigravityRuntime.getStatus(), antigravityRuntime.getModels(false, 'text'), antigravityRuntime.getModels(false, 'image')
+            ]);
+            if (status.status === 'fulfilled') antigravity = status.value;
+            if (text.status === 'fulfilled') antigravityModels.text = text.value;
+            if (image.status === 'fulfilled') antigravityModels.image = image.value;
+        }
         const catalog = gatewayCatalog || getModelCatalog();
         const aiPresets = { ...catalog, text: [...catalog.text], image: [...catalog.image], providers: { ...(catalog.providers || {}) } };
         if (codexRuntime) {
@@ -110,8 +121,16 @@ function createSettingsAiModelsApplication(deps = {}) {
                 text: [...(aiPresets.providers?.text || []).filter((item) => (item.id || item) !== 'openai-codex'), { id: 'openai-codex', name: 'OpenAI (Codex)' }],
                 image: [...(aiPresets.providers?.image || []).filter((item) => (item.id || item) !== 'openai-codex'), { id: 'openai-codex', name: 'OpenAI (Codex)' }] };
         }
+        if (antigravityRuntime) {
+            for (const kind of ['text', 'image']) {
+                aiPresets[kind] = [...aiPresets[kind].filter((item) => item.provider !== 'google-antigravity'), ...antigravityModels[kind]];
+                aiPresets.providers[kind] = [...(aiPresets.providers[kind] || []).filter((item) => (item.id || item) !== 'google-antigravity'),
+                    { id: 'google-antigravity', name: 'Google (Antigravity)' }];
+            }
+        }
         return {
             fields: settings.fields,
+            antigravity,
             aiPresets,
             codex,
             aiProviderProfiles: redactAiProviderProfiles(config.AI_MODEL_PROFILES, normalizeStoredModelProfiles, getModelCatalog),
@@ -136,7 +155,7 @@ function createSettingsAiModelsApplication(deps = {}) {
         );
         const selectedKind = normalized.scope === 'image' ? 'image' : (normalized.scope === 'chat' ? 'chat' : 'text');
         const candidate = buildModelSelectionFromFields(selectedKind, { ...fields, [selectedApiKey]: '' }, catalog);
-        if (candidate.provider === 'openai-codex') {
+        if (['openai-codex', 'google-antigravity'].includes(candidate.provider)) {
             fields[selectedApiKey] = '';
         } else if (!String(normalized.fields[selectedApiKey] || '').trim()) {
             const activeCandidate = buildModelSelectionFromFields(selectedKind, current, catalog);
@@ -154,6 +173,10 @@ function createSettingsAiModelsApplication(deps = {}) {
         const selected = normalized.scope === 'text' ? text : (normalized.scope === 'image' ? image : chatSelection);
         if (normalized.scope !== 'chat' || chatSource === 'dedicated') {
             if (!String(selected.code || '').trim()) throw createSettingsAiModelError('AI_MODEL_REQUIRED', '사용할 AI 모델을 선택해 주세요.');
+            if (selected.provider === 'google-antigravity') {
+                if (!antigravityRuntime) throw createSettingsAiModelError('ANTIGRAVITY_CLI_NOT_FOUND', 'Antigravity CLI를 찾을 수 없습니다.');
+                await antigravityRuntime.verifyModel(selected.code, selectedKind === 'image' ? 'image' : 'text');
+            }
             if (selected.provider === 'direct' && (!String(selected.name || '').trim() || !String(selected.base_url || '').trim())) {
                 throw createSettingsAiModelError('AI_MODEL_DIRECT_CONFIG_REQUIRED', '직접 입력 모델은 모델 이름과 Base URL이 필요합니다.');
             }
@@ -192,6 +215,11 @@ function createSettingsAiModelsApplication(deps = {}) {
         const selectedModel = scope === 'image' ? config.IMAGE_MODEL_CONFIG
             : (scope === 'chat' ? config.CHAT_MODEL_CONFIG : config.TEXT_MODEL_CONFIG);
         try {
+            if (selectedModel?.provider === 'google-antigravity') {
+                if (!antigravityRuntime) throw createSettingsAiModelError('ANTIGRAVITY_CLI_NOT_FOUND', 'Antigravity CLI를 찾을 수 없습니다.');
+                await antigravityRuntime.verifyModel(selectedModel.code, kind);
+                return { success: true, check_type: 'metadata', generation_performed: false, display_name: selectedModel.name || selectedModel.code };
+            }
             if (selectedModel?.provider === 'openai-codex') {
                 if (!codexRuntime) throw Object.assign(new Error('Codex CLI runtime is unavailable.'), { code: 'CODEX_CLI_NOT_FOUND' });
                 const [status, models] = await Promise.all([codexRuntime.getStatus(), codexRuntime.getModels()]);
@@ -233,7 +261,10 @@ function createSettingsAiModelsApplication(deps = {}) {
             };
         },
         startCodexLogin: () => codexRuntime?.startLogin?.(),
-        logoutCodex: () => codexRuntime?.logout?.() });
+        logoutCodex: () => codexRuntime?.logout?.(),
+        getAntigravityStatus: () => antigravityRuntime?.getStatus(true) || { installed: false, connected: false, loginPending: false },
+        startAntigravityLogin: () => antigravityRuntime?.startLogin?.(),
+        logoutAntigravity: () => antigravityRuntime?.logout?.() });
 }
 
 module.exports = {

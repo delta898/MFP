@@ -57,6 +57,12 @@ function getHeader(headers, key) {
 
 function normalizeProviderError(error, provider) {
     if (error instanceof AiGatewayError) return error;
+    if (provider === 'google-antigravity' && error?.code === 'ANTIGRAVITY_IMAGE_QUOTA_EXHAUSTED') {
+        return new AiGatewayError('AI_GATEWAY_RATE_LIMITED', 'Antigravity 이미지 생성 할당량을 소진했습니다. CLI 계정의 할당량을 확인해 주세요.', { status: 429 });
+    }
+    if (provider === 'google-antigravity' && error?.code === 'ANTIGRAVITY_IMAGE_UNAVAILABLE') {
+        return new AiGatewayError('AI_GATEWAY_PROVIDER_UNAVAILABLE', 'Antigravity 이미지 모델의 처리 용량이 부족합니다. 잠시 후 다시 시도해 주세요.', { status: 503, retryable: true });
+    }
     const providerCode = /^[A-Za-z0-9_.:-]{1,100}$/.test(String(error?.providerCode || ''))
         ? String(error.providerCode)
         : '';
@@ -294,6 +300,12 @@ async function generateText(input, context, transport) {
     if (!route) throw new AiGatewayError('AI_GATEWAY_UNSUPPORTED_ROUTE', 'The selected text model is not supported by this Gateway.');
     try {
         throwIfAborted(context.signal);
+        if (route.transport === 'antigravity_cli') {
+            const result = await transport.generateAntigravity({ kind: 'text', modelId: input.model.modelId, messages: input.messages, signal: context.signal });
+            const content = String(result?.content || '').trim();
+            if (!content) throw new AiGatewayError('AI_GATEWAY_EMPTY_RESPONSE', 'The AI provider returned no text.');
+            return { content, model: { provider: route.provider, modelId: input.model.modelId } };
+        }
         if (route.transport === 'codex_cli') {
             const result = await transport.generateCodex({ kind: 'text', modelId: input.model.modelId, messages: input.messages, signal: context.signal });
             const content = String(result?.content || '').trim();
@@ -589,6 +601,9 @@ async function generateImage(input, context, transport, settings) {
         let images;
         if (route.transport === 'kie_market_image_jobs') {
             images = await generateKieImage(input, context, transport, route, settings);
+        } else if (route.transport === 'antigravity_cli') {
+            const result = await transport.generateAntigravity({ kind: 'image', modelId: input.model.modelId, prompt: input.input.prompt, options: input.options || {}, signal: context.signal });
+            images = Array.isArray(result?.images) ? result.images : [];
         } else if (route.transport === 'codex_cli') {
             const result = await transport.generateCodex({ kind: 'image', modelId: input.model.modelId, prompt: input.input.prompt, options: input.options || {}, signal: context.signal });
             images = Array.isArray(result?.images) ? result.images : [];
@@ -695,6 +710,14 @@ async function verifyModel(input, context, transport, now) {
     }
     const startedAt = now();
     try {
+        if (provider === 'google-antigravity') {
+            await transport.verifyAntigravity({ modelId, kind });
+            return {
+                success: true, check_type: 'metadata', generation_performed: false,
+                kind, provider, model: modelId, transport: 'antigravity_cli',
+                latency_ms: Math.max(0, now() - startedAt)
+            };
+        }
         if (provider === 'openai-codex') {
             await transport.verifyCodex({ modelId });
             return {

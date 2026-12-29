@@ -153,6 +153,7 @@ function createProductApiRouteHandler(deps = {}) {
         modelConfiguration: deps.modelConfiguration,
         connectionVerification: deps.connectionVerification,
         codexRuntime: deps.codexRuntime,
+        antigravityRuntime: deps.antigravityRuntime,
         selectableAiModels: deps.selectableAiModels,
         axios: deps.axios,
         CONFIG: deps.CONFIG,

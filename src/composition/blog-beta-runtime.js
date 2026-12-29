@@ -30,6 +30,7 @@ const { createNaverBlogPostFeed } = require('../adapters/web/related-posts/naver
 const { createWordPressPostFeed } = require('../adapters/web/related-posts/wordpress-post-feed');
 const { runWithHeartbeat } = require('../utilities/async/run-with-heartbeat');
 const { convertToMobileNaverBlogUrl } = require('../utilities/text/naver-blog-url');
+const { createAntigravityCliRuntime } = require('../host/antigravity/cli-runtime');
 const { createCodexCliRuntime } = require('../host/codex/cli-runtime');
 
 function createBlogBetaRuntimeComposition(options = {}) {
@@ -53,6 +54,7 @@ function createBlogBetaRuntimeComposition(options = {}) {
         fetchWordPressCandidates: createWordPressPostFeed({ logger: Logger, axios: options.axios, withHeartbeat })
     });
     const corePluginRuntime = options.corePluginRuntime || createCorePluginRuntime();
+    const antigravityRuntime = options.antigravityRuntime || createAntigravityCliRuntime();
     const codexRuntime = options.codexRuntime || createCodexCliRuntime({
         fs, path, userDataDir: process.env.BLOG_GENIUS_USER_DATA || CONFIG.PATHS?.userDataDir || CONFIG.CONFIG_DIR
     });
@@ -100,6 +102,8 @@ function createBlogBetaRuntimeComposition(options = {}) {
             },
             ...(options.fetch ? { fetch: options.fetch } : {}),
             ...(options.lookup ? { lookup: options.lookup } : {}),
+            runAntigravity: (request) => antigravityRuntime.generate(request),
+            verifyAntigravity: ({ modelId, kind }) => antigravityRuntime.verifyModel(modelId, kind),
             runCodex: (request) => codexRuntime.generate(request),
             verifyCodex: ({ modelId }) => codexRuntime.verifyModel(modelId),
             catalog: catalogService
@@ -143,14 +147,17 @@ function createBlogBetaRuntimeComposition(options = {}) {
             const profiles = CONFIG.AI_MODEL_PROFILES?.[kind] || {};
             const role = kind === 'image' ? CONFIG.IMAGE_MODEL_CONFIG : CONFIG.TEXT_MODEL_CONFIG;
             const candidates = [
+                // CLI discovery owns its model names. Stored profiles can retain
+                // a display name from a previously selected provider.
+                ...(antigravityRuntime.getCachedModels(kind) || []),
                 ...Object.values(profiles),
                 ...(codexRuntime.getCachedModels?.() || []),
-                ...(['direct', 'openai-codex'].includes(role?.provider) ? [role] : []),
-                ...(kind === 'text' && ['direct', 'openai-codex'].includes(CONFIG.CHAT_MODEL_CONFIG?.provider) ? [CONFIG.CHAT_MODEL_CONFIG] : [])
+                ...(['direct', 'openai-codex', 'google-antigravity'].includes(role?.provider) ? [role] : []),
+                ...(kind === 'text' && ['direct', 'openai-codex', 'google-antigravity'].includes(CONFIG.CHAT_MODEL_CONFIG?.provider) ? [CONFIG.CHAT_MODEL_CONFIG] : [])
             ];
             const seen = new Set();
             return candidates.filter((profile) => {
-                if (!['direct', 'openai-codex'].includes(profile?.provider) || !String(profile.code || '').trim()) return false;
+                if (!['direct', 'openai-codex', 'google-antigravity'].includes(profile?.provider) || !String(profile.code || '').trim()) return false;
                 if (profile.provider === 'direct' && !String(profile.base_url || '').trim()) return false;
                 const identity = `${profile.provider}:${String(profile.code).trim()}`;
                 if (seen.has(identity)) return false;
@@ -230,7 +237,8 @@ function createBlogBetaRuntimeComposition(options = {}) {
         referenceSearchGateway,
         blogPostingApplication,
         blogPublishingApplication,
-        codexRuntime
+        codexRuntime,
+        antigravityRuntime
     });
 }
 
