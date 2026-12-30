@@ -42,3 +42,18 @@ Apply the shared presentation to settings, Blog Beta, shopping and card news.
 
 Focused settings browser smoke and Blog Beta, settings and card news UI contract
 tests passed. Final visual review of native dropdown spacing remains with the user.
+
+## Integration handoff
+
+- Claude CLI model discovery now uses the official Agent SDK. Claude model
+  choices prioritize the default, then newer versions, then Fable, Opus,
+  Sonnet and Haiku for equal versions.
+- Claude and Antigravity settings show CLI version status and update guidance.
+  Antigravity's published version is read from the official changelog, which
+  can lag the installed version.
+- SNS has shared provider/model controls. Dashboard usage and connection
+  loading are independent.
+- Focused runtime, ordering and settings tests and isolated browser smoke
+  checks passed. Live paid generation remains unverified.
+- The user requested integration into release/v0.7.6 without running the full
+  unit suite. Full-suite validation remains unverified.
