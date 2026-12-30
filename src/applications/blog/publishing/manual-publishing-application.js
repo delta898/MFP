@@ -1,3 +1,4 @@
+const { safeHttpUrl } = require('../../../services/notifications/publishing-result');
 const {
     createPublishOperationId,
     hasSuccessfulPlatformResult,
@@ -207,6 +208,17 @@ function createBlogManualPublishingApplication(deps = {}) {
             recorded.push(await recordActivityLifecycle(evidence));
         }
         return recorded;
+    }
+
+    function buildNaverCompletionNotification(postStatus, title, postUrl) {
+        const safeTitle = String(title || '').replace(/[\r\n]+/g, ' ').trim()
+            .replace(/([\\_*\x60\[])/g, '\\$1');
+        const url = safeHttpUrl(postUrl);
+        return [
+            `✅ *네이버 블로그 ${getPostActionLabel(postStatus)} 완료!*`,
+            ...(safeTitle ? [`📝 ${safeTitle}`] : []),
+            ...(url ? [`🔗 [글 보기](${url.replace(/\)/g, '%29')})`] : [])
+        ].join('\n');
     }
 
     function getCompletionStatusLabel(postStatus) {
@@ -465,8 +477,9 @@ function createBlogManualPublishingApplication(deps = {}) {
                 emitProgress(naverRes.success ? naverCompletionLabel : `네이버 ${naverActionLabel} 실패: ${naverRes.message}`);
 
                 if (naverRes.success) {
-                    const urlMsg = naverRes.postUrl ? `\n\n🔗 [글 보기](${naverRes.postUrl})` : '';
-                    await TelegramBotService.sendNotification(`✅ *네이버 블로그 ${naverActionLabel} 완료!*${urlMsg}`);
+                    await TelegramBotService.sendNotification(buildNaverCompletionNotification(
+                        context.postStatus, context.title || results.finalSubject || context.subject, naverRes.postUrl
+                    ));
                 }
             }
 
@@ -642,8 +655,9 @@ function createBlogManualPublishingApplication(deps = {}) {
                     postUrl: naverRes.postUrl || ''
                 };
                 if (naverRes.success && CONFIG.NOTIFY_TELEGRAM_ENABLED) {
-                    const urlMsg = naverRes.postUrl ? `\n\n🔗 [글 보기](${naverRes.postUrl})` : '';
-                    await TelegramBotService.sendNotification(`✅ *네이버 블로그 ${naverActionLabel} 완료!*${urlMsg}`);
+                    await TelegramBotService.sendNotification(buildNaverCompletionNotification(
+                        postStatus, session.previewsByTarget?.naver?.title || session.subject, naverRes.postUrl
+                    ));
                 }
             }
 
@@ -1510,8 +1524,9 @@ function createBlogManualPublishingApplication(deps = {}) {
                     status: naverRes.status || postStatus
                 };
                 if (naverRes.success && CONFIG.NOTIFY_TELEGRAM_ENABLED) {
-                    const urlMsg = naverRes.postUrl ? `\n\n🔗 [글 보기](${naverRes.postUrl})` : '';
-                    await TelegramBotService.sendNotification(`✅ *네이버 블로그 ${getPostActionLabel(naverRes.status || postStatus)} 완료!*${urlMsg}`);
+                    await TelegramBotService.sendNotification(buildNaverCompletionNotification(
+                        naverRes.status || postStatus, previewData.title, naverRes.postUrl
+                    ));
                 }
             }
 

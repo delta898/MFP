@@ -756,6 +756,7 @@ test('multi-platform publish commits one quota unit after partial success', asyn
 test('Naver publishing progress is forwarded and logged through the shared progress contract', async () => {
     const progressMessages = [];
     const logs = [];
+    const notifications = [];
     const runtime = createTestPublishActionsRuntime({
         CONFIG: {},
         Logger: { info(message) { logs.push(message); }, warn() {}, error() {} },
@@ -774,7 +775,7 @@ test('Naver publishing progress is forwarded and logged through the shared progr
             async commitPublishQuota() { return { success: true }; },
             async releasePublishQuota() { return { success: true }; }
         },
-        TelegramBotService: { async sendNotification() {} },
+        TelegramBotService: { async sendNotification(message) { notifications.push(message); } },
         checkAuthSessionValid: async () => ({ ok: true }),
         async recordActivityLifecycle(input) { return input; }
     });
@@ -785,6 +786,8 @@ test('Naver publishing progress is forwarded and logged through the shared progr
     }, { onProgress: (message) => progressMessages.push(message) });
 
     assert.equal(result.success, true);
+    assert.match(notifications[0], /진행 확인/);
+    assert.match(notifications[0], /https:\/\/blog.naver.com\/example\/1/);
     assert.ok(progressMessages.includes('[본문] 입력 중'));
     assert.ok(logs.includes('[Blog Beta][Progress] [본문] 입력 중'));
 });
@@ -862,4 +865,31 @@ test('scheduled publish records only successful platform results as processed fa
     assert.equal(resultCalls[0].stage, 'scheduled');
     assert.equal(resultCalls[0].metadata.processed, true);
     assert.equal(resultCalls[0].metadata.publicly_published, false);
+});
+
+test('Naver draft completion includes the title without inventing a link', async () => {
+    const messages = [];
+    const runtime = createTestPublishActionsRuntime({
+        CONFIG: {},
+        Logger: { info() {}, warn() {}, error() {} },
+        generationHarness: {
+            async generateContent() { return { targetDir: '/tmp/naver', finalSubject: '저장할 제목' }; },
+            async prepareImages() {}
+        },
+        blogPublishingApplication: { async publishNaver() { return { success: true, postUrl: '' }; } },
+        License: {
+            async reservePublishQuota() { return { success: true }; },
+            async commitPublishQuota() { return { success: true }; },
+            async releasePublishQuota() { return { success: true }; }
+        },
+        TelegramBotService: { async sendNotification(message) { messages.push(message); } },
+        checkAuthSessionValid: async () => ({ ok: true })
+    });
+    const result = await runtime.processMultiPlatformPublish({
+        context: { subject: '저장할 제목', postStatus: 'draft', imageOptions: { generate: false } },
+        targets: ['naver'], features: {}, enableRelatedPostsAutoLink: false
+    });
+    assert.equal(result.success, true);
+    assert.match(messages[0], /저장할 제목/);
+    assert.doesNotMatch(messages[0], /글 보기|https?:/);
 });
