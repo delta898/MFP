@@ -439,3 +439,32 @@ test('app general settings validate the UI server address and schedule a restart
     assert.equal(CONFIG.LISTEN_PORT, 4588);
     assert.throws(() => normalizeAppGeneralSettings({ values: { LISTEN_HOST: 'example.com', LISTEN_PORT: '80' } }), (error) => error.apiCode === 'LISTEN_HOST_INVALID');
 });
+
+test('Telegram rechecks the saved destination without opening a pairing session', async () => {
+    const calls = [];
+    const { service } = createHarness({ notification: { telegram: {
+        bot_token: 'saved-token', chat_id: 'saved-chat'
+    } } }, {
+        TelegramService: { async testConnection(token, chat) {
+            calls.push([token, chat]);
+            return { success: true, message: '연결 확인 완료' };
+        } },
+        telegramPairingService: { async start() { throw Error('unexpected pairing'); } }
+    });
+    const result = await service.manageTelegramPairing({ action: 'start' });
+    assert.equal(result.paired, true);
+    assert.deepEqual(calls, [['saved-token', 'saved-chat']]);
+    assert.equal((await service.getOptionalServiceSettings()).fields.TELEGRAM_CONNECTION_VERIFICATION.status, 'connected');
+});
+
+test('changing a Telegram destination explicitly starts pairing', async () => {
+    const { service } = createHarness({ notification: { telegram: {
+        bot_token: 'saved-token', chat_id: 'saved-chat'
+    } } }, {
+        TelegramService: { async callBotApi(method) {
+            return { data: { result: method === 'getMe' ? { is_bot: true, username: 'test_bot' } : { url: '' } } };
+        } },
+        telegramPairingService: { async start() { return { sessionId: 'new-session' }; } }
+    });
+    assert.equal((await service.manageTelegramPairing({ action: 'start', changeTarget: true })).sessionId, 'new-session');
+});

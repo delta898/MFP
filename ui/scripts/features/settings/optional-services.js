@@ -375,6 +375,14 @@ function settingsNextOptionalApply(data = {}) {
   settingsNextOptionalState.verified.buffer = bufferVerification?.status === 'failed'
     ? false
     : (bufferVerification?.status === 'connected' && bufferVerification.trusted === true ? true : null);
+  const repairButton = document.getElementById('settings-next-telegram-repair');
+  if (repairButton) repairButton.hidden = fields.NOTIFY_TELEGRAM_CHAT_PAIRED !== true;
+  const verifyButton = document.getElementById('settings-next-telegram-verify');
+  if (verifyButton) verifyButton.textContent = fields.NOTIFY_TELEGRAM_CHAT_PAIRED === true ? '연결 확인' : 'Bot Token 확인';
+  const telegramVerification = fields.TELEGRAM_CONNECTION_VERIFICATION;
+  settingsNextOptionalState.verified.telegram = telegramVerification?.status === 'failed'
+    ? false
+    : (telegramVerification?.status === 'connected' && telegramVerification.trusted === true ? true : null);
   setUiSettingsCardFooterDetail('settings-next-buffer-footer-detail', '');
   setUiSettingsCardFooterDetail('settings-next-sns-distribution-footer-detail', '');
   setUiSettingsCardFooterDetail('settings-next-slack-footer-detail', '');
@@ -580,13 +588,21 @@ function settingsNextTelegramPairingFeedback(message, tone = '') {
   settingsNextSetFeedback('settings-next-telegram-feedback', message, tone);
 }
 
-async function settingsNextVerifyTelegramToken() {
+async function settingsNextVerifyTelegramToken(changeTarget = false) {
   const button = document.getElementById('settings-next-telegram-verify');
   const token = String(document.getElementById('settings-next-telegram-token')?.value || '').trim();
   button.disabled = true;
   settingsNextTelegramPairingFeedback('Bot Token을 확인하고 Telegram 연결을 준비하고 있습니다.');
   try {
-    const result = await postJson('/api/v1/settings/telegram-pairing', { action: 'start', botToken: token });
+    const result = await postJson('/api/v1/settings/telegram-pairing', { action: 'start', botToken: token, changeTarget });
+    if (result.paired) {
+      settingsNextOptionalApply(await fetchJson('/api/v1/settings/optional-services'));
+      settingsNextOptionalState.verified.telegram = true;
+      settingsNextOptionalRenderStatuses();
+      document.getElementById('settings-next-telegram-pairing').hidden = true;
+      settingsNextTelegramPairingFeedback(result.message || '기존 Telegram 연결을 확인했습니다.', 'success');
+      return;
+    }
     settingsNextOptionalState.telegramPairing = { ...result };
     document.getElementById('settings-next-telegram-pairing').hidden = false;
     document.getElementById('settings-next-telegram-bot-identity').textContent = `연결할 봇: @${result.username}${result.firstName ? ` · ${result.firstName}` : ''}`;
@@ -707,6 +723,7 @@ function initSettingsNextOptionalServices() {
   document.querySelectorAll('[data-settings-next-delivery-toggle]').forEach((input) => {
     input.addEventListener('change', () => void settingsNextOptionalToggleDelivery(input.dataset.settingsNextDeliveryToggle, input));
   });
+  document.getElementById('settings-next-telegram-repair')?.addEventListener('click', () => void settingsNextVerifyTelegramToken(true));
   document.getElementById('settings-next-telegram-verify')?.addEventListener('click', () => void settingsNextVerifyTelegramToken());
   document.getElementById('settings-next-telegram-pairing-code')?.addEventListener('input', (event) => {
     event.currentTarget.value = event.currentTarget.value.replace(/\s+/g, '').toUpperCase().slice(0, 8);

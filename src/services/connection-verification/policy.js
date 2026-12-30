@@ -28,7 +28,8 @@ function createWordPressSignature(config = {}) {
 // their display trust windows.
 const CONNECTION_TRUST_TTL_MS = Object.freeze({
     sheets: 24 * 60 * 60 * 1000,
-    buffer: 24 * 60 * 60 * 1000
+    buffer: 24 * 60 * 60 * 1000,
+    telegram: 24 * 60 * 60 * 1000
 });
 
 function isVerificationTrusted(kind, state, nowMs = Date.now()) {

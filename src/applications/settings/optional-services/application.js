@@ -29,7 +29,7 @@ function normalizeOptionalServiceSettings(requestBody = {}) {
 }
 
 function createSettingsOptionalServicesApplication(deps = {}) {
-    const { config = {}, configRepository, getBufferConnectionVerification, reapplyTelegramRuntime } = deps;
+    const { config = {}, configRepository, getBufferConnectionVerification, getTelegramConnectionVerification, reapplyTelegramRuntime } = deps;
 
     function getSettings() {
         const bufferApiKey = String(config.BUFFER_API_KEY || '').trim();
@@ -39,6 +39,7 @@ function createSettingsOptionalServicesApplication(deps = {}) {
             BUFFER_CONNECTION_VERIFICATION: getBufferConnectionVerification?.(bufferApiKey, bufferOrganizationId) || null,
             NOTIFY_TELEGRAM_BOT_TOKEN_CONFIGURED: Boolean(String(config.NOTIFY_TELEGRAM_BOT_TOKEN || '').trim()),
             NOTIFY_TELEGRAM_CHAT_PAIRED: Boolean(String(config.NOTIFY_TELEGRAM_CHAT_ID || '').trim()),
+            TELEGRAM_CONNECTION_VERIFICATION: getTelegramConnectionVerification?.(config.NOTIFY_TELEGRAM_BOT_TOKEN, config.NOTIFY_TELEGRAM_CHAT_ID) || null,
             NOTIFY_TELEGRAM_DELIVERY_ENABLED: config.NOTIFY_TELEGRAM_ENABLED === true,
             NOTIFY_SLACK_WEBHOOK_URL_CONFIGURED: Boolean(String(config.NOTIFY_SLACK_WEBHOOK_URL || '').trim()),
             NOTIFY_SLACK_DELIVERY_ENABLED: config.NOTIFY_SLACK_ENABLED === true,

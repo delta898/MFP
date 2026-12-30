@@ -242,6 +242,17 @@ function createSettingsService(deps = {}) {
         return { status: record.status, checked_at: record.checked_at, trusted: verification.isTrusted('buffer', record), message: record.message || '' };
     }
 
+    function telegramConnectionSignature(botToken, chatId) {
+        return requireConnectionVerification().createSignature(['telegram', botToken, chatId]);
+    }
+
+    function telegramConnectionVerification(botToken, chatId) {
+        const verification = requireConnectionVerification();
+        const record = verification.read('telegram', telegramConnectionSignature(botToken, chatId));
+        if (!record) return null;
+        return { status: record.status, checked_at: record.checked_at, trusted: verification.isTrusted('telegram', record) };
+    }
+
     function requireWritingProfileApplication() {
         if (!writingProfileApplication) {
             throw createApiError(503, 'WRITING_PROFILE_UNAVAILABLE', '글쓰기 프로필 기능을 사용할 수 없습니다.');
@@ -299,6 +310,7 @@ function createSettingsService(deps = {}) {
         config: CONFIG || {},
         configRepository: settingsConfigRepository,
         getBufferConnectionVerification: bufferConnectionVerification,
+        getTelegramConnectionVerification: telegramConnectionVerification,
         async reapplyTelegramRuntime() {
             if (!TelegramBotService) return;
             try {
@@ -1117,6 +1129,10 @@ function createSettingsService(deps = {}) {
             }
 
             const result = await TelegramService.testConnection(botToken, chatId);
+            requireConnectionVerification().record('telegram', telegramConnectionSignature(botToken, chatId), {
+                success: result.success === true,
+                connected: result.success === true
+            });
             if (!result.success) {
                 const statusByCategory = {
                     token_invalid: 401,
@@ -1158,6 +1174,12 @@ function createSettingsService(deps = {}) {
             }
             if (action === 'start') {
                 if (!botToken) throw createApiError(400, 'TELEGRAM_TOKEN_REQUIRED', 'Bot Token을 입력해 주세요.');
+                const savedToken = String(CONFIG.NOTIFY_TELEGRAM_BOT_TOKEN || '').trim();
+                const savedChatId = String(CONFIG.NOTIFY_TELEGRAM_CHAT_ID || '').trim();
+                if (requestBody.changeTarget !== true && savedToken && botToken === savedToken && savedChatId) {
+                    const result = await this.testTelegramConnection({ botToken, chatId: savedChatId });
+                    return { paired: true, ...result };
+                }
                 let bot;
                 try {
                     const response = await TelegramService.callBotApi('getMe', {}, { botToken });

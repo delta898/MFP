@@ -98,3 +98,34 @@ Updated the three approved packages and lockfile. A temporary ZIP was
 extracted and its contents verified. Playwright's bundled Chromium launched
 successfully, and the manuscript image slash browser smoke passed.
 Project-local npm reported 12.2.3. The full unit suite was not run.
+
+## Stage 3 implementation and verification
+
+Updated marked to 18.4.5, Electron to 45.8.3 and Telegram Bot API to
+2.5.1. Removed direct chalk and googleapis dependencies after checking
+source imports. Transitive copies may remain.
+
+Telegram v2 replaces the event-based client with SDK contexts and parameter
+objects. The channel adapter translates these at one boundary and retains
+IPv4 fallback through an explicitly declared undici dependency. SDK error
+codes and retry information are included in existing diagnostics.
+
+Passed 73 focused Telegram and Markdown/publishing tests, including an
+offline SDK transport test. Electron 45 binary launched and loaded a
+hidden window with an isolated temporary profile. Live Telegram calls,
+packaging across platforms and final hands-on app validation remain
+unverified. The full unit suite was not run. npm reported 29 audit
+findings, unchanged in count from the previous installation.
+
+The direct undici dependency was subsequently upgraded to 8.14.1 at the
+user's request. All 29 Telegram tests passed, including a mocked IPv4
+fallback using the new dispatcher. Electron 45's Node 24.24.0 loaded
+undici and created a window in an isolated smoke test.
+
+### Telegram pairing follow-up
+
+Corrected a regression where a recoverable SDK polling error ended pairing
+while the UI still requested a code. Saved connections now recheck their
+existing destination, with explicit destination changes retaining pairing.
+Verification is recorded against the credential/destination signature.
+Offline SDK polling recovery and settings flow checks passed.
