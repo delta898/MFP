@@ -15,6 +15,8 @@
   - In-progress design and implementation plans.
 - `plans/archive/`
   - Completed or superseded plans kept only for historical reference.
+- [development-journal-0.7.5-topics.md](development-journal-0.7.5-topics.md)
+  - Reader-focused blog topics about AI subscriptions, model choices, and managing multiple blogs after v0.7.5.
 - `development-journal-topics.md`
   - Reusable topic seeds learned while building BlogGenius, kept free of secrets and private data.
 
