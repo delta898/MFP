@@ -211,3 +211,28 @@ test('manual SNS forwards quick model selections to generation', async () => {
         { provider: 'test', code: 'text' }, { provider: 'test', code: 'image' }
     ]);
 });
+
+test('distribution copy keeps summary and tags separate and rejects invalid output', () => {
+    const { parseDistributionCopy, buildDistributionCopyPrompt } = require('./sns-ai-service');
+    assert.deepEqual(parseDistributionCopy('{"summary":"보관 온도에 따라 맛이 달라집니다.","hashtags":["식품"]}'), {
+        summary: '보관 온도에 따라 맛이 달라집니다.', hashtags: ['#식품']
+    });
+    assert.throws(() => parseDistributionCopy('{"summary":"https://example.com"}'));
+    assert.throws(() => parseDistributionCopy(JSON.stringify({ summary: '가'.repeat(141) })));
+    assert.match(buildDistributionCopyPrompt({ title: '보관' }), /원문|자료/);
+});
+
+test('distribution copy respects disabled AI and handles provider failure', async () => {
+    let calls = 0;
+    const service = createSnsAiService({
+        CONFIG: {},
+        generationApplication: {
+            async generateText() { calls++; throw new Error('offline'); },
+            async generateImage() {}
+        }
+    });
+    assert.equal((await service.generateDistributionCopy({ mode: 'none' })).attempted, false);
+    assert.equal(calls, 0);
+    assert.equal((await service.generateDistributionCopy({ mode: 'chat' })).success, false);
+    assert.equal(calls, 1);
+});

@@ -885,3 +885,42 @@ test('distribution runner notifies on success with a source link and available p
     assert.deepEqual(message.source, { label: '원문 열기', url: 'https://blog.example/1' });
     assert.deepEqual(message.targets[0].link, { label: '게시물 열기', url: 'https://threads.net/post-1' });
 });
+
+test('distribution reuses generated summary and tags across channels', async () => {
+    const rows = ['threads', 'bluesky'].map((service, index) => ({
+        rowNumber: index + 2, deliveryKey: 'd' + index, entryKey: 'e',
+        sourcePlatform: 'naver', service, channelId: 'channel-' + (index + 1),
+        title: '제목', summary: '원래 설명', originalUrl: 'https://blog.example/1'
+    }));
+    const store = createStore(rows);
+    const saved = [];
+    store.saveEntrySocialSummary = async (key, value) => saved.push({ key, value });
+    let calls = 0;
+    let deliveries;
+    const runner = createRunner({
+        store,
+        aiService: {
+            async generateDistributionCopy() {
+                calls++;
+                return { summary: '핵심 내용입니다.', hashtags: ['#핵심'] };
+            },
+            async generateHashtags() { throw new Error('unexpected extra call'); }
+        },
+        socialPublisher: {
+            async publishMany(items) {
+                deliveries = items;
+                return items.map(item => ({ success: true, deliveryKey: item.deliveryKey,
+                    channelId: item.channelId, bufferPostId: 'post-' + item.channelId }));
+            }
+        }
+    });
+    await runner.run('test');
+    assert.equal(calls, 1);
+    assert.deepEqual(saved, [{ key: 'e', value: '핵심 내용입니다.' }]);
+    assert.equal(deliveries.length, 2);
+    for (const delivery of deliveries) {
+        assert.match(delivery.text, /핵심 내용입니다/);
+        assert.match(delivery.text, /#핵심/);
+        assert.match(delivery.text, /https:\/\/blog.example\/1/);
+    }
+});

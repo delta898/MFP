@@ -294,9 +294,26 @@ function createSnsDistributionRunner(options = {}) {
             Logger?.warn?.(`⚠️ [SNS] URL 단축 실패, 원문 URL을 사용합니다: ${error.message}`);
         }
 
+        let summary = String(publishable.find((row) => row.socialSummary)?.socialSummary || '').trim();
         let hashtags = normalizeHashtagTokens(
             publishable.find((row) => String(row.hashtags || '').trim())?.hashtags
         );
+        if (!summary && typeof aiService.generateDistributionCopy === 'function') {
+            const copy = await aiService.generateDistributionCopy({
+                mode: CONFIG.SNS_AI_MODE,
+                title: firstRow.title,
+                summary: firstRow.summary
+            });
+            if (copy?.summary) {
+                try {
+                    await store.saveEntrySocialSummary(group.entryKey, copy.summary);
+                    summary = copy.summary;
+                } catch (error) {
+                    return applyPreparationFailure(group, publishable, error, trigger, skipped.length);
+                }
+            }
+            if (!hashtags.length) hashtags = normalizeHashtagTokens(copy?.hashtags);
+        }
         if (hashtags.length === 0) {
             const aiResult = await aiService.generateHashtags({
                 mode: CONFIG.SNS_AI_MODE,
@@ -320,7 +337,7 @@ function createSnsDistributionRunner(options = {}) {
             const formatted = formatSnsPost({
                 service: row.service,
                 title: row.title,
-                summary: row.summary,
+                summary: summary || row.summary,
                 url: publishUrl,
                 hashtags
             });

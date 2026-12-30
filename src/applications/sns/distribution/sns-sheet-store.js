@@ -48,6 +48,8 @@ function buildHeaderMap(headers) {
         }
         map[field] = index;
     }
+    const copyIndex = normalizedIndices.get(normalizeHeader('SNS 발행 요약'));
+    if (copyIndex !== undefined) map.socialSummary = copyIndex;
     return map;
 }
 
@@ -458,6 +460,25 @@ function createSnsSheetStore(options = {}) {
         }));
     }
 
+    async function saveEntrySocialSummary(entryKey, summary) {
+        await gateway.prepare();
+        const key = String(entryKey || '').trim();
+        const value = String(summary || '').trim();
+        if (!key || !value) throw new Error('SNS 요약과 entry_key가 필요합니다.');
+        const parsed = await readPreparedRows();
+        const columnIndex = parsed.headerMap.socialSummary ?? parsed.headers.length;
+        const updates = [];
+        if (parsed.headerMap.socialSummary === undefined) {
+            updates.push({ rowNumber: 1, columnIndex, value: 'SNS 발행 요약' });
+        }
+        for (const item of parsed.items) {
+            if (item.entryKey === key && !item.socialSummary) {
+                updates.push({ rowNumber: item.rowNumber, columnIndex, value });
+            }
+        }
+        if (updates.length) await gateway.updateCells(updates);
+    }
+
     async function saveEntryHashtags(entryKey, hashtags) {
         await gateway.prepare();
         const normalizedEntryKey = String(entryKey || '').trim();
@@ -533,6 +554,7 @@ function createSnsSheetStore(options = {}) {
         markGroupProcessing,
         applyDeliveryResults,
         saveEntryHashtags,
+        saveEntrySocialSummary,
         skipPendingBySource
     };
 }

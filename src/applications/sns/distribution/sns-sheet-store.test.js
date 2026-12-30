@@ -359,3 +359,19 @@ test('SNS Sheet Store rejects unsupported status and more than three channels', 
         /최대 3개/
     );
 });
+
+test('social summary is stored separately and preserves existing copy and source', async () => {
+    const gateway = createMemoryGateway();
+    const store = createSnsSheetStore({ gateway });
+    const entry = await store.appendEntryDeliveries({
+        entry: { guid: 'copy-entry', sourcePlatform: 'naver', title: '제목', summary: '원래 설명',
+            originalUrl: 'https://blog.example/copy' },
+        channels: [{ id: 'one', service: 'threads' }, { id: 'two', service: 'bluesky' }]
+    });
+    await store.saveEntrySocialSummary(entry.entryKey, '짧은 요약');
+    await store.saveEntrySocialSummary(entry.entryKey, '다른 요약');
+    const rows = await store.listRows();
+    assert.equal(rows[0].summary, '원래 설명');
+    assert.equal(rows[0].socialSummary, '짧은 요약');
+    assert.equal(rows[1].socialSummary, '짧은 요약');
+});

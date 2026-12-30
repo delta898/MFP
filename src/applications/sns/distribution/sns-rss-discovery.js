@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { normalizeHashtagTokens } = require('../../../services/social/publishing-content');
 const { buildEntryKey } = require('./sns-sheet-store');
 const { extractFeedSummary, extractOgImage, extractOgDescription } = require('../../../utilities/feeds/feed-entry');
 const { sortOldestFirst } = require('../../../utilities/feeds/configured-blog-feeds');
@@ -198,6 +199,8 @@ function createSnsRssDiscovery(options = {}) {
                 sourceConnectionLegacy: feed.legacy === true,
                 title: String(item.title || '').trim(),
                 summary: String(item.summary || extractFeedSummary(item.description, item.content)).trim(),
+                hashtags: normalizeHashtagTokens((Array.isArray(item.categories) ? item.categories : [])
+                    .filter((category) => typeof category === 'string')).join(' '),
                 originalUrl: String(item.link || '').trim(),
                 imageUrl: String(item.imageUrl || '').trim(),
                 rssPublishedAt: String(item.pubDate || '').trim()
