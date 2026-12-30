@@ -686,10 +686,12 @@ test('manuscript image generation stores AI Gateway base64 output as a validated
     });
     try {
         const created = service.createFolderDraft(folderInput());
+        const modelSelection = { provider: 'google-antigravity', modelId: 'image-generator' };
         const generated = await service.generateImage({
-            draftId: created.draftId, revision: created.revision, slotId: 'image-2'
+            draftId: created.draftId, revision: created.revision, slotId: 'image-2', modelSelection
         });
         assert.equal(calls[0].prompt, '초록 숲');
+        assert.deepEqual(calls[0].context.modelSelection, modelSelection);
         assert.equal(generated.images[1].assetOrigin, 'generated');
         assert.equal(generated.images[1].exists, true);
     } finally {
@@ -738,7 +740,8 @@ test('bulk image generation returns the successful partial revision after a late
         fs,
         path,
         workspaceDir,
-        generateAiImage: async () => {
+        generateAiImage: async (_prompt, context) => {
+            assert.deepEqual(context.modelSelection, { provider: 'google-antigravity', modelId: 'image-generator' });
             calls += 1;
             if (calls === 2) throw new Error('rate limited');
             return { dataBase64: PNG.toString('base64'), mimeType: 'image/png' };
@@ -752,6 +755,7 @@ test('bulk image generation returns the successful partial revision after a late
         const result = await service.generateMissingImages({
             draftId: created.draftId,
             revision: 1,
+            modelSelection: { provider: 'google-antigravity', modelId: 'image-generator' },
             onProgress: (value) => progress.push(value)
         });
         assert.equal(result.revision, 2);

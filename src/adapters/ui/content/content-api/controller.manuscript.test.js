@@ -74,6 +74,24 @@ test('starts, reads, and cancels only the requested AI generation operation', as
     assert.equal(responses[0].status, 202);
 });
 
+test('image operation start returns the resolved operation ID and handles asynchronous errors', async () => {
+    const { controller, responses } = harness({ service: {
+        startManuscriptDraftImageOperation: async (input) => ({ operationId: input.slotId, state: 'accepted' })
+    } });
+    await controller.manuscriptDraftImageOperationStart({
+        requestId: 'req', method: 'POST', requestBody: { slotId: 'image-1' }, res: {}
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(responses[0].data)), { operationId: 'image-1', state: 'accepted' });
+    assert.equal(responses[0].status, 202);
+
+    const failed = harness({ service: {
+        startManuscriptDraftImageOperation: async () => { throw Object.assign(new Error('준비 실패'), { status: 409, code: 'BUSY' }); }
+    } });
+    await failed.controller.manuscriptDraftImageOperationStart({ requestId: 'req', method: 'POST', res: {} });
+    assert.equal(failed.responses[0].type, 'error');
+    assert.equal(failed.responses[0].status, 409);
+});
+
 test('streams a manuscript image with no-store caching', async () => {
     const { controller, calls } = harness();
     const res = { writeHead(status, headers) { this.status = status; this.headers = headers; }, end(body) { this.body = body; } };

@@ -475,7 +475,7 @@
   justify-content: start;
 }
 
-#blog-next-topic-form-home > .blog-next-preparation-disclosure {
+#blog-next-topic-form-home .blog-next-preparation-disclosure {
   width: 100%;
   overflow: visible;
   border: 0;
@@ -534,12 +534,16 @@
   transform: rotate(180deg);
 }
 
-.blog-next-preparation-disclosure > form {
-  padding: 0 var(--blog-next-stage-content-inset) var(--ui-density-page-gap);
+#blog-next-topic-form-home .blog-next-topic-form {
+  width: 100%;
+}
+.blog-next-topic-form > .blog-next-preparation-disclosure > :not(summary) {
+  margin-inline: var(--blog-next-stage-content-inset);
 }
 
-.blog-next-preparation-disclosure .blog-next-ai-action-row {
+.blog-next-topic-form .blog-next-ai-action-row {
   padding-bottom: 0;
+  border-top: 0;
 }
 
 .blog-next-preview-disclosure,

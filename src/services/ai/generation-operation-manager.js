@@ -25,6 +25,17 @@ function createAiGenerationOperationManager(options = {}) {
         ? Math.max(1, options.maxRetained) : DEFAULT_MAX_RETAINED;
     const operations = new Map();
     const makeError = typeof options.createError === 'function' ? options.createError : createOperationError;
+    const logger = options.logger;
+
+    function logTransition(operation, previousState) {
+        logger?.info?.(`[AI Operation] id=${operation.operationId} source=${operation.source} ${previousState}->${operation.state} stage=${operation.stage}${operation.error ? ` code=${operation.error.code}` : ''}`);
+    }
+
+    function transition(operation, state) {
+        const previous = operation.state;
+        operation.state = state;
+        if (previous !== state) logTransition(operation, previous);
+    }
 
     function timestamp() {
         return now().toISOString();
@@ -159,24 +170,24 @@ function createAiGenerationOperationManager(options = {}) {
         // Keep ownership of the detached promise so a rejected AI call never becomes unhandled.
         void Promise.resolve().then(async () => {
             context.throwIfCanceled();
-            operation.state = 'running';
+            transition(operation, 'running');
             return task(context);
         }).then((result) => {
             if (controller.signal.aborted && !operation.commitStarted) {
-                operation.state = 'canceled';
+                transition(operation, 'canceled');
             } else {
-                operation.state = 'completed';
+                transition(operation, 'completed');
                 operation.result = result;
             }
         }, (error) => {
             if ((controller.signal.aborted || error?.code === 'AI_GENERATION_CANCELED') && !operation.commitStarted) {
-                operation.state = 'canceled';
+                transition(operation, 'canceled');
             } else {
-                operation.state = 'failed';
                 operation.error = {
                     code: String(error?.apiCode || error?.code || operation.failureCode),
                     message: String(error?.message || 'AI 생성 작업을 완료하지 못했습니다.')
                 };
+                transition(operation, 'failed');
             }
         }).finally(() => {
             operation.preview = null;
@@ -209,7 +220,7 @@ function createAiGenerationOperationManager(options = {}) {
         if (operation.state === 'cancel_requested') {
             return { ...snapshot(operation), cancelOutcome: 'already_requested' };
         }
-        operation.state = 'cancel_requested';
+        transition(operation, 'cancel_requested');
         operation.cancelRequestedAt = timestamp();
         operation.controller.abort();
         return { ...snapshot(operation), cancelOutcome: 'requested' };

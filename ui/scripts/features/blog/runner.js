@@ -428,6 +428,16 @@ function syncBlogNextExecutionStopButton() {
       : '';
   }
   if (continueButton) continueButton.hidden = !confirming;
+  const editorStop = document.querySelector('[data-ai-editor-generation-stop]');
+  const editorContinue = document.querySelector('[data-ai-editor-generation-continue]');
+  if (editorStop) {
+    editorStop.hidden = !blogNextDraftState.ai.generating || !manuscriptGeneration || !(canStop || aiStopRequested);
+    editorStop.disabled = disabled;
+    editorStop.textContent = aiStopRequested || blogNextAiCancelRequesting ? '중지 요청 중…' : confirming ? '중지 확인' : '생성 중지';
+    editorStop.classList.toggle('is-confirming', confirming);
+    editorStop.setAttribute('aria-label', confirming ? '생성 중지 확인' : '원고 생성 중지');
+  }
+  if (editorContinue) editorContinue.hidden = !manuscriptGeneration || !confirming || !blogNextDraftState.ai.generating;
 }
 
 function scheduleBlogNextRunnerPoll(delay = 1000) {

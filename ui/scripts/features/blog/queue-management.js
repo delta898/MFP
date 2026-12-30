@@ -462,7 +462,7 @@ function initBlogNextQuickQueue() {
   });
   document.getElementById('blog-next-save-topic')?.addEventListener('click', () => submitBlogNextTopic('save'));
   ['blog-next-publish-now', 'blog-next-regenerate-draft'].forEach((id) =>
-    document.getElementById(id)?.addEventListener('click', () => generateBlogNextAiDraft(id === 'blog-next-regenerate-draft' ? 'regenerate' : 'create')));
+    document.getElementById(id)?.addEventListener('click', () => generateBlogNextAiDraft(id === 'blog-next-regenerate-draft' || blogNextDraftState.ai.draftId ? 'regenerate' : 'create')));
   document.querySelectorAll('[data-blog-next-execution-stop]').forEach((button) => button.addEventListener('click', () => {
     handleBlogNextExecutionStopClick();
   }));

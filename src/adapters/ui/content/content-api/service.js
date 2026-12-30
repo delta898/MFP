@@ -109,7 +109,7 @@ function createContentApiService(deps = {}) {
     const blogNextExecutionCoordinator = deps.blogNextExecutionCoordinator
         || createBlogExecutionCoordinator();
     const aiGenerationOperations = deps.aiGenerationOperations
-        || createAiGenerationOperationManager({ coordinator: blogNextExecutionCoordinator, createError: createApiError });
+        || createAiGenerationOperationManager({ coordinator: blogNextExecutionCoordinator, createError: createApiError, logger: Logger });
     let manuscriptDraftService = deps.manuscriptDraftService || null;
 
     function restoreModelVerificationEndpoint(kind, model = {}) {

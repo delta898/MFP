@@ -207,6 +207,7 @@ function createUiApiRuntime(deps = {}) {
                 generateAiImage: typeof blogWritingApplication?.generateImage === 'function'
                     ? (prompt, context = {}) => blogWritingApplication.generateImage(prompt, {}, {
                         signal: context.signal,
+                        modelSelection: context.modelSelection,
                         reportProgress: context.onProgress
                     })
                     : null,

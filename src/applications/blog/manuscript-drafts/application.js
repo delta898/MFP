@@ -925,6 +925,7 @@ function createManuscriptDraftService(options = {}) {
                     revision: current.revision,
                     slotId: image.slotId,
                     signal: input.signal,
+                    modelSelection: input.modelSelection,
                     onProgress: (event) => input.onProgress?.({ ...event, current: index + 1, total: targets.length, slotId: image.slotId })
                 });
                 input.onProgress?.({ current: index + 1, total: targets.length, completed: index + 1, slotId: image.slotId, phase: 'completed' });

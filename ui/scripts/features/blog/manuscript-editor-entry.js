@@ -259,7 +259,8 @@ function createImageBlock(onMove, options = {}) {
         imageBusy: { default: false },
         imageOperationState: { default: '' },
         imageStopConfirming: { default: false },
-        imageProgressText: { default: '' }
+        imageProgressText: { default: '' },
+        imageErrorText: { default: '' }
       };
     },
     parseHTML() { return [{ tag: 'div[data-manuscript-image]' }]; },
@@ -643,9 +644,11 @@ function createImageBlock(onMove, options = {}) {
           mediaActions.classList.toggle('is-working', Boolean(isBusy));
           expand.hidden = !value.attrs.imageExists;
           syncExpandToggle();
-          mediaStatus.hidden = !isBusy;
+          const imageError = value.attrs.imageErrorText || '';
+          mediaStatus.hidden = !isBusy && !imageError;
+          mediaStatus.classList.toggle('is-error', Boolean(imageError && !isBusy));
           statusSpinner.hidden = !isGenerating;
-          statusMessageText.textContent = value.attrs.imageProgressText || '이미지 작업 중';
+          statusMessageText.textContent = isBusy ? (value.attrs.imageProgressText || '이미지 작업 중') : imageError;
         };
         const updateField = (field, attribute) => {
           const position = getPos();
@@ -839,7 +842,7 @@ function mount(root, options = {}) {
       isImporting = false;
     },
     setEditable(value) { editor.setEditable(Boolean(value)); },
-    syncImages(images = [], operation = null, mutationSlotId = '') {
+    syncImages(images = [], operation = null, mutationSlotId = '', notice = null) {
       const busySlotId = operation?.slotId || mutationSlotId || '';
       const progressText = mutationSlotId && !operation ? '이미지 작업을 적용하고 있습니다.'
         : operation ? 'AI 이미지 생성 중' : '';
@@ -859,13 +862,15 @@ function mount(root, options = {}) {
           imageBusy: Boolean(busySlotId && image.slotId === busySlotId),
           imageOperationState: busySlotId && image.slotId === busySlotId ? (operation?.state || (mutationSlotId ? 'mutating' : '')) : '',
           imageStopConfirming: Boolean(busySlotId && image.slotId === busySlotId && operation?.confirmingStop),
-          imageProgressText: busySlotId && image.slotId === busySlotId ? progressText : ''
+          imageProgressText: busySlotId && image.slotId === busySlotId ? progressText : '',
+          imageErrorText: notice?.level === 'error' && notice.slotId === image.slotId ? notice.message : ''
         };
         if (node.attrs.slotId === next.slotId && node.attrs.sourceUrl === next.sourceUrl
           && node.attrs.imageExists === next.imageExists && node.attrs.imageBusy === next.imageBusy
           && node.attrs.imageOperationState === next.imageOperationState
           && node.attrs.imageStopConfirming === next.imageStopConfirming
-          && node.attrs.imageProgressText === next.imageProgressText) return;
+          && node.attrs.imageProgressText === next.imageProgressText
+          && node.attrs.imageErrorText === next.imageErrorText) return;
         transaction.setNodeMarkup(position, undefined, next);
         changed = true;
       });

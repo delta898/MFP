@@ -35,9 +35,9 @@
           <div class="blog-next-mode-panel active" id="blog-next-mode-panel-ai" role="region"
             aria-label="원고 작성" data-blog-next-mode-panel="ai">
             <div id="blog-next-topic-form-home">
+            <form id="blog-next-topic-form" class="blog-next-topic-form">
             <details class="blog-next-disclosure blog-next-preparation-disclosure" id="blog-next-ai-preparation">
               <summary><span class="blog-next-preparation-step">1</span><span><strong>원고 준비</strong><small>AI로 원고를 만들거나 글감을 먼저 정리합니다.</small></span></summary>
-            <form id="blog-next-topic-form" class="blog-next-topic-form">
               <!-- @include blog-next/topic-settings.html -->
 
               <div class="blog-next-disclosures">
@@ -102,8 +102,8 @@
                   </div>
                 </div>
               </div>
-            </form>
             </details>
+            </form>
             </div>
             <details class="blog-next-disclosure blog-next-preview-disclosure" id="blog-next-ai-preview" open>
               <summary class="blog-next-workflow-step-head" data-blog-next-ai-step="preview">
@@ -133,6 +133,8 @@
                     <span class="local-markdown-image-spinner" aria-hidden="true"></span>
                     <span data-ai-generation-label></span>
                   </span>
+                  <button type="button" class="secondary ui-danger-action blog-next-editor-generation-stop" data-blog-next-execution-stop data-ai-editor-generation-stop hidden>생성 중지</button>
+                  <button type="button" class="ghost" data-blog-next-execution-continue data-ai-editor-generation-continue hidden>계속 생성</button>
                   <span data-count-title>제목 0자</span><span data-count-body>본문 0자</span>
                   <span data-count-keywords>키워드를 입력하면 본문 출현 횟수를 보여드려요.</span>
                 </div>

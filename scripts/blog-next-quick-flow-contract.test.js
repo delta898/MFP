@@ -12,6 +12,64 @@ function read(relativePath) {
   return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
 
+test('image operation clears progress and shows the failure returned by the server', async () => {
+  const state = { draftId: 'draft-1', revision: 1, preview: { draftId: 'draft-1', revision: 1 } };
+  const logs = [];
+  const rendered = [];
+  let polls = 0;
+  const context = vm.createContext({
+    blogNextDraftState: { ai: state },
+    window: { setTimeout: (resolve) => setImmediate(resolve) },
+    console: { debug: (...args) => logs.push(args) },
+    isBlogNextDraftBusy: () => false,
+    getBlogNextAiModelSelection: () => null,
+    syncBlogNextDraftExecutionState: () => {},
+    renderBlogNextDraftPreview: () => rendered.push({ active: Boolean(state.imageOperation), notice: state.imageOperationNotice }),
+    postJson: async () => ({ operationId: 'op-1', state: 'accepted' }),
+    fetchJson: async (url) => {
+      if (url.endsWith('/op-1')) {
+        polls += 1;
+        return polls === 1 ? { state: 'running' } : {
+          state: 'failed', error: { code: 'AI_GATEWAY_RATE_LIMITED', message: '요청 제한' }
+        };
+      }
+      return state.preview;
+    },
+    clearTimeout
+  });
+  vm.runInContext(read('ui/scripts/features/blog/draft-images.js'), context);
+  await context.startBlogNextManuscriptImageOperation('ai', 'generate', 'image-1');
+  assert.equal(state.imageOperation, null);
+  assert.equal(state.imageWorking, false);
+  assert.equal(state.imageOperationNotice.level, 'error');
+  assert.match(state.imageOperationNotice.message, /AI 모델의 요청 한도[\s\S]*다른 이미지 모델로 변경/);
+  assert.equal(state.imageOperationNotice.slotId, 'image-1');
+  assert.equal(rendered.at(-1).active, false);
+  assert.ok(logs.some((args) => args.join(' ').includes('running->failed code=AI_GATEWAY_RATE_LIMITED')));
+});
+
+test('image operation without an ID exits instead of polling or trapping stop', async () => {
+  const state = { draftId: 'draft-1', revision: 1, preview: { draftId: 'draft-1' } };
+  let polls = 0;
+  const context = vm.createContext({
+    blogNextDraftState: { ai: state },
+    window: { setTimeout: () => { polls += 1; throw new Error('unexpected poll'); } },
+    console: { debug: () => {} },
+    isBlogNextDraftBusy: () => false,
+    getBlogNextAiModelSelection: () => null,
+    syncBlogNextDraftExecutionState: () => {},
+    renderBlogNextDraftPreview: () => {},
+    postJson: async () => ({}),
+    clearTimeout
+  });
+  vm.runInContext(read('ui/scripts/features/blog/draft-images.js'), context);
+  await context.startBlogNextManuscriptImageOperation('ai', 'generate', 'image-1');
+  assert.equal(polls, 0);
+  assert.equal(state.imageOperation, null);
+  assert.equal(state.imageWorking, false);
+  assert.equal(state.imageOperationNotice.level, 'error');
+});
+
 function readBlogNextView() {
   return createHtmlCompositionRuntime({ fs, path }).composeHtmlFile({
     uiRoot,
@@ -258,14 +316,14 @@ test('AI assists have one distinct pattern without becoming primary actions', ()
   assert.doesNotMatch(html, /<span aria-hidden="true">AI<\/span>/);
 });
 
-test('AI manuscript cancellation stays in the shared execution status', () => {
+test('AI manuscript cancellation shares execution status controls', () => {
   const html = readBlogNextView();
   const status = read('ui/partials/views/blog-next/publish-status.html');
   const execution = read('ui/scripts/features/blog/draft-execution.js');
   assert.match(status, /id="blog-next-publish-status-stop-control"[^>]*hidden/);
   assert.match(status, /id="blog-next-publish-status-cancel"[\s\S]*?data-blog-next-execution-stop/);
   assert.match(status, /data-blog-next-execution-continue hidden>계속 진행/);
-  assert.equal((html.match(/data-blog-next-execution-stop/g) || []).length, 1);
+  assert.equal((html.match(/data-blog-next-execution-stop/g) || []).length, 2);
   assert.match(execution, /manuscript-drafts\/ai\/operations/);
   assert.match(execution, /state === 'cancel_requested'/);
   assert.match(execution, /state === 'canceled'/);
@@ -519,12 +577,12 @@ test('quick writing keeps one editable manuscript workspace available before pre
   assert.match(html, /data-blog-next-draft-actions="ai">[\s\S]*data-blog-next-draft-publish="ai"[^>]*disabled/);
   assert.match(execution, /data-blog-next-publish-settings-slot="ai-publish"/);
   assert.match(uiScript, /function mountBlogNextPublishSettings/);
-  assert.match(execution, /if \(save\) save\.hidden = hasDraft/);
+  assert.match(execution, /if \(save\) save\.hidden = false/);
   assert.doesNotMatch(execution, /blog-next-enqueue-topic/);
   assert.match(execution, /if \(options\.editing === true \|\| \(typeof blogNextEditingRowIndex !== 'undefined' && blogNextEditingRowIndex !== null\)\) return/);
   assert.match(html, /data-blog-next-ai-preview-actions hidden>[\s\S]*id="blog-next-regenerate-draft"[^>]*>[\s\S]*?<span>원고 다시 만들기<\/span>/);
   assert.match(execution, /arrangeBlogNextAiWorkflow\(options = \{\}\)[\s\S]*quick-writing form composition/);
-  assert.match(css, /#blog-next-topic-form-home > \.blog-next-preparation-disclosure\s*\{\s*width: 100%;[\s\S]*?border: 0;/);
+  assert.match(css, /#blog-next-topic-form-home \.blog-next-preparation-disclosure\s*\{\s*width: 100%;[\s\S]*?border: 0;/);
   assert.match(css, /\.blog-next-preview-disclosure,\s*\.blog-next-publish-disclosure\s*\{\s*overflow: visible;[\s\S]*?border: 0;/);
   assert.match(css, /\.blog-next-workflow-step-head > span,\s*\.blog-next-preparation-step\s*\{[\s\S]*?width: 30px;[\s\S]*?height: 30px;[\s\S]*?background: var\(--ui-action-primary-soft\);[\s\S]*?color: var\(--ui-action-primary\);/);
   assert.match(css, /\.blog-next-workflow-step-head\s*\{[\s\S]*?margin: 0;/);
@@ -532,8 +590,8 @@ test('quick writing keeps one editable manuscript workspace available before pre
   assert.match(css, /\.blog-next-preview-disclosure\[open\] > summary,[\s\S]*\.blog-next-publish-disclosure\[open\] > summary\s*\{\s*margin-bottom: var\(--ui-density-page-gap\);/);
   assert.doesNotMatch(css, /#blog-next-ai-publish > summary\s*\{/);
   assert.match(css, /#blog-next-topic-form-home \.blog-next-ai-prepare-actions\s*\{[\s\S]*?margin-top: 0;/);
-  assert.match(css, /\.blog-next-preparation-disclosure \.blog-next-ai-action-row\s*\{\s*padding-bottom: 0;/);
-  assert.match(css, /\.blog-next-preparation-disclosure > form\s*\{\s*padding: 0 var\(--blog-next-stage-content-inset\) var\(--ui-density-page-gap\);/);
+  assert.match(css, /\.blog-next-topic-form \.blog-next-ai-action-row\s*\{\s*padding-bottom: 0;/);
+  assert.match(css, /\.blog-next-preparation-disclosure > :not\(summary\)\s*\{\s*margin-inline: var\(--blog-next-stage-content-inset\);/);
   assert.match(css, /#blog-next-ai-preview \.manuscript-editor-sticky-rail\s*\{\s*margin-bottom: var\(--ui-density-page-gap\);/);
   assert.match(css, /\.blog-next-ai-preview-actions\s*\{\s*margin-top: var\(--ui-density-page-gap\);/);
   assert.match(css, /#blog-next-ai-preview\[open\]\s*\{\s*padding-bottom: var\(--ui-density-page-gap\);/);
@@ -545,11 +603,11 @@ test('quick writing keeps one editable manuscript workspace available before pre
   assert.match(css, /#blog-next-topic-form-home \.blog-next-preparation-disclosure\[open\] > summary\s*\{\s*border-bottom: 0;/);
   assert.match(css, /\.blog-next-disclosure\.blog-next-preview-disclosure\[open\] > summary,[\s\S]*\.blog-next-disclosure\.blog-next-publish-disclosure\[open\] > summary\s*\{\s*background: transparent;/);
   assert.ok(css.indexOf('.blog-next-disclosure[open] > summary {') < css.indexOf('.blog-next-disclosure.blog-next-preview-disclosure > summary,'));
-  assert.match(css, /\.blog-next-preparation-disclosure > form\s*\{\s*padding: 0 var\(--blog-next-stage-content-inset\) var\(--ui-density-page-gap\);/);
+  assert.match(css, /\.blog-next-preparation-disclosure > :not\(summary\)\s*\{\s*margin-inline: var\(--blog-next-stage-content-inset\);/);
   assert.match(inputs, /if \(!markdownInput\?\.value\?\.trim\(\)\) \{/);
   assert.match(inputs, /postJson\('\/api\/v1\/blog\/manuscript-drafts\/paste',[\s\S]*?markdownText: markdownAtRequest/);
   assert.match(queue, /if \(action === 'save' && !editing\)[\s\S]*?clearBlogNextTopicContent\(\);[\s\S]*?revealBlogNextWritingDestination\('blog-next-subject'\)/);
-  assert.match(queue, /\['blog-next-publish-now', 'blog-next-regenerate-draft'\][\s\S]*generateBlogNextAiDraft\(id === 'blog-next-regenerate-draft' \? 'regenerate' : 'create'\)/);
+  assert.match(queue, /generateBlogNextAiDraft\(id === 'blog-next-regenerate-draft' \|\| blogNextDraftState\.ai\.draftId \? 'regenerate' : 'create'\)/);
   assert.match(execution, /const BLOG_NEXT_AI_GENERATING_LABEL = '생성 중…'/);
   assert.match(queue, /setUiAiActionButton\(publishButton, aiDraftGenerating \? BLOG_NEXT_AI_GENERATING_LABEL/);
   assert.match(queue, /bindBlogNextDetachedPublishSettings\(form\)/);
@@ -558,7 +616,14 @@ test('quick writing keeps one editable manuscript workspace available before pre
   assert.match(css, /\.blog-next-ai-action-row\s*\{[\s\S]*?justify-content:\s*space-between/);
   assert.match(css, /\.blog-next-ai-action-buttons\s*\{[\s\S]*?display:\s*inline-flex/);
   assert.match(css, /\.blog-next-ai-action-buttons\s*\{[^}]*flex-wrap:\s*wrap/s);
-  assert.match(html, /blog-next-ai-model-controls[\s\S]*?data-blog-ai-model-select="text"[\s\S]*?data-blog-ai-model-select="image"[\s\S]*?blog-next-ai-submit-actions[\s\S]*?id="blog-next-save-topic"/);
+  assert.match(html, /blog-next-ai-model-controls[\s\S]*?data-blog-ai-model-select="text"[\s\S]*?data-blog-ai-model-select="image"[\s\S]*?id="blog-next-ai-preview"/);
+  assert.match(html, /id="blog-next-save-topic"/);
+  assert.match(html, /id="blog-next-ai-preparation">[\s\S]*?data-blog-next-ai-idea-actions[\s\S]*?blog-next-ai-model-controls[\s\S]*?id="blog-next-save-topic"[\s\S]*?id="blog-next-publish-now"[\s\S]*?<\/details>\s*<\/form>/);
+  assert.match(execution, /if \(prepareActions\) prepareActions\.hidden = false/);
+  assert.match(execution, /if \(save\) save\.hidden = false/);
+  assert.match(html, /data-ai-editor-generation-stop[\s\S]*?data-ai-editor-generation-continue/);
+  const runner = read('ui/scripts/features/blog/runner.js');
+  assert.match(runner, /data-ai-editor-generation-stop[\s\S]*?editorStop\.hidden[\s\S]*?editorStop\.disabled/);
   assert.match(css, /\.blog-next-ai-submit-actions\s*\{[^}]*margin-inline-start:\s*auto;[^}]*justify-content:\s*flex-end/s);
   assert.match(css, /\.blog-next-ai-model-controls\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
   assert.match(css, /\.blog-next-ai-action-row\s*\{[^}]*flex-wrap:\s*wrap/s);
@@ -621,7 +686,7 @@ test('quick flow width and disclosure layout adapt without style-specific select
 
   assert.match(css, /#blog-next-topic-form-home \.blog-next-topic-form\s*\{[^}]*width:\s*100%;/s);
   assert.match(css, /#blog-next-mode-panel-ai\s*\{[^}]*--blog-next-stage-content-inset:\s*var\(--ui-space-2\);/s);
-  assert.match(css, /\.blog-next-preparation-disclosure > form\s*\{[^}]*padding:\s*0 var\(--blog-next-stage-content-inset\) var\(--ui-density-page-gap\);/s);
+  assert.match(css, /\.blog-next-preparation-disclosure > :not\(summary\)\s*\{[^}]*margin-inline:\s*var\(--blog-next-stage-content-inset\);/s);
   assert.match(css, /\.blog-next-preview-disclosure > :not\(summary\)\s*\{[^}]*margin-inline:\s*var\(--blog-next-stage-content-inset\);/s);
   assert.match(css, /#blog-next-ai-publish > \[data-blog-next-publish-settings-slot="ai-publish"\] > \.blog-next-draft-settings,[\s\S]*?#blog-next-ai-publish > \.blog-next-draft-actions\s*\{\s*margin-inline:\s*var\(--blog-next-stage-content-inset\);/s);
   assert.match(css, /#blog-next-topic-form-home \.blog-next-ai-prepare-actions\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0, 1fr\);[^}]*width:\s*100%;/s);

@@ -267,25 +267,32 @@ async function startBlogNextManuscriptImageOperation(type, action, slotId) {
   renderBlogNextDraftPreview(type, state.preview);
   let finalStatus = null;
   let pollFailures = 0;
+  const logOperation = (event, details = '') => {
+    console.debug(`[Blog image operation] id=${operation.operationId || 'starting'} ${event} ${details}`);
+  };
   try {
     const started = await postJson('/api/v1/blog/manuscript-drafts/image-operations', {
       action, draftId: state.draftId, revision: state.revision, slotId,
       ...(getBlogNextAiModelSelection('image') ? { image_model_selection: getBlogNextAiModelSelection('image') } : {})
     });
     if (state.imageOperation !== operation) return null;
+    if (!started?.operationId) throw new Error('이미지 작업 정보를 받지 못했습니다. 원고를 확인한 뒤 다시 시도해 주세요.');
     operation.operationId = started.operationId;
     operation.state = started.state || 'accepted';
     operation.progress = started.progress || null;
     operation.remoteJobPossible = started.remoteJobPossible === true;
+    logOperation('started', `state=${operation.state}`);
     renderBlogNextDraftPreview(type, state.preview);
     while (state.imageOperation === operation) {
       await new Promise((resolve) => window.setTimeout(resolve, 650));
       let current;
       try {
         current = await fetchJson(`/api/v1/blog/manuscript-drafts/image-operations/${encodeURIComponent(operation.operationId)}`);
+        if (pollFailures) logOperation('poll_recovered', `failures=${pollFailures}`);
         pollFailures = 0;
       } catch (error) {
         pollFailures += 1;
+        if (pollFailures === 1 || pollFailures % 5 === 0) logOperation('poll_failed', `count=${pollFailures}`);
         if (pollFailures >= 5) {
           state.imageOperationNotice = { level: 'warning', message: '이미지 생성 상태를 다시 확인하고 있습니다.' };
           renderBlogNextDraftPreview(type, state.preview);
@@ -294,6 +301,9 @@ async function startBlogNextManuscriptImageOperation(type, action, slotId) {
       }
       const changed = operation.state !== current.state
         || JSON.stringify(operation.progress || null) !== JSON.stringify(current.progress || null);
+      if (operation.state !== current.state) {
+        logOperation('state', `${operation.state}->${current.state} code=${current.error?.code || '-'}`);
+      }
       operation.state = current.state;
       operation.progress = current.progress || null;
       operation.remoteJobPossible = current.remoteJobPossible === true;
@@ -320,9 +330,14 @@ async function startBlogNextManuscriptImageOperation(type, action, slotId) {
       }
     }
     if (state.imageOperation !== operation) return null;
-    let draft = finalStatus?.state === 'completed' && finalStatus.result
-      ? finalStatus.result
-      : await fetchJson(`/api/v1/blog/manuscript-drafts/${encodeURIComponent(state.draftId)}`);
+    let draft = finalStatus?.state === 'completed' && finalStatus.result ? finalStatus.result : state.preview;
+    if (finalStatus?.state !== 'completed' && action === 'generate-missing') {
+      try {
+        draft = await fetchJson(`/api/v1/blog/manuscript-drafts/${encodeURIComponent(state.draftId)}`);
+      } catch (_) {
+        logOperation('draft_refresh_failed');
+      }
+    }
     if (draft?.draftId) {
       state.revision = draft.revision;
       state.preview = draft;
@@ -335,13 +350,16 @@ async function startBlogNextManuscriptImageOperation(type, action, slotId) {
     } else if (finalStatus?.state === 'completed' && operation.state === 'too_late') {
       state.imageOperationNotice = { level: 'warning', message: '중지하기 전에 이미지 생성이 완료되었습니다.' };
     } else if (finalStatus?.state === 'failed') {
-      state.imageOperationNotice = { level: 'error', message: finalStatus.error?.message || '이미지를 만들지 못했습니다.' };
+      const message = finalStatus.error?.code === 'AI_GATEWAY_RATE_LIMITED'
+        ? '선택한 AI 모델의 요청 한도에 도달했습니다. 다른 이미지 모델로 변경하거나 해당 서비스의 사용 한도를 확인해 주세요.'
+        : finalStatus.error?.message || '이미지를 만들지 못했습니다.';
+      state.imageOperationNotice = { level: 'error', message, slotId: operation.progress?.slotId || slotId };
     } else if (draft?.imageOperationWarning) {
       state.imageOperationNotice = { level: 'warning', message: draft.imageOperationWarning };
     }
     return state.preview;
   } catch (error) {
-    state.imageOperationNotice = { level: 'error', message: error.message || '이미지 작업을 시작하지 못했습니다.' };
+    state.imageOperationNotice = { level: 'error', message: error.message || '이미지 작업을 시작하지 못했습니다.', slotId };
     return null;
   } finally {
     clearTimeout(operation.stopConfirmationTimer);

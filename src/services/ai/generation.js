@@ -191,6 +191,11 @@ function createAiGenerationService(options = {}) {
             if (typeof request.prompt !== 'string' || !request.prompt.trim()) throw new TypeError('AI image generation requires a prompt.');
             const startedAt = Date.now();
             try {
+                logger?.info?.(`[AI Gateway] image.generate 시작 (provider=${logField(model.provider, 80)}, modelId=${logField(model.modelId, 160)}, transport=${logField(model.transport, 100) || 'unknown'})`);
+            } catch (_error) {
+                // Logging must not block provider generation.
+            }
+            try {
                 return await gateway.generateImage({ model, prompt: request.prompt.trim(), options: request.options || {} }, executionContext);
             } catch (error) {
                 logGenerationFailure('image', model, error, startedAt);

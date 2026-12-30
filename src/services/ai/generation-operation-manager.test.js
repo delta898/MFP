@@ -112,6 +112,32 @@ test('operation callers can preserve their fallback failure code for uncoded err
     });
 });
 
+test('rate limits and cancellation are logged with terminal states and no prompt data', async () => {
+    const messages = [];
+    const manager = createAiGenerationOperationManager({
+        coordinator: createBlogExecutionCoordinator(),
+        logger: { info: (message) => messages.push(message) }
+    });
+    const failed = manager.start({ source: 'manuscript_image_generation' }, async () => {
+        throw Object.assign(new Error('private prompt'), { code: 'AI_GATEWAY_RATE_LIMITED' });
+    });
+    await settled();
+    assert.equal(manager.get(failed.operationId).state, 'failed');
+    assert.equal(manager.get(failed.operationId).error.code, 'AI_GATEWAY_RATE_LIMITED');
+    assert.ok(messages.some((message) => message.includes(`id=${failed.operationId}`) && message.includes('running->failed') && message.includes('AI_GATEWAY_RATE_LIMITED')));
+    assert.ok(messages.every((message) => !message.includes('private prompt')));
+
+    const pending = deferred();
+    const canceled = manager.start({ source: 'manuscript_image_generation' }, () => pending.promise);
+    await settled();
+    manager.cancel(canceled.operationId);
+    pending.resolve(null);
+    await settled();
+    assert.equal(manager.get(canceled.operationId).state, 'canceled');
+    assert.ok(messages.some((message) => message.includes('running->cancel_requested')));
+    assert.ok(messages.some((message) => message.includes('cancel_requested->canceled')));
+});
+
 test('shared coordinator rejects a generation while another Blog Beta task holds the lease', () => {
     const coordinator = createBlogExecutionCoordinator();
     const other = coordinator.acquire({ source: 'continuous_runner' });

@@ -254,7 +254,7 @@ function createContentController(deps = {}) {
         async manuscriptDraftImageOperationStart({ requestId, method, requestBody, res }) {
             if (method !== 'POST') return sendMethodNotAllowed(sendError, res, requestId);
             try {
-                return sendSuccess(res, requestId, service.startManuscriptDraftImageOperation(requestBody || {}), 202);
+                return sendSuccess(res, requestId, await service.startManuscriptDraftImageOperation(requestBody || {}), 202);
             } catch (e) {
                 return toErrorResponse(res, requestId, 'MANUSCRIPT_IMAGE_GENERATE_FAILED', 'AI 이미지 생성을 시작하지 못했습니다.', e);
             }

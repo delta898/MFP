@@ -545,6 +545,17 @@
   background: var(--ui-surface);
 }
 .manuscript-image-block-status[hidden] { display: none; }
+.manuscript-image-block-status.is-error {
+  inset: 0 0 auto;
+  color: var(--ui-status-danger);
+  pointer-events: none;
+}
+.manuscript-image-block-status.is-error .manuscript-image-block-status-copy {
+  position: static;
+  width: auto;
+  transform: none;
+}
+.manuscript-image-block-status.is-error .manuscript-image-block-status-description-slot { display: none; }
 .manuscript-image-block-status-copy {
   position: absolute;
   /* Keep the title aligned with the idle placeholder; reserve its description row to prevent state shifts. */
@@ -851,4 +862,16 @@
   border-radius: var(--ui-radius-sm);
   background: var(--ui-surface-emphasis);
   color: var(--ui-text-inverse);
+}
+
+.blog-next-editor-generation-stop,
+[data-ai-editor-generation-continue] {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 2px 10px;
+}
+.blog-next-editor-generation-stop.is-confirming {
+  border-color: var(--ui-action-danger);
+  background: var(--ui-button-danger-hover);
+  color: var(--ui-button-danger-text);
 }

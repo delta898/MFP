@@ -65,6 +65,7 @@ function syncBlogNextDraftOperationControls() {
     + '[data-blog-next-mode-panel] textarea, [data-blog-next-mode-panel] button:not([data-blog-next-draft-publish]):not(#blog-next-publish-now):not(#blog-next-regenerate-draft), '
     + '[data-blog-next-input-mode], #blog-next-publish-settings input, #blog-next-publish-settings select');
   controls.forEach((control) => {
+    if (control.matches('[data-ai-editor-generation-stop], [data-ai-editor-generation-continue]')) return;
     if (busy && !(readingGeneration && control.matches('[data-ai-workspace-mode]'))) {
       const ownerType = control.closest('[data-blog-next-mode-panel]')?.dataset.blogNextModePanel;
       const imageOperation = ownerType ? blogNextDraftState[ownerType]?.imageOperation : null;
@@ -462,7 +463,6 @@ function arrangeBlogNextAiWorkflow(options = {}) {
   const previewActions = document.querySelector('[data-blog-next-ai-preview-actions]');
   const publishActions = document.querySelector('[data-blog-next-draft-actions="ai"]');
   const hint = document.getElementById('blog-next-queue-action-hint');
-  const hasDraft = Boolean(blogNextDraftState.ai.draftId);
   if (publishDisclosure) publishDisclosure.hidden = false;
   if (publishSettings) {
     const publishSlot = document.querySelector('[data-blog-next-publish-settings-slot="ai-publish"]');
@@ -474,12 +474,12 @@ function arrangeBlogNextAiWorkflow(options = {}) {
   if (previewStep) previewStep.hidden = false;
   if (publishStep) publishStep.hidden = false;
   if (publishSettings) publishSettings.hidden = false;
-  if (prepareActions) prepareActions.hidden = hasDraft;
-  if (ideaActions) ideaActions.hidden = hasDraft;
-  if (previewActions) previewActions.hidden = !hasDraft;
+  if (prepareActions) prepareActions.hidden = false;
+  if (ideaActions) ideaActions.hidden = false;
+  if (previewActions) previewActions.hidden = true;
   if (publishActions) publishActions.hidden = false;
-  if (save) save.hidden = hasDraft;
-  if (hint) hint.hidden = hasDraft;
+  if (save) save.hidden = false;
+  if (hint) hint.hidden = false;
 }
 
 function resetBlogNextAiDraftUi() {

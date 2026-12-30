@@ -405,7 +405,7 @@ function renderBlogNextDraftPreview(type, preview = null) {
   container.hidden = state.workspaceMode !== 'view';
   document.querySelector('[data-ai-editor-workspace]')?.removeAttribute('hidden');
   document.querySelector('[data-ai-editor-rail]')?.removeAttribute('hidden');
-  state.editor?.syncImages?.(preview.images || [], state.imageOperation);
+  state.editor?.syncImages?.(preview.images || [], state.imageOperation, '', state.imageOperationNotice);
   const actions = document.querySelector('[data-blog-next-draft-actions="ai"]');
   if (actions) actions.hidden = false;
   const title = container.querySelector('[data-draft-preview-title]');
@@ -539,7 +539,8 @@ function restoreBlogNextEditorImages(state) {
   state?.editor?.syncImages?.(
     preview?.images || [],
     state?.imageOperation || null,
-    state?.imageMutationSlotId || ''
+    state?.imageMutationSlotId || '',
+    state?.imageOperationNotice
   );
 }
 
