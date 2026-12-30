@@ -4,6 +4,7 @@ const fsDefault = require('node:fs');
 const pathDefault = require('node:path');
 const osDefault = require('node:os');
 const childProcessDefault = require('node:child_process');
+const { createCliVersionStatus } = require('../cli-version-status');
 
 const ANTIGRAVITY_PROVIDER = 'google-antigravity';
 const ANTIGRAVITY_IMAGE_AGENT = 'image-generator';
@@ -135,6 +136,14 @@ function createAntigravityCliRuntime(options = {}) {
         });
     }
 
+    const getVersionStatus = createCliVersionStatus({
+        findExecutable, run, fetchImpl: options.fetch,
+        latestUrl: 'https://antigravity.google/docs/changelog/?tab=cli',
+        parseLatest: async (response) => (await response.text()).match(/Antigravity CLI (\d+\.\d+\.\d+)/)?.[1] || '',
+        installGuideUrl: 'https://antigravity.google/docs/cli/reference/',
+        upgradeCommand: () => 'agy update'
+    });
+
     async function getStatus(force = false) {
         if (!force && statusCache && Date.now() - statusCache.at < 15000) return statusCache.value;
         if (statusPending) return statusPending;
@@ -252,7 +261,7 @@ function createAntigravityCliRuntime(options = {}) {
         }
     }
 
-    return Object.freeze({ findExecutable, getStatus, startLogin, logout, getModels, getCachedModels: (kind = 'text') => connected ? (kind === 'image' ? [imageModel] : cache.models) : [], verifyModel, generate });
+    return Object.freeze({ findExecutable, getStatus, getVersionStatus, startLogin, logout, getModels, getCachedModels: (kind = 'text') => connected ? (kind === 'image' ? [imageModel] : cache.models) : [], verifyModel, generate });
 }
 
 module.exports = { createAntigravityCliRuntime, parseAntigravityModels, ANTIGRAVITY_PROVIDER, ANTIGRAVITY_IMAGE_AGENT };

@@ -4,13 +4,10 @@ const fsDefault = require('node:fs');
 const pathDefault = require('node:path');
 const osDefault = require('node:os');
 const childDefault = require('node:child_process');
+const { createCliVersionStatus } = require('../cli-version-status');
+const { sortClaudeModels } = require('../../services/ai/claude-model-order');
 
 const PROVIDER = 'anthropic-claude-cli';
-const MODELS = Object.freeze([
-    { code: 'sonnet', name: 'Claude Sonnet' },
-    { code: 'opus', name: 'Claude Opus' },
-    { code: 'haiku', name: 'Claude Haiku' }
-].map((model) => Object.freeze({ ...model, provider: PROVIDER, transport: 'claude_cli' })));
 
 function createClaudeCliRuntime(options = {}) {
     const fs = options.fs || fsDefault;
@@ -23,6 +20,8 @@ function createClaudeCliRuntime(options = {}) {
     let pendingStatus = null;
     let loginChild = null;
     let loginFailed = false;
+    let modelCache = { at: 0, models: [] };
+    let modelPending = null;
     const failure = (code, message) => Object.assign(new Error(message), { code });
 
     function findExecutable() {
@@ -147,12 +146,59 @@ function createClaudeCliRuntime(options = {}) {
         if (loginChild) throw failure('CLAUDE_LOGIN_PENDING', '로그인이 진행 중입니다.');
         if ((await run(['auth', 'logout'])).code !== 0) throw failure('CLAUDE_LOGOUT_FAILED', 'Claude 연결을 해제하지 못했습니다.');
         cachedStatus = null;
+        modelCache = { at: 0, models: [] };
         return getStatus(true);
     }
 
-    async function getModels(_force = false, kind = 'text') {
+    const getVersionStatus = createCliVersionStatus({
+        findExecutable, run, fetchImpl: options.fetch,
+        latestUrl: 'https://registry.npmjs.org/@anthropic-ai%2Fclaude-code/latest',
+        parseLatest: async (response) => (await response.json()).version,
+        installGuideUrl: 'https://code.claude.com/docs/en/setup',
+        upgradeCommand: (executable) => {
+            let resolved = executable;
+            try { resolved = fs.realpathSync(executable); } catch (_) { }
+            if (/[\\/]node_modules[\\/]@anthropic-ai[\\/]claude-code([\\/]|$)/i.test(resolved)) return 'npm install -g @anthropic-ai/claude-code@latest';
+            if (/[\\/]Caskroom[\\/]claude-code([\\/]|$)/i.test(resolved)) return 'brew upgrade --cask claude-code';
+            return 'claude update';
+        }
+    });
+
+    async function discoverModels() {
+        const query = options.query || (await import('@anthropic-ai/claude-agent-sdk')).query;
+        const controller = new AbortController();
+        const stream = query({
+            prompt: (async function* () {
+                await new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }));
+            })(),
+            options: { pathToClaudeCodeExecutable: findExecutable(), abortController: controller,
+                settingSources: [], tools: [], persistSession: false, permissionMode: 'dontAsk', env }
+        });
+        let timer;
+        try {
+            const models = await Promise.race([
+                stream.supportedModels(),
+                new Promise((_, reject) => { timer = setTimeout(() => reject(failure('CLAUDE_MODEL_QUERY_TIMEOUT', 'Claude 모델 조회 시간이 초과되었습니다.')), 12000); })
+            ]);
+            return sortClaudeModels(models.filter((m) => typeof m.value === 'string' && m.value.trim() && typeof m.displayName === 'string')
+                .map((m) => ({ code: m.value, name: m.displayName, provider: PROVIDER, transport: 'claude_cli' })));
+        } finally {
+            clearTimeout(timer);
+            controller.abort();
+            stream.close();
+        }
+    }
+
+    async function getModels(force = false, kind = 'text') {
         if (kind !== 'text' || !(await getStatus()).connected) return [];
-        return [...MODELS];
+        if (!force && modelCache.at && Date.now() - modelCache.at < 300000) return [...modelCache.models];
+        if (!modelPending) {
+            modelPending = discoverModels().then((models) => {
+                if (models.length) modelCache = { at: Date.now(), models };
+                return [...modelCache.models];
+            }).finally(() => { modelPending = null; });
+        }
+        try { return await modelPending; } catch (_) { return [...modelCache.models]; }
     }
 
     async function verifyModel(code, kind = 'text') {
@@ -196,8 +242,8 @@ function createClaudeCliRuntime(options = {}) {
         }
     }
 
-    return Object.freeze({ findExecutable, getStatus, startLogin, logout, getModels, getModelAliases: () => [...MODELS], verifyModel, generate,
-        getCachedModels: (kind = 'text') => kind === 'text' && cachedStatus?.value.connected ? [...MODELS] : [] });
+    return Object.freeze({ findExecutable, getStatus, getVersionStatus, startLogin, logout, getModels, verifyModel, generate,
+        getCachedModels: (kind = 'text') => kind === 'text' && cachedStatus?.value.connected ? [...modelCache.models] : [] });
 }
 
 module.exports = { createClaudeCliRuntime, PROVIDER };

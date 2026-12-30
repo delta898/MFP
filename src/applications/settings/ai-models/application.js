@@ -1,5 +1,6 @@
 'use strict';
 
+const { sortClaudeModels } = require('../../../services/ai/claude-model-order');
 const { shouldInvalidateAiModelVerification } = require('../../../services/connection-verification/ai-model-failure-policy');
 
 function createSettingsAiModelError(code, message) {
@@ -93,35 +94,28 @@ function createSettingsAiModelsApplication(deps = {}) {
             path: config.CONFIG_SOURCE_PATH || configRepository.resolvePath(),
             sourceType: config.CONFIG_SOURCE_TYPE
         }));
-        let codex = { installed: false, connected: false, loginPending: false };
-        let codexModels = [];
-        if (codexRuntime) {
-            const [accountStatus, versionStatus, modelResult] = await Promise.allSettled([
-                codexRuntime.getStatus(), codexRuntime.getVersionStatus(), codexRuntime.getModels(true)
-            ]);
-            if (accountStatus.status === 'fulfilled') codex = accountStatus.value;
-            if (versionStatus.status === 'fulfilled') codex = { ...codex, ...versionStatus.value };
-            if (modelResult.status === 'fulfilled') codexModels = modelResult.value;
-        }
-        let claude = { installed: false, connected: false, loginPending: false };
-        let claudeModels = [];
-        if (claudeRuntime) {
-            const [status, models] = await Promise.allSettled([claudeRuntime.getStatus(), claudeRuntime.getModels()]);
-            if (status.status === 'fulfilled') claude = status.value;
-            if (models.status === 'fulfilled') claudeModels = claudeRuntime.getModelAliases?.() || models.value;
-        }
-        let antigravity = { installed: false, connected: false };
-        let antigravityModels = { text: [], image: [] };
-        if (antigravityRuntime) {
-            const [status, text, image] = await Promise.allSettled([
-                antigravityRuntime.getStatus(), antigravityRuntime.getModels(false, 'text'), antigravityRuntime.getModels(false, 'image')
-            ]);
-            if (status.status === 'fulfilled') antigravity = status.value;
-            if (text.status === 'fulfilled') antigravityModels.text = text.value;
-            if (image.status === 'fulfilled') antigravityModels.image = image.value;
-        }
+        const [codexResults, claudeResults, antigravityResults] = await Promise.all([
+            codexRuntime ? Promise.allSettled([codexRuntime.getStatus(), codexRuntime.getVersionStatus(), codexRuntime.getModels(true)]) : [],
+            claudeRuntime ? Promise.allSettled([claudeRuntime.getStatus(), claudeRuntime.getModels(), claudeRuntime.getVersionStatus?.()]) : [],
+            antigravityRuntime ? Promise.allSettled([antigravityRuntime.getStatus(), antigravityRuntime.getModels(false, 'text'),
+                antigravityRuntime.getModels(false, 'image'), antigravityRuntime.getVersionStatus?.()]) : []
+        ]);
+        const value = (result, fallback) => result?.status === 'fulfilled' && result.value != null ? result.value : fallback;
+        const disconnected = { installed: false, connected: false, loginPending: false };
+        const codex = { ...value(codexResults[0], disconnected), ...value(codexResults[1], {}) };
+        const codexModels = value(codexResults[2], []);
+        const claude = { ...value(claudeResults[0], disconnected), ...value(claudeResults[2], {}) };
+        const claudeModels = value(claudeResults[1], []);
+        const antigravity = { ...value(antigravityResults[0], disconnected), ...value(antigravityResults[3], {}) };
+        const antigravityModels = { text: value(antigravityResults[1], []), image: value(antigravityResults[2], []) };
         const catalog = gatewayCatalog || getModelCatalog();
         const aiPresets = { ...catalog, text: [...catalog.text], image: [...catalog.image], providers: { ...(catalog.providers || {}) } };
+        // Reorder Anthropic choices within their existing catalog positions.
+        for (const kind of ['text', 'image']) {
+            const models = sortClaudeModels(aiPresets[kind].filter((item) => item.provider === 'anthropic'));
+            let index = 0;
+            aiPresets[kind] = aiPresets[kind].map((item) => item.provider === 'anthropic' ? models[index++] : item);
+        }
         if (codexRuntime) {
             aiPresets.text = [...aiPresets.text.filter((item) => item.provider !== 'openai-codex'), ...codexModels];
             aiPresets.image = [...aiPresets.image.filter((item) => item.provider !== 'openai-codex'), ...codexModels];
@@ -274,6 +268,15 @@ function createSettingsAiModelsApplication(deps = {}) {
         }
     }
 
+    async function getCliStatus(runtime) {
+        if (!runtime) return { installed: false, connected: false, loginPending: false, versionStatus: 'not_installed' };
+        const [status, version] = await Promise.allSettled([runtime.getStatus(true), runtime.getVersionStatus?.()]);
+        return {
+            ...(status.status === 'fulfilled' ? status.value : { installed: false, connected: false }),
+            ...(version.status === 'fulfilled' && version.value ? version.value : { versionStatus: 'check_unavailable' })
+        };
+    }
+
     return Object.freeze({ getSettings, saveRole, testRole,
         async getCodexStatus() {
             if (!codexRuntime) return { installed: false, connected: false, loginPending: false, versionStatus: 'not_installed' };
@@ -285,10 +288,10 @@ function createSettingsAiModelsApplication(deps = {}) {
         },
         startCodexLogin: () => codexRuntime?.startLogin?.(),
         logoutCodex: () => codexRuntime?.logout?.(),
-        getClaudeStatus: () => claudeRuntime?.getStatus(true) || { installed: false, connected: false, loginPending: false },
+        getClaudeStatus: () => getCliStatus(claudeRuntime),
         startClaudeLogin: () => claudeRuntime?.startLogin?.(),
         logoutClaude: () => claudeRuntime?.logout?.(),
-        getAntigravityStatus: () => antigravityRuntime?.getStatus(true) || { installed: false, connected: false, loginPending: false },
+        getAntigravityStatus: () => getCliStatus(antigravityRuntime),
         startAntigravityLogin: () => antigravityRuntime?.startLogin?.(),
         logoutAntigravity: () => antigravityRuntime?.logout?.() });
 }

@@ -42,7 +42,14 @@ function fixture(options = {}) {
         });
         return child;
     } };
-    return { runtime: createClaudeCliRuntime({ childProcess, env: { CLAUDE_CLI_PATH: executable },
+    const query = () => ({
+        supportedModels: async () => [
+            { value: 'sonnet', displayName: 'Sonnet' }, { value: 'opus', displayName: 'Opus' },
+            { value: 'haiku', displayName: 'Haiku' }, { value: 'fable', displayName: 'Fable' }
+        ],
+        close() {}
+    });
+    return { runtime: createClaudeCliRuntime({ childProcess, query: options.query || query, env: { CLAUDE_CLI_PATH: executable },
         os: { tmpdir: () => root, homedir: () => root } }), calls, root,
         close: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
@@ -50,7 +57,7 @@ function fixture(options = {}) {
 test('discovers text aliases and runs isolated noninteractive generation', async () => {
     const f = fixture();
     try {
-        assert.equal((await f.runtime.getModels()).length, 3);
+        assert.equal((await f.runtime.getModels()).length, 4);
         assert.deepEqual(await f.runtime.getModels(false, 'image'), []);
         const result = await f.runtime.generate({ kind: 'text', modelId: 'sonnet', messages: [
             { role: 'system', content: 'system instruction' }, { role: 'user', content: 'hello' }
@@ -107,4 +114,20 @@ test('account login and logout refresh status and report failed login', async ()
             if (!loginFails) assert.equal((await f.runtime.logout()).connected, false);
         } finally { f.close(); }
     }
+});
+
+test('retains the last discovered models when a refresh fails', async () => {
+    let fail = false;
+    const f = fixture({ query: () => ({
+        supportedModels: async () => {
+            if (fail) throw Error('unavailable');
+            return [{ value: 'fable', displayName: 'Fable' }];
+        },
+        close() {}
+    }) });
+    try {
+        assert.equal((await f.runtime.getModels())[0].code, 'fable');
+        fail = true;
+        assert.equal((await f.runtime.getModels(true))[0].code, 'fable');
+    } finally { f.close(); }
 });

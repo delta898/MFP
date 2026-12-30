@@ -208,7 +208,7 @@ function settingsNextAiFieldMarkup(role) {
     <label class="ui-settings-field" data-ai-base-wrap>Base URL<input data-ai-field="baseUrl" type="url" placeholder="https://api.example.com/v1"><small data-ai-summary></small></label>
     <label class="ui-settings-field" data-ai-key-wrap>API Key<span class="settings-next-secret-input"><input id="settings-next-ai-${role}-api-key" data-ai-field="apiKey" type="password" autocomplete="new-password" placeholder="선택한 AI 모델의 API Key"><button class="settings-next-icon-button" type="button" data-settings-next-secret-toggle="settings-next-ai-${role}-api-key" aria-label="새 API Key 표시" aria-pressed="false" title="API Key 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span><small data-ai-key-hint></small></label>
     <div class="settings-next-ai-codex-connect" data-claude-connection hidden>
-      <div class="settings-next-ai-codex-version"><p data-ai-claude-hint role="status"></p></div>
+      <div class="settings-next-ai-codex-version" data-cli-version-panel><p data-ai-claude-hint role="status"></p><p data-cli-version role="status" aria-live="polite"></p><code data-cli-update-command hidden></code><a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener noreferrer" data-cli-install-guide hidden>Claude CLI 설치·업데이트 안내 ↗</a><button type="button" class="ui-text-action" data-cli-copy-upgrade hidden>업데이트 명령 복사</button></div>
       <div class="settings-next-ai-codex-controls">
         <div class="settings-next-ai-codex-actions">
           <button type="button" class="secondary" data-claude-action="login">Claude 계정 연결</button>
@@ -217,7 +217,7 @@ function settingsNextAiFieldMarkup(role) {
       </div>
     </div>
     <div class="settings-next-ai-codex-connect" data-antigravity-connection hidden>
-      <div class="settings-next-ai-codex-version"><p data-ai-antigravity-hint role="status"></p></div>
+      <div class="settings-next-ai-codex-version" data-cli-version-panel><p data-ai-antigravity-hint role="status"></p><p data-cli-version role="status" aria-live="polite"></p><code data-cli-update-command hidden></code><a href="https://antigravity.google/docs/cli/reference/" target="_blank" rel="noopener noreferrer" data-cli-install-guide hidden>Antigravity CLI 설치·업데이트 안내 ↗</a><button type="button" class="ui-text-action" data-cli-copy-upgrade hidden>업데이트 명령 복사</button></div>
       <div class="settings-next-ai-codex-controls">
         <div class="settings-next-ai-codex-actions">
           <button type="button" class="secondary" data-antigravity-action="login">Google 계정 연결</button>
@@ -316,9 +316,32 @@ function settingsNextAiRenderRoleFields(role, options = {}) {
   settingsNextAiRenderClaudeStatus(root);
 }
 
+function settingsNextAiRenderCliVersion(panel, state, name) {
+  const version = panel.querySelector('[data-cli-version]');
+  const command = panel.querySelector('[data-cli-update-command]');
+  const guide = panel.querySelector('[data-cli-install-guide]');
+  const copy = panel.querySelector('[data-cli-copy-upgrade]');
+  if (version) version.textContent = state.versionStatus === 'not_installed'
+    ? `${name} CLI를 찾을 수 없습니다${state.latestVersion ? ` · 최신 확인 버전 ${state.latestVersion}` : ''}. 설치 후 설정을 새로고침하세요.`
+    : state.versionStatus === 'ahead_of_latest'
+      ? `${name} CLI 설치 버전 ${state.currentVersion} · 공개 확인 버전 ${state.latestVersion}`
+      : state.versionStatus === 'update_available'
+      ? `${name} CLI 업데이트가 있습니다 · ${state.currentVersion} → ${state.latestVersion}`
+      : state.versionStatus === 'up_to_date'
+        ? `${name} CLI 최신 버전입니다 · ${state.currentVersion}`
+        : `${name} CLI 최신 버전을 확인할 수 없습니다${state.currentVersion ? ` · 설치 버전 ${state.currentVersion}` : ''}`;
+  if (command) {
+    command.textContent = state.upgradeCommand || '';
+    command.hidden = state.versionStatus !== 'update_available' || !state.upgradeCommand;
+  }
+  if (guide) guide.hidden = ['up_to_date', 'ahead_of_latest'].includes(state.versionStatus);
+  if (copy) copy.hidden = state.versionStatus !== 'update_available' || !state.upgradeCommand;
+}
+
 function settingsNextAiRenderClaudeStatus(root = document) {
   root.querySelectorAll('[data-claude-connection]').forEach((panel) => {
     const state = settingsNextAiState.claude;
+    settingsNextAiRenderCliVersion(panel, state, 'Claude');
     const login = panel.querySelector('[data-claude-action="login"]');
     login.hidden = state.connected;
     login.disabled = !state.installed || state.loginPending;
@@ -331,7 +354,7 @@ async function settingsNextAiClaudeAction(action, button) {
   if (button?.disabled) return;
   if (button) button.disabled = true;
   try {
-    settingsNextAiState.claude = await postJson('/api/v1/settings/claude-cli', { action });
+    settingsNextAiState.claude = { ...settingsNextAiState.claude, ...(await postJson('/api/v1/settings/claude-cli', { action })) };
     settingsNextAiRenderClaudeStatus();
     if (action === 'login') {
       for (let attempt = 0; attempt < 60 && !settingsNextAiState.claude.connected; attempt += 1) {
@@ -363,6 +386,7 @@ async function settingsNextAiClaudeAction(action, button) {
 function settingsNextAiRenderAntigravityStatus(root = document) {
   root.querySelectorAll('[data-antigravity-connection]').forEach((panel) => {
     const state = settingsNextAiState.antigravity;
+    settingsNextAiRenderCliVersion(panel, state, 'Antigravity');
     const login = panel.querySelector('[data-antigravity-action="login"]');
     const logout = panel.querySelector('[data-antigravity-action="logout"]');
     login.hidden = state.connected;
@@ -376,7 +400,7 @@ async function settingsNextAiAntigravityAction(action, button) {
   if (button?.disabled) return;
   if (button) button.disabled = true;
   try {
-    settingsNextAiState.antigravity = await postJson('/api/v1/settings/antigravity', { action });
+    settingsNextAiState.antigravity = { ...settingsNextAiState.antigravity, ...(await postJson('/api/v1/settings/antigravity', { action })) };
     settingsNextAiRenderAntigravityStatus();
     if (action === 'login') {
       for (let attempt = 0; attempt < 60 && !settingsNextAiState.antigravity.connected; attempt += 1) {
@@ -686,9 +710,9 @@ function initSettingsNextAi() {
     if (antigravityButton) void settingsNextAiAntigravityAction(antigravityButton.dataset.antigravityAction, antigravityButton);
     const button = event.target.closest('[data-codex-action]');
     if (button) void settingsNextAiCodexAction(button.dataset.codexAction, button);
-    const copyButton = event.target.closest('[data-codex-copy-upgrade]');
+    const copyButton = event.target.closest('[data-codex-copy-upgrade], [data-cli-copy-upgrade]');
     if (copyButton) {
-      const command = copyButton.closest('[data-codex-connection]')?.querySelector('[data-codex-update-command]')?.textContent || '';
+      const command = copyButton.closest('[data-codex-connection], [data-cli-version-panel]')?.querySelector('[data-codex-update-command], [data-cli-update-command]')?.textContent || '';
       if (command && navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(command).then(() => {
           const label = copyButton.textContent;
