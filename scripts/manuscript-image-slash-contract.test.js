@@ -11,7 +11,7 @@ const editorSource = fs.readFileSync(
 const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
 
 test('manuscript editor registers an image-only slash suggestion at top-level paragraph starts', () => {
-    assert.equal(packageJson.devDependencies['@tiptap/suggestion'], '^3.31.3');
+    assert.equal(packageJson.devDependencies['@tiptap/suggestion'], '^3.35.3');
     assert.match(editorSource, /name:\s*'manuscriptImageSlash'/);
     assert.match(editorSource, /priority:\s*1000/);
     assert.match(editorSource, /Enter:\s*\(\) => \{[\s\S]*?manuscriptImageSlashPluginKey\.getState\(this\.editor\.state\)[\s\S]*?insertManuscriptImage\(this\.editor, state\.range\)/);

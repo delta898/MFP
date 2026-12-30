@@ -11,7 +11,11 @@ async function run() {
         const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
         const pageErrors = [];
         page.on('pageerror', (error) => pageErrors.push(error.message));
-        await page.setContent('<main><div id="editor"></div></main>');
+        await page.route('http://localhost/manuscript-test', (route) => route.fulfill({
+            contentType: 'text/html', body: '<main><div id="editor"></div></main>'
+        }));
+        await page.goto('http://localhost/manuscript-test');
+        await page.addScriptTag({ path: path.join(projectRoot, 'ui/scripts/shared/ai-action-button.js') });
         await page.addScriptTag({ path: editorBundle });
         await page.evaluate(() => {
             window.manuscriptEditorTestApi = window.BlogGeniusManuscriptEditor.mount(
@@ -101,7 +105,7 @@ async function run() {
         await page.waitForFunction(() => window.manuscriptEditorTestApi.getMarkdown().includes('붙여넣은 원고'));
         markdown = await page.evaluate(() => window.manuscriptEditorTestApi.getMarkdown());
         assert.match(markdown, /alpha[\s\S]*붙여넣은 원고[\s\S]*omega[\s\S]*기존 끝 문단/);
-        assert.match(markdown, /\[\[IMAGE_0[\s\S]*\[\[IMAGE_1/);
+        assert.match(markdown, /\[\[IMAGE_1[\s\S]*\[\[IMAGE_0[\s\S]*id: mb-original/);
         assert.equal(await page.locator('#editor .manuscript-image-block').count(), 2);
         assert.deepEqual(pageErrors, []);
     } finally {

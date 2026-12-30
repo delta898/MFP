@@ -833,7 +833,8 @@ function mount(root, options = {}) {
       isImporting = true;
       nextMissingIndex = 0;
       usedImageIndexes.clear();
-      editor.commands.setContent(String(markdown || ''), { contentType: 'markdown' });
+      editor.chain().setContent(String(markdown || ''), { contentType: 'markdown' })
+        .setMeta('addToHistory', false).run();
       lastMarkdown = editor.getMarkdown();
       isImporting = false;
     },
