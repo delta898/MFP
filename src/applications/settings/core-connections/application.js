@@ -113,6 +113,11 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         });
     }
 
+    function getNaverConnectionCatalog() {
+        const { document } = configRepository.read();
+        return readNaverConnectionCatalog(document);
+    }
+
     async function getNaverConnectionSettings() {
         const { document } = configRepository.read();
         const catalog = readNaverConnectionCatalog(document);
@@ -338,7 +343,7 @@ function createSettingsCoreConnectionsApplication(deps = {}) {
         return { scope: normalized.scope, message: '기본 연결 설정을 저장했습니다.', fields: safeFields };
     }
 
-    return { getSettings, saveSettings, getNaverConnectionSettings, saveNaverConnectionSettings, getWordPressConnectionSettings, saveWordPressConnectionSettings };
+    return { getSettings, saveSettings, getNaverConnectionCatalog, getNaverConnectionSettings, saveNaverConnectionSettings, getWordPressConnectionSettings, saveWordPressConnectionSettings };
 }
 
 module.exports = {

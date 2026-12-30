@@ -20,6 +20,7 @@ function createHarness() {
             async getCoreConnectionSettings() {
                 return { fields: {} };
             },
+            getNaverConnectionCatalog() { return { connections: [{ id: 'naver-one' }] }; },
             async getNaverConnectionSettings() { return { connections: [], connectionLimit: 1 }; },
             async saveNaverConnectionSettings(body) { calls.push(body); return { connections: body.connections, connectionLimit: 1 }; },
             async getWordPressConnectionSettings() { return { connections: [], connectionLimit: 1 }; },
@@ -196,4 +197,11 @@ test('core connections route exposes a safe GET read and rejects unsupported met
     });
     assert.equal(harness.responses[1].status, 405);
     assert.equal(harness.responses[1].code, 'METHOD_NOT_ALLOWED');
+});
+
+test('Naver catalog route returns local accounts without requesting a plan limit', async () => {
+    const harness = createHarness();
+    await harness.handler({ pathname: '/api/v1/settings/naver-connections/catalog', method: 'GET', requestId: 'catalog' });
+    assert.deepEqual(harness.responses[0].data.connections, [{ id: 'naver-one' }]);
+    assert.equal(harness.responses[0].data.connectionLimit, undefined);
 });

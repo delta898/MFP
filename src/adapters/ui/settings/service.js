@@ -433,6 +433,10 @@ function createSettingsService(deps = {}) {
             return coreConnectionsApplication.getSettings();
         },
 
+        getNaverConnectionCatalog() {
+            return coreConnectionsApplication.getNaverConnectionCatalog();
+        },
+
         async getNaverConnectionSettings() {
             return coreConnectionsApplication.getNaverConnectionSettings();
         },

@@ -123,6 +123,12 @@ function createSettingsController(deps = {}) {
             return sendMethodNotAllowed(sendError, res, requestId);
         },
 
+        async handleNaverConnectionCatalog({ requestId, method, res }) {
+            if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
+            try { return sendSuccess(res, requestId, await service.getNaverConnectionCatalog()); }
+            catch (e) { return toErrorResponse(res, requestId, 'NAVER_CONNECTIONS_READ_FAILED', '네이버 연결을 읽지 못했습니다.', e); }
+        },
+
         async handleNaverConnections({ requestId, method, requestBody, res }) {
             if (method === 'GET') {
                 try { return sendSuccess(res, requestId, await service.getNaverConnectionSettings()); }

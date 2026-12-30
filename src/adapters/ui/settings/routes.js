@@ -39,6 +39,11 @@ function createSettingsRouteHandler(deps = {}) {
             return true;
         }
 
+        if (pathname === '/api/v1/settings/naver-connections/catalog') {
+            await controller.handleNaverConnectionCatalog(ctx);
+            return true;
+        }
+
         if (pathname === '/api/v1/settings/naver-connections') {
             await controller.handleNaverConnections(ctx);
             return true;

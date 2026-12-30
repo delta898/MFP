@@ -528,6 +528,16 @@ function getApiFixture(pathname, searchParams = new URLSearchParams()) {
             { id: 'wordpress-two', label: 'second.example.com', active: true }
         ]
     };
+    if (process.argv.includes('--shopping-connections') && pathname === '/api/v1/settings/naver-connections/catalog') return {
+        defaultConnectionId: 'naver-one', connections: [
+            { id: 'naver-one', userId: 'first-blog', blogId: 'first-blog', active: true, isDefault: true },
+            { id: 'naver-two', userId: 'second-blog', blogId: 'second-blog', active: true }
+        ]
+    };
+    if (pathname === '/api/v1/settings/naver-connections/catalog') return { connections: [
+        { id: 'naver-ready', userId: 'ready', blogId: 'ready', active: true },
+        { id: 'naver-expired', userId: 'expired', blogId: 'expired', active: true }
+    ] };
     if (pathname === '/api/v1/settings/naver-connections') return { connectionLimit: 3, connections: [
         { id: 'naver-ready', active: true }, { id: 'naver-expired', active: true }
     ] };

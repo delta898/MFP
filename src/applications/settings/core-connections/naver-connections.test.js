@@ -175,3 +175,12 @@ test('WordPress downgrade pauses excess connections without deleting credentials
         { id: 'wordpress-one', active: true }, { id: 'wordpress-two', active: true }
     ] }), { code: 'WORDPRESS_CONNECTION_LIMIT_EXCEEDED' });
 });
+
+
+test('Naver catalog reads saved accounts without waiting for the license service', () => {
+    const { app } = createHarness({ limit: new Promise(() => {}) });
+    const catalog = app.getNaverConnectionCatalog();
+    assert.equal(catalog.connections[0].userId, 'legacy-user');
+    assert.equal(catalog.defaultConnectionId, catalog.connections[0].id);
+    assert.equal(catalog.connectionLimit, undefined);
+});
