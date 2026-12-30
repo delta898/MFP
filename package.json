@@ -58,19 +58,18 @@
     "@supabase/supabase-js": "2.121.0",
     "ajv": "^8.21.0",
     "axios": "^1.20.0",
-    "chalk": "^4.1.2",
     "cheerio": "^1.2.0",
     "cloudflare": "7.5.0",
-    "googleapis": "^171.4.0",
-    "marked": "^17.0.6",
+    "marked": "18.4.5",
     "moment": "^2.31.0",
     "moment-timezone": "^0.6.6",
     "node-machine-id": "^1.1.12",
-    "node-telegram-bot-api": "^1.2.0",
+    "node-telegram-bot-api": "2.5.1",
     "npm": "12.2.3",
     "playwright": "1.66.1",
     "semver": "^7.8.5",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "undici": "8.14.1"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -85,7 +84,7 @@
     "@tiptap/markdown": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/suggestion": "^3.35.3",
-    "electron": "^44.13.3",
+    "electron": "^45.8.3",
     "vite": "^8.3.1"
   }
 }

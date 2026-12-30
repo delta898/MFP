@@ -52,7 +52,12 @@ function collectErrorAttempts(error, botToken = '') {
 function describeTelegramError(error, options = {}) {
     const botToken = options.botToken || '';
     const body = parseResponseBody(error?.response);
-    const httpStatus = Number(error?.response?.status || error?.response?.statusCode || 0);
+    const httpStatus = Number(error?.response?.status || error?.response?.statusCode || error?.errorCode || 0);
+    if (error?.errorCode && error?.description) {
+        body.error_code = error.errorCode;
+        body.description = error.description;
+        body.parameters = error.parameters;
+    }
     const telegramErrorCode = Number(body?.error_code || 0);
     const description = redactTelegramText(body?.description || '', botToken);
     const attempts = collectErrorAttempts(error, botToken);

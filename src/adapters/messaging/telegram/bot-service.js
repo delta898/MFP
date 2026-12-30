@@ -1,4 +1,4 @@
-const { TelegramBot } = require('node-telegram-bot-api');
+const { TelegramClient: TelegramBot } = require('./telegram-client');
 const Logger = require('../../../utilities/logging/logger');
 const fs = require('fs');
 const path = require('path');
@@ -84,9 +84,7 @@ class TelegramBotService {
         this._pollingErrorWindowStart = 0;
         this._lastPollingError = null;
         this._stoppedReason = '';
-        if (this.bot?._polling?.options) {
-            this.bot._polling.options.interval = this.POLLING_BASE_BACKOFF_MS;
-        }
+        this.bot?.setPollingDelay?.(this.POLLING_BASE_BACKOFF_MS);
     }
 
     static async sleep(ms) {
@@ -94,7 +92,7 @@ class TelegramBotService {
     }
 
     static _getRetryAfterSeconds(error) {
-        const bodyRetryAfter = Number(error?.response?.body?.parameters?.retry_after);
+        const bodyRetryAfter = Number(error?.retryAfter || error?.response?.body?.parameters?.retry_after);
         const rawRetryAfter = Number(error?.response?.parameters?.retry_after);
         const textMatch = String(error?.message || '').match(/retry after\s+(\d+)/i);
         return bodyRetryAfter || rawRetryAfter || Number(textMatch?.[1] || 0) || 0;
@@ -115,7 +113,7 @@ class TelegramBotService {
                 return await bot[methodName](...args);
             } catch (error) {
                 lastError = error;
-                const statusCode = Number(error?.response?.statusCode || error?.response?.status || 0);
+                const statusCode = Number(error?.response?.statusCode || error?.response?.status || error?.errorCode || 0);
                 const retryAfterSeconds = this._getRetryAfterSeconds(error);
                 const canRetry = statusCode === 429 && attempt < retries;
                 if (canRetry) {
@@ -211,15 +209,9 @@ class TelegramBotService {
                     autoStart: false,
                     interval: this.POLLING_BASE_BACKOFF_MS,
                     params: { timeout: 10 }
-                },
-                request: { family: 4 }
+                }
             });
-            const getUpdates = this.bot.getUpdates.bind(this.bot);
-            this.bot.getUpdates = async (...args) => {
-                const updates = await getUpdates(...args);
-                this.recordPollingSuccess();
-                return updates;
-            };
+            this.bot.on('polling_success', () => this.recordPollingSuccess());
             this.isInitialized = true;
             this.setupListeners(chatId);
             void this.bot.startPolling().catch((error) => {
@@ -757,9 +749,7 @@ class TelegramBotService {
                 message: details.userMessage,
                 occurredAt: new Date(now).toISOString()
             };
-            if (TelegramBotService.bot?._polling?.options) {
-                TelegramBotService.bot._polling.options.interval = retryDelayMs;
-            }
+            TelegramBotService.bot?.setPollingDelay?.(retryDelayMs);
 
             if (TelegramBotService._pollingErrorCount <= TelegramBotService.POLLING_ERROR_THRESHOLD) {
                 Logger.error(

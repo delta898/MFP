@@ -8,7 +8,8 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, 'bot-service.js'), 'utf8');
 
 test('Telegram inbound polling uses IPv4 compatibility and delayed auto-start', () => {
-    assert.match(source, /request:\s*\{ family: 4 \}/);
+    const clientSource = fs.readFileSync(path.join(__dirname, 'telegram-client.js'), 'utf8');
+    assert.match(clientSource, /new Agent\(\{ connect: \{ family: 4 \}/);
     assert.match(source, /autoStart: false/);
     assert.match(source, /this[.]setupListeners\(chatId\)[\s\S]{0,200}this[.]bot[.]startPolling/);
 });

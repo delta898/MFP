@@ -68,3 +68,67 @@ test('pairing rejects a wrong code and cancel resumes configured inbound polling
     assert.deepEqual(calls, ['init']);
     assert.deepEqual(FakeBot.instances[0].stopOptions, { cancel: true, reason: 'Telegram pairing cancelled' });
 });
+
+test('transient polling errors leave the pairing session available for a later message', async () => {
+    const { service } = setup();
+    const started = await service.start({ botToken: 'token', username: 'example_bot' });
+    const bot = FakeBot.instances[0];
+    bot.emit('polling_error', new Error('temporary'), { recoverable: true });
+    const payload = new URL(started.deepLink).searchParams.get('start');
+    await bot.listeners('message')[0]({ chat: { id: 456, type: 'private' }, text: `/start ${payload}` });
+    const code = bot.sent[0].text.match(/<code>([A-Z2-9]+)<\/code>/)[1];
+    assert.equal((await service.complete({ sessionId: started.sessionId, code })).chatId, '456');
+});
+
+test('a stopped receiver reports a useful error for its session', async () => {
+    const { service } = setup();
+    const started = await service.start({ botToken: 'token', username: 'example_bot' });
+    FakeBot.instances[0].emit('polling_error', new Error('fatal'), { recoverable: false });
+    await assert.rejects(service.complete({ sessionId: started.sessionId, code: 'ABCDEFGH' }),
+        error => error.code === 'TELEGRAM_PAIRING_RECEIVER_STOPPED');
+});
+
+test('SDK polling recovers from a transient failure and delivers the pairing code', async () => {
+    const { TelegramClient } = require('./telegram-client');
+    let payload, sent, polls = 0, resolveSent;
+    const delivered = new Promise(resolve => { resolveSent = resolve; });
+    class OfflineClient extends TelegramClient {
+        constructor(token, options) {
+            super(token, { ...options, polling: { ...options.polling, interval: 5 } }, {
+                transport: { maxRetries: 0, fetch: async (url, init) => {
+                    const method = String(url).split('/').at(-1);
+                    let result;
+                    if (method === 'getMe') result = { id: 1, is_bot: true, first_name: 'Test', username: 'test_bot' };
+                    else if (method === 'getUpdates') {
+                        polls++;
+                        if (polls === 1) return new Response(JSON.stringify({ ok: false, error_code: 500, description: 'Temporary' }), { status: 500 });
+                        if (polls === 2) return new Response(JSON.stringify({ ok: true, result: [
+                            { update_id: 1, message: { message_id: 2, chat: { id: 7, type: 'private' }, text: '/start ' + payload } }
+                        ] }), { status: 200 });
+                        if (!init.signal.aborted) await new Promise(resolve => init.signal.addEventListener('abort', resolve, { once: true }));
+                        return new Response(JSON.stringify({ ok: true, result: [] }), { status: 200 });
+                    } else if (method === 'sendMessage') {
+                        sent = Object.fromEntries(init.body.entries()).text;
+                        resolveSent();
+                        result = { message_id: 3 };
+                    }
+                    return new Response(JSON.stringify({ ok: true, result }), { status: 200 });
+                } }
+            });
+        }
+    }
+    const service = createTelegramPairingService({ TelegramBot: OfflineClient, TelegramBotService: { getStatus: () => ({ running: false }) } });
+    const started = await service.start({ botToken: '123:test', username: 'test_bot' });
+    payload = new URL(started.deepLink).searchParams.get('start');
+    try {
+        await Promise.race([delivered, new Promise((_, reject) => {
+            const timer = setTimeout(() => reject(Error('delivery timed out')), 2000);
+            timer.unref();
+        })]);
+        const code = sent.match(/<code>([A-Z2-9]+)<\/code>/)[1];
+        assert.equal((await service.complete({ sessionId: started.sessionId, code })).chatId, '7');
+        assert.ok(polls >= 2);
+    } finally {
+        await service.cancel();
+    }
+});

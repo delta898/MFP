@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { TelegramBot } = require('node-telegram-bot-api');
+const { TelegramClient: TelegramBot } = require('./telegram-client');
 const TelegramBotService = require('./bot-service');
 
 const PAIRING_TTL_MS = 5 * 60 * 1000;
@@ -12,6 +12,7 @@ function createTelegramPairingService(deps = {}) {
     const botService = deps.TelegramBotService || TelegramBotService;
     const config = deps.CONFIG || {};
     let pending = null;
+    let failedSession = null;
 
     function hash(value) {
         return crypto.createHash('sha256').update(String(value)).digest();
@@ -45,14 +46,14 @@ function createTelegramPairingService(deps = {}) {
 
     async function start({ botToken, username }) {
         await finish({ resumeInbound: false });
+        failedSession = null;
         const wasRunning = botService.getStatus?.().running === true;
         if (wasRunning) await botService.stop();
 
         const sessionId = crypto.randomUUID();
         const nonce = crypto.randomBytes(24).toString('base64url');
         const bot = new Bot(botToken, {
-            polling: { autoStart: false, interval: 1000, params: { timeout: 10 } },
-            request: { family: 4 }
+            polling: { autoStart: false, interval: 1000, params: { timeout: 10 } }
         });
         const active = {
             sessionId,
@@ -79,10 +80,19 @@ function createTelegramPairingService(deps = {}) {
             const code = makeCode();
             active.codeHash = hash(code);
             active.chatId = String(chat.id);
-            await bot.sendMessage(chat.id, `BlogGenius 연결 코드입니다.\n\n<code>${code}</code>\n\n이 코드를 BlogGenius 설정에 입력해 주세요. 5분 후 만료됩니다.`, { parse_mode: 'HTML' });
+            try {
+                await bot.sendMessage(chat.id, `BlogGenius 연결 코드입니다.\n\n<code>${code}</code>\n\n이 코드를 BlogGenius 설정에 입력해 주세요. 5분 후 만료됩니다.`, { parse_mode: 'HTML' });
+                active.deliveryFailed = false;
+            } catch (_error) {
+                active.codeHash = null;
+                active.chatId = null;
+                active.deliveryFailed = true;
+            }
         });
-        bot.on('polling_error', () => {
-            if (pending === active) void finish();
+        bot.on('polling_error', (_error, detail) => {
+            if (pending !== active || detail?.recoverable === true) return;
+            failedSession = sessionId;
+            void finish();
         });
         try {
             await bot.startPolling();
@@ -99,6 +109,9 @@ function createTelegramPairingService(deps = {}) {
     }
 
     async function complete({ sessionId, code }) {
+        if (failedSession && failedSession === String(sessionId || '')) {
+            throw Object.assign(new Error('Telegram 메시지 수신이 중지되었습니다. 연결을 다시 시작하고 다른 봇 수신 프로그램이 실행 중인지 확인해 주세요.'), { code: 'TELEGRAM_PAIRING_RECEIVER_STOPPED' });
+        }
         const active = pending;
         if (!active || active.sessionId !== String(sessionId || '') || Date.now() >= active.expiresAt) {
             if (active && Date.now() >= active.expiresAt) await finish();
@@ -107,6 +120,9 @@ function createTelegramPairingService(deps = {}) {
             throw error;
         }
         active.attempts += 1;
+        if (active.deliveryFailed) {
+            throw Object.assign(new Error('연결 코드를 보내지 못했습니다. Telegram 연결 링크를 다시 열고 시작을 눌러 주세요.'), { code: 'TELEGRAM_PAIRING_DELIVERY_FAILED' });
+        }
         if (!active.codeHash || !active.chatId) {
             const error = new Error('Telegram에서 연결 링크를 열고 봇에 시작 메시지를 먼저 보내 주세요.');
             error.code = 'TELEGRAM_PAIRING_NOT_STARTED';
