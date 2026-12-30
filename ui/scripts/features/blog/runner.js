@@ -441,14 +441,24 @@ function syncBlogNextRunnerWatchForTab() {
   else scheduleBlogNextRunnerPoll(5000);
 }
 
+function hasUndismissedBlogNextManuscriptFailure() {
+  const status = blogNextRunnerLastStatus;
+  return status?.source === 'manuscript_generation' && status.state === 'failed'
+    && getBlogNextRunnerStatusKey(status) !== blogNextRunnerDismissedKey;
+}
+
 async function loadBlogNextRunnerStatus(options = {}) {
+  if (hasUndismissedBlogNextManuscriptFailure()) {
+    syncBlogNextRunnerWatchForTab();
+    return blogNextRunnerLastStatus;
+  }
   if (typeof blogNextAiOperationId !== 'undefined' && blogNextAiOperationId) return blogNextRunnerLastStatus;
   const localDraftBusy = () => typeof blogNextDraftState !== 'undefined'
     && BLOG_NEXT_DRAFT_TYPES.some(isBlogNextDraftBusy);
   if (localDraftBusy()) return blogNextRunnerLastStatus;
   try {
     const status = await fetchJson('/api/v1/continuous-publishing/runner/status');
-    if (blogNextAiOperationId || localDraftBusy()) return blogNextRunnerLastStatus;
+    if (blogNextAiOperationId || localDraftBusy() || hasUndismissedBlogNextManuscriptFailure()) return blogNextRunnerLastStatus;
     const previousFinishedAt = blogNextRunnerObservedFinishedAt;
     const finishedAt = String(status.finishedAt || '');
     const finishedChanged = blogNextRunnerStatusInitialized
@@ -466,7 +476,7 @@ async function loadBlogNextRunnerStatus(options = {}) {
     syncBlogNextRunnerWatchForTab();
     return status;
   } catch (error) {
-    if (blogNextAiOperationId || localDraftBusy()) return blogNextRunnerLastStatus;
+    if (blogNextAiOperationId || localDraftBusy() || hasUndismissedBlogNextManuscriptFailure()) return blogNextRunnerLastStatus;
     renderBlogNextRunnerStatus({ state: 'failed', message: error.message || '실행 상태를 불러오지 못했습니다.' });
     syncBlogNextRunnerWatchForTab();
     return null;

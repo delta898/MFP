@@ -837,3 +837,22 @@ test('direct AI manuscript generation requires an image model only for image gen
     );
     assert.equal(executed, false);
 });
+
+test('Blog Beta resolves the selected Claude CLI model through the injected runtime', async () => {
+    const calls = [];
+    const service = createService(createBlogExecutionCoordinator(), async () => ({}), {}, {
+        claudeRuntime: {
+            async getModels(force, kind) {
+                calls.push({ force, kind });
+                return [{ provider: 'anthropic-claude-cli', code: 'opus', transport: 'claude_cli' }];
+            }
+        }
+    });
+    const started = await service.startAiManuscriptDraftOperation({
+        subject: '주제', imageMode: 'none',
+        text_model_selection: { provider: 'anthropic-claude-cli', code: 'opus' }
+    });
+    assert.ok(started.operationId);
+    assert.deepEqual(calls, [{ force: false, kind: 'text' }]);
+    await new Promise(resolve => setImmediate(resolve));
+});

@@ -1086,7 +1086,13 @@ function createContentApiService(deps = {}) {
 
         async startAiManuscriptDraftOperation(requestBody = {}) {
             const imageMode = validateAiManuscriptRequest(requestBody);
-            const selectedTextModel = await resolveBlogAiModel('text', requestBody.text_model_selection);
+            let selectedTextModel;
+            try {
+                selectedTextModel = await resolveBlogAiModel('text', requestBody.text_model_selection);
+            } catch (error) {
+                Logger?.warn?.(`[Blog Beta][AI] 글쓰기 모델 확인 실패 (code=${String(error?.apiCode || error?.code || 'MODEL_RESOLUTION_FAILED').slice(0, 80)})`);
+                throw error;
+            }
             const textModelConfig = { ...selectedTextModel };
             if (selectedTextModel.capabilities && typeof selectedTextModel.capabilities === 'object') {
                 textModelConfig.capabilities = { ...selectedTextModel.capabilities };

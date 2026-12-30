@@ -355,6 +355,11 @@ function applyBlogNextAiOperationStatus(status, token) {
     return;
   }
   finishBlogNextAiOperation(status.state === 'completed' && !missingResult ? status.result : null);
+  if ((status.state === 'failed' || missingResult) && typeof showBlogNextExecutionStatusAtTop === 'function') {
+    const target = document.querySelector('[data-blog-next-ai-generate-action]');
+    const fallback = document.querySelector('[data-blog-next-ai-step="preview"]');
+    showBlogNextExecutionStatusAtTop(target, fallback);
+  }
 }
 
 function scheduleBlogNextAiOperationPoll(token, delayMs = 800) {

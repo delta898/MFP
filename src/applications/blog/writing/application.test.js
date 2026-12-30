@@ -71,3 +71,23 @@ test('Blog Writing Application routes chat-role text through AI Generation with 
     assert.deepEqual(received.modelSelection, { provider: 'openai', modelId: 'chat-model' });
     assert.equal(received.prompt, 'recommend');
 });
+
+test('Blog writing forwards Claude CLI model selection and cancellation to shared generation', async () => {
+    const calls = [];
+    const app = createBlogWritingApplication({
+        aiGeneration: {
+            supportsFeature() { return false; },
+            async generateText(request, context) {
+                calls.push({ request, context });
+                return { content: '{"title":"제목","content":"본문"}' };
+            },
+            async generateImage() {}
+        }
+    });
+    const signal = new AbortController().signal;
+    const selection = { provider: 'anthropic-claude-cli', modelId: 'opus' };
+    const result = await app.generateText('블로그 원고 작성', { modelSelection: selection, signal });
+    assert.equal(result, '{"title":"제목","content":"본문"}');
+    assert.deepEqual(calls[0].request.modelSelection, selection);
+    assert.equal(calls[0].context.signal, signal);
+});
