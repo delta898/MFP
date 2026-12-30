@@ -215,6 +215,10 @@ function getApiFixture(pathname, searchParams = new URLSearchParams()) {
     }
     if (pathname === '/api/v1/settings/design-styles') return { styles: createRemoteDesignStylesFixture() };
     if (pathname.startsWith('/api/v1/account/overview')) return createAccountOverviewFixture();
+    if (pathname === '/api/v1/account/usage') {
+        const { subscription, usage } = createAccountOverviewFixture();
+        return { subscription, usage };
+    }
     if (pathname === '/api/v1/site-hosting/cloudflare/status') return { connected: true, accounts: [{ id: 'cf-account-1', name: 'BlogGenius fixture' }] };
     if (pathname === '/api/v1/dashboard/logs') return { logs: [] };
     if (pathname === '/api/v1/plugins/core') return { plugins: [
@@ -2452,7 +2456,7 @@ async function run() {
         await page.waitForFunction(() => document.getElementById('dashboard-processed-count')?.textContent === '3건');
         assert.equal(await page.locator('#dashboard-published-count').textContent(), '1건');
         assert.equal((await page.locator('#dashboard-recent-results-list').textContent()).includes('오늘 발행 결과'), true);
-        assert.equal((await page.locator('#dashboard-readiness-items').textContent()).includes('Free · 이번 달 2/10회 사용 · 8회 남음'), true);
+        await page.waitForFunction(() => document.getElementById('dashboard-readiness-items')?.textContent.includes('Free · 이번 달 2/10회 사용 · 8회 남음'));
         const naverConnectionChip = page.locator('#dashboard-readiness-items [data-dashboard-channel="naver"]');
         assert.equal((await naverConnectionChip.locator('.dashboard-channel-name').textContent())?.trim(), '네이버 블로그');
         assert.deepEqual(await naverConnectionChip.locator('.dashboard-channel-slot').evaluateAll((dots) => dots.map((dot) => dot.dataset.state)), ['ready', 'attention', 'empty']);
@@ -2478,11 +2482,15 @@ async function run() {
         const operationsRequestCountBeforeSetupCheck = requests.filter((request) => (
             request.pathname === '/api/v1/continuous-publishing/dashboard-overview'
         )).length;
-        const accountFailureRoute = async (route) => route.fulfill({
+        let accountFailureRequests = 0;
+        const accountFailureRoute = async (route) => {
+            accountFailureRequests += 1;
+            return route.fulfill({
             status: 200,
             contentType: 'application/json; charset=utf-8',
             body: JSON.stringify({ success: false, error: { message: '라이선스 상태를 확인하지 못했습니다.' } })
-        });
+            });
+        };
         const setupRequiredRoute = async (route) => route.fulfill({
             status: 200,
             contentType: 'application/json; charset=utf-8',
@@ -2500,7 +2508,7 @@ async function run() {
                 }
             })
         });
-        await page.route('**/api/v1/account/overview?quiet=1', accountFailureRoute);
+        await page.route('**/api/v1/account/overview?*', accountFailureRoute);
         await page.route('**/api/v1/config/status', setupRequiredRoute);
         await page.evaluate(() => loadDashboard({ force: true }));
         assert.equal(await page.locator('#dashboard-onboarding').evaluate(element => element.hidden), false);
@@ -2510,7 +2518,7 @@ async function run() {
         assert.equal(requests.filter((request) => (
             request.pathname === '/api/v1/continuous-publishing/dashboard-overview'
         )).length, operationsRequestCountBeforeSetupCheck);
-        assert.equal(consoleErrors.some((item) => item.includes('/api/v1/account/overview?quiet=1')), true);
+        assert.ok(accountFailureRequests > 0);
         for (let index = consoleErrors.length - 1; index >= 0; index -= 1) {
             if (consoleErrors[index].includes('/api/v1/account/overview?quiet=1')) consoleErrors.splice(index, 1);
         }
@@ -2518,7 +2526,7 @@ async function run() {
         await page.waitForFunction(() => document.getElementById('view-settings-next')?.classList.contains('active'));
         assert.equal(await page.locator('#settings-next-tab-core').getAttribute('aria-selected'), 'true');
         await page.waitForFunction(() => document.getElementById('settings-next-content-form')?.classList.contains('settings-navigation-target'));
-        await page.unroute('**/api/v1/account/overview?quiet=1', accountFailureRoute);
+        await page.unroute('**/api/v1/account/overview?*', accountFailureRoute);
         await page.unroute('**/api/v1/config/status', setupRequiredRoute);
         await page.evaluate(() => navigateTo('dashboard'));
         await page.waitForFunction(() => document.getElementById('view-dashboard')?.classList.contains('active'));
@@ -3517,18 +3525,20 @@ async function run() {
                 modelLeft: model.left, modelSlotLeft: modelSlot.left, buttonsRight: buttons.right, actionGridRight: actionGrid.right,
                 signatureLeft: signature.left, signatureWidth: signature.width,
                 signatureTop: signature.top, spacerTop: spacer.top, modelTop: model.top, buttonsTop: buttons.top,
+                resultFirstModelLeft: document.querySelector('#card-news-result-image-model-slot [data-card-news-text-model-control]').getBoundingClientRect().left,
+                generationFirstModelLeft: document.querySelector('#card-news-generation-image-model-slot [data-card-news-text-model-control]').getBoundingClientRect().left,
                 generationModelLeft: generationModel.left, generationSlotLeft: generationSlot.left,
                 generationButtonsRight: generationButtons.right, generationActionsRight: generationActions.right
             };
         });
-        assert.ok(Math.abs(resultActionColumns.modelLeft - resultActionColumns.modelSlotLeft) < 2);
+        assert.ok(Math.abs(resultActionColumns.resultFirstModelLeft - resultActionColumns.modelSlotLeft) < 2);
         assert.ok(Math.abs(resultActionColumns.buttonsRight - resultActionColumns.actionGridRight) < 2);
-        assert.ok(Math.abs(resultActionColumns.signatureLeft - resultActionColumns.modelLeft) < 2);
+        assert.ok(Math.abs(resultActionColumns.signatureLeft - resultActionColumns.resultFirstModelLeft) < 2);
         assert.ok(resultActionColumns.signatureWidth <= 362);
         assert.ok(Math.abs(resultActionColumns.signatureTop - resultActionColumns.spacerTop) < 2);
         assert.ok(resultActionColumns.modelTop > resultActionColumns.signatureTop);
         assert.ok(Math.abs(resultActionColumns.modelTop - resultActionColumns.buttonsTop) < 2);
-        assert.ok(Math.abs(resultActionColumns.generationModelLeft - resultActionColumns.generationSlotLeft) < 2);
+        assert.ok(Math.abs(resultActionColumns.generationFirstModelLeft - resultActionColumns.generationSlotLeft) < 2);
         assert.ok(Math.abs(resultActionColumns.generationButtonsRight - resultActionColumns.generationActionsRight) < 2);
         await page.locator('#card-news-image-model-control-result > summary').click();
         await page.locator('#card-news-result-title').click();
@@ -5784,7 +5794,8 @@ async function run() {
         assert.deepEqual(manualSnsOptimizationRequest, {
             organizationId: 'org-fixture',
             channelIds: [],
-            text: '테스트 문구'
+            text: '테스트 문구',
+            modelSelection: null
         });
         assert.equal(await page.locator('#manual-sns-ai-undo-btn').isVisible(), true);
         await page.locator('#manual-sns-ai-undo-btn').click();
@@ -5823,7 +5834,7 @@ async function run() {
         await page.mouse.up();
         assert.equal(await page.locator('#manual-sns-preview-media img').getAttribute('alt'), '1번 이미지 미리보기');
         assert.equal(await page.locator('.social-local-image-ai-trigger').getAttribute('aria-label'), 'AI 이미지 생성');
-        assert.deepEqual(manualSnsImageRequest, { text: '테스트 문구', instruction: '따뜻한 자연광' });
+        assert.deepEqual(manualSnsImageRequest, { text: '테스트 문구', instruction: '따뜻한 자연광', modelSelection: null });
         assert.equal(await page.locator('.social-local-image-tile figcaption').count(), 0);
         const generatedCardGeometry = await page.locator('.social-local-image-tile, .social-local-image-add-tile').evaluateAll((tiles) =>
             tiles.map((tile) => ({ width: Math.round(tile.getBoundingClientRect().width), height: Math.round(tile.getBoundingClientRect().height) })));
@@ -5845,7 +5856,7 @@ async function run() {
         await page.waitForFunction(() => document.querySelectorAll('.social-local-image-tile').length === 2
           && document.querySelectorAll('.social-local-image-regenerate').length === 1
           && document.getElementById('manual-sns-image-instruction') === null);
-        assert.deepEqual(manualSnsImageRequest, { text: '수정된 게시물 본문', instruction: '봄 햇살 수채화' });
+        assert.deepEqual(manualSnsImageRequest, { text: '수정된 게시물 본문', instruction: '봄 햇살 수채화', modelSelection: null });
         assert.notEqual(await page.locator('.social-local-image-tile img').nth(1).getAttribute('src'), firstGeneratedImageSrc);
         assert.match(await page.locator('#manual-sns-image-count').textContent(), /2\/10장/);
         assert.match(await page.locator('#manual-sns-image-capacity').textContent(), /앱 첨부 상한 10장/);

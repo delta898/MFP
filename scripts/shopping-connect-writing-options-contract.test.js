@@ -15,8 +15,10 @@ test('shopping quick writing keeps direction visible and moves optional settings
   assert.ok(directionIndex >= 0 && writingIndex > directionIndex && publishIndex > writingIndex);
   assert.match(view, /id="shopping-quick-writing-strategy"[\s\S]*value="search"[\s\S]*value="discovery"/);
   assert.match(view, /id="shopping-quick-content-focus"[\s\S]*value="auto"[\s\S]*value="product_intro"[\s\S]*value="comparison"[\s\S]*value="usage"/);
-  assert.match(view, /id="shopping-publish-settings-template"[\s\S]*@include blog-next\/publish-settings\.html/);
+  assert.match(view, /id="shopping-publish-settings-slot"/);
   const workspace = read('ui/scripts/features/shopping/manuscript-workspace.js');
+  assert.match(workspace, /getElementById\('blog-next-publish-settings'\)/);
+  assert.match(workspace, /source\.cloneNode\(true\)/);
   assert.match(workspace, /'blog-next-target-naver': 'shopping-quick-target-naver'/);
   assert.match(workspace, /'blog-next-target-wordpress': 'shopping-quick-target-wordpress'/);
   assert.match(workspace, /\[data-blog-next-site-target\]/);

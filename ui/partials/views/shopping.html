@@ -219,6 +219,14 @@
             <p id="shopping-quick-result" class="blog-next-form-result" role="status" aria-live="polite"></p>
           </div>
           <div class="shopping-quick-action-groups">
+            <span id="shopping-sheet-readiness" class="blog-next-action-readiness" role="status" hidden>
+              Google Spreadsheet 연결이 필요합니다.
+              <button class="ui-text-action" type="button" data-shopping-capability-settings="content.sheet">Spreadsheet 설정하기</button>
+            </span>
+            <span id="shopping-ai-readiness" class="blog-next-action-readiness" role="status" hidden>
+              AI 글쓰기 모델 설정이 필요합니다.
+              <button class="ui-text-action" type="button" data-shopping-capability-settings="ai.text">AI 설정하기</button>
+            </span>
             <div class="shopping-quick-action-row" id="shopping-quick-deferred-actions" hidden>
               <span class="shopping-quick-action-copy">
                 <strong>나중에 활용</strong>
@@ -282,9 +290,10 @@
           <details class="blog-next-disclosure blog-next-publish-disclosure" id="shopping-step-publish" open>
             <summary class="blog-next-workflow-step-head"><span>3</span><div><strong>포스팅 설정</strong><small>발행 대상과 옵션을 선택합니다.</small></div></summary>
             <div id="shopping-publish-settings-slot"></div>
-            <template id="shopping-publish-settings-template">
-              <!-- @include blog-next/publish-settings.html -->
-            </template>
+            <div id="shopping-publish-readiness" class="blog-next-action-readiness" role="status" hidden>
+              <span id="shopping-publish-readiness-message"></span>
+              <button class="ui-text-action" type="button" data-shopping-capability-settings="publish.any">발행 설정하기</button>
+            </div>
             <div class="blog-next-draft-actions">
               <button id="shopping-manuscript-publish-btn" class="primary" type="button" disabled>즉시 발행</button>
             </div>

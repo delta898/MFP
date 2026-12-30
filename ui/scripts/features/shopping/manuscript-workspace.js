@@ -1,10 +1,11 @@
 'use strict';
 
 function mountShoppingPublishSettings() {
-  const template = document.getElementById('shopping-publish-settings-template');
+  const source = document.getElementById('blog-next-publish-settings');
   const slot = document.getElementById('shopping-publish-settings-slot');
-  if (!template || !slot) return;
-  const fragment = template.content.cloneNode(true);
+  if (!source || !slot) return;
+  const fragment = document.createDocumentFragment();
+  fragment.append(source.cloneNode(true));
   fragment.querySelectorAll('[data-blog-next-site-target], .blog-next-site-hosting-status, .blog-next-vault-folder-control, .blog-next-site-category-hint, .blog-next-site-hosting-refresh, .blog-next-site-hosting-inline')
     .forEach((element) => element.remove());
   const ids = {

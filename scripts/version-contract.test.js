@@ -11,9 +11,9 @@ test('desktop package and lockfile root versions remain consistent', () => {
   assert.equal(packageLock.packages[''].version, packageJson.version);
 });
 
-test('desktop runtime stays on the supported Electron 44 release line', () => {
-  assert.match(packageJson.devDependencies.electron, /^\^44\./);
-  assert.match(packageLock.packages['node_modules/electron'].version, /^44\./);
+test('desktop runtime stays on the supported Electron 45 release line', () => {
+  assert.match(packageJson.devDependencies.electron, /^\^45\./);
+  assert.match(packageLock.packages['node_modules/electron'].version, /^45\./);
 });
 
 test('release version helpers accept prerelease versions and promote patch to stable', () => {

@@ -20,7 +20,12 @@ test('every writing surface presents Naver and WordPress as one exclusive choice
   assertRadioPair(blogNextPublishSettings, 'blog-next-target-naver', 'blog-next-target-wordpress', 'blog-next-publish-target');
   assert.equal((blogNext.match(/@include blog-next\/publish-settings\.html/g) || []).length, 1);
   assert.doesNotMatch(blogNext, /data-blog-next-publish-settings-slot="(?:folder|paste)"/);
-  assertRadioPair(shopping, 'shopping-quick-target-naver', 'shopping-quick-target-wordpress', 'shopping-quick-target');
+  assert.match(shopping, /id="shopping-publish-settings-slot"/);
+  const workspace = read('ui/scripts/features/shopping/manuscript-workspace.js');
+  assert.match(workspace, /'blog-next-target-naver': 'shopping-quick-target-naver'/);
+  assert.match(workspace, /'blog-next-target-wordpress': 'shopping-quick-target-wordpress'/);
+  assert.match(workspace, /shopping-quick-target-naver'\)\.name = 'shopping-quick-target'/);
+  assert.match(workspace, /shopping-quick-target-wordpress'\)\.name = 'shopping-quick-target'/);
   assertRadioPair(overlays, 'shopping-edit-target-naver', 'shopping-edit-target-wordpress', 'shopping-edit-target');
 });
 
