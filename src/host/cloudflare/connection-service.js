@@ -86,8 +86,8 @@ function createCloudflareConnectionService(deps = {}) {
             }
             const safeStorage = getSafeStorage();
             if (typeof safeStorage.decryptStringAsync !== 'function'
-                || typeof safeStorage.isEncryptionAvailable !== 'function'
-                || !safeStorage.isEncryptionAvailable()) {
+                || typeof safeStorage.isAsyncEncryptionAvailable !== 'function'
+                || !await safeStorage.isAsyncEncryptionAvailable()) {
                 throw new Error('이 기기에서 Cloudflare 연결 정보를 안전하게 읽을 수 없습니다.');
             }
             const decrypted = await safeStorage.decryptStringAsync(Buffer.from(encrypted, 'base64'));
@@ -107,8 +107,8 @@ function createCloudflareConnectionService(deps = {}) {
     async function saveRefreshToken(token) {
         const safeStorage = getSafeStorage();
         if (typeof safeStorage.encryptStringAsync !== 'function'
-            || typeof safeStorage.isEncryptionAvailable !== 'function'
-            || !safeStorage.isEncryptionAvailable()) {
+            || typeof safeStorage.isAsyncEncryptionAvailable !== 'function'
+            || !await safeStorage.isAsyncEncryptionAvailable()) {
             throw new Error('이 기기에서 안전한 Cloudflare 연결 저장소를 사용할 수 없습니다.');
         }
         const encrypted = await safeStorage.encryptStringAsync(String(token));

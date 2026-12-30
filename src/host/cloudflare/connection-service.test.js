@@ -14,7 +14,7 @@ function createAccountProbeService(accounts, workerStatuses = {}) {
         requestedScopes: 'memberships.read workers-scripts.admin offline_access',
         credentialStore: { read: async () => 'refresh-token', write: async () => {}, clear: async () => {} },
         safeStorage: {
-            isEncryptionAvailable: () => true,
+            isAsyncEncryptionAvailable: async () => true,
             decryptStringAsync: async () => 'refresh-token'
         },
         fetchImpl: async (url) => {
@@ -108,7 +108,7 @@ test('Cloudflare status decrypts the stored refresh token once and reuses it in 
             clear: async () => {}
         },
         safeStorage: {
-            isEncryptionAvailable: () => true,
+            isAsyncEncryptionAvailable: async () => true,
             decryptStringAsync: async () => {
                 decryptCalls += 1;
                 return 'refresh-token';
