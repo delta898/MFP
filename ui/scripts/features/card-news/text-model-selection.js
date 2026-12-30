@@ -16,23 +16,23 @@ function renderCardNewsTextModelControls() {
   const saved = readCardNewsTextModelSelection();
   const options = cardNewsTextModelOptions?.options || [];
   const selected = saved || cardNewsTextModelOptions?.default;
-  const providers = [...new Map(options.map((model) => [model.provider, model.provider_name])).entries()];
   const matching = options.find((model) => model.provider === selected?.provider && model.code === selected?.code);
   document.querySelectorAll('[data-card-news-text-model-control]').forEach((control) => {
     const provider = control.querySelector('[data-card-news-text-provider]');
     const model = control.querySelector('[data-card-news-text-model]');
     const summary = control.querySelector('[data-card-news-text-summary]');
     const note = control.querySelector('[data-card-news-text-note]');
-    provider.replaceChildren(new Option('기본 설정', ''));
-    appendAiProviderOptionGroups(provider, providers.map(([id, name]) => ({ id, name })));
+    fillAiModelProviders(provider, options, { defaultLabel: '기본 설정', selectedProvider: matching?.provider });
     if (saved && !matching) provider.add(new Option('사용할 수 없는 모델', '__unavailable__'));
     provider.value = saved ? (matching ? saved.provider : '__unavailable__') : '';
-    model.replaceChildren();
-    const models = options.filter((item) => item.provider === provider.value);
-    if (!provider.value) model.add(new Option(cardNewsTextModelOptions?.default?.name || '기본 텍스트 모델', ''));
-    else if (!matching && provider.value === '__unavailable__') model.add(new Option(saved?.code || '', ''));
-    else models.forEach((item) => model.add(new Option(item.name, item.code)));
-    if (matching && saved) model.value = saved.code;
+    if (provider.value === '__unavailable__') {
+      model.replaceChildren(new Option(saved?.code || '', ''));
+      model.disabled = true;
+    } else {
+      fillAiModelsForProvider(model, options, provider.value, {
+        preferredCode: saved?.code, defaultLabel: cardNewsTextModelOptions?.default?.name || '기본 텍스트 모델'
+      });
+    }
     provider.disabled = !cardNewsTextModelOptions || Boolean(cardNewsViewState.generating);
     model.disabled = Boolean(cardNewsViewState.generating) || !provider.value || provider.value === '__unavailable__';
     summary.textContent = saved && !matching ? '사용할 수 없음' : matching

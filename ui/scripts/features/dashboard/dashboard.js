@@ -1,3 +1,5 @@
+let dashboardUsageSnapshot = null;
+let dashboardUsageState = 'loading';
 let dashboardLoading = false;
 let dashboardLastLoadedAt = 0;
 let dashboardFollowUpTimer = null;
@@ -336,17 +338,22 @@ function renderDashboardReadiness(overview, cloudflareStatus = null, cloudflareF
       : channel;
     return createDashboardChannelButton(destination, state, label, reason, checkedAt, publishingSlots[channel.id]);
   });
+  container.append(...channelButtons, createDashboardUsageButton());
+}
+
+function createDashboardUsageButton() {
+  const snapshot = dashboardUsageSnapshot;
   const toOptionalNumber = (value) => (
     value === null || value === undefined || value === '' ? Number.NaN : Number(value)
   );
-  const remaining = toOptionalNumber(overview?.usage?.remaining);
-  const used = toOptionalNumber(overview?.usage?.used);
-  const limit = toOptionalNumber(overview?.usage?.limit);
-  const unlimited = overview?.usage?.mode === 'unlimited' || remaining < 0;
-  const planName = String(overview?.subscription?.plan_name || overview?.subscription?.plan_code || '플랜')
+  const remaining = toOptionalNumber(snapshot?.usage?.remaining);
+  const used = toOptionalNumber(snapshot?.usage?.used);
+  const limit = toOptionalNumber(snapshot?.usage?.limit);
+  const unlimited = snapshot?.usage?.mode === 'unlimited' || remaining < 0;
+  const planName = String(snapshot?.subscription?.plan_name || snapshot?.subscription?.plan_code || '플랜')
     .replace(/\s+plan$/i, '')
     .trim() || '플랜';
-  const cycleLabel = overview?.usage?.cycle === 'monthly' ? '이번 달 ' : '누적 ';
+  const cycleLabel = snapshot?.usage?.cycle === 'monthly' ? '이번 달 ' : '누적 ';
   let usageLabel = `${planName} · 이용 횟수 확인 필요`;
   if (unlimited && Number.isFinite(used)) {
     usageLabel = `${planName} · ${cycleLabel}${Math.max(0, used)}회 사용 · 무제한`;
@@ -358,20 +365,55 @@ function renderDashboardReadiness(overview, cloudflareStatus = null, cloudflareF
     usageLabel = `${planName} · ${Math.max(0, remaining)}회 남음`;
   }
 
-  container.append(
-    ...channelButtons,
-    createDashboardReadinessButton({
-      label: usageLabel,
-      state: Number.isFinite(remaining) || unlimited ? (remaining === 0 ? 'attention' : 'ready') : 'attention',
-      view: 'account'
-    })
-  );
+  const button = createDashboardReadinessButton({
+    label: snapshot ? usageLabel : (dashboardUsageState === 'loading' ? '이용 가능 횟수 확인 중' : '이용 횟수 확인 필요'),
+    state: snapshot && (Number.isFinite(remaining) || unlimited)
+      ? (remaining === 0 ? 'attention' : 'ready') : (dashboardUsageState === 'loading' ? 'loading' : 'attention'),
+    view: 'account'
+  });
+  button.dataset.dashboardUsage = '';
+  if (snapshot?.stale || dashboardUsageState === 'error') {
+    button.title = '이전 조회값입니다. 내 정보에서 확인해 주세요.';
+  } else if (dashboardUsageState === 'refreshing') {
+    button.title = '이용 횟수를 갱신하고 있습니다.';
+  }
+  return button;
+}
+
+function renderDashboardUsage() {
+  const container = document.getElementById('dashboard-readiness-items');
+  if (!container) return;
+  const previous = container.querySelector('[data-dashboard-usage], [data-dashboard-nav="account"]');
+  if (previous) previous.replaceWith(createDashboardUsageButton());
+  else container.append(createDashboardUsageButton());
+}
+
+async function loadDashboardUsage(force = false) {
+  if (!dashboardUsageSnapshot) {
+    try {
+      const cached = await fetchJson('/api/v1/account/usage?cached=1');
+      if (cached) dashboardUsageSnapshot = cached;
+    } catch (_) { /* 조회 실패 시 최신 조회를 계속합니다. */ }
+  }
+  dashboardUsageState = dashboardUsageSnapshot ? 'refreshing' : 'loading';
+  renderDashboardUsage();
+  try {
+    const fresh = await fetchJson('/api/v1/account/usage' + (force ? '?force=1' : ''));
+    if (fresh) dashboardUsageSnapshot = fresh;
+    dashboardUsageState = fresh?.stale ? 'error' : 'ready';
+  } catch (_) {
+    dashboardUsageState = 'error';
+  }
+  renderDashboardUsage();
 }
 
 function renderDashboardReadinessError() {
   const container = document.getElementById('dashboard-readiness-items');
   const error = document.getElementById('dashboard-readiness-error');
-  if (container) container.innerHTML = '';
+  if (container) {
+    container.innerHTML = '';
+    container.append(createDashboardUsageButton());
+  }
   if (error) error.hidden = false;
 }
 
@@ -719,34 +761,26 @@ function bindDashboardActions() {
     void navigateTo(targetView, targetTab);
   });
   document.getElementById('dashboard-refresh')?.addEventListener('click', () => {
-    void loadDashboard({ force: true });
+    void loadDashboardConnections(true);
+    void loadDashboardUsage(true);
   });
 }
 
-async function loadDashboard(options = {}) {
-  bindDashboardActions();
-  void loadRecommendationCenterForDashboard();
-  const force = options.force === true;
-  if (dashboardLoading) return;
-  if (!force && Date.now() - dashboardLastLoadedAt < 5000) return;
-  dashboardLoading = true;
-  const refreshButton = document.getElementById('dashboard-refresh');
-  refreshButton?.classList.add('is-loading');
-  refreshButton?.setAttribute('aria-busy', 'true');
-  if (refreshButton) refreshButton.disabled = true;
+let dashboardConnectionRequest = null;
 
-  let accountOverview = null;
-  let operationsOverview = null;
-  const configRequest = fetchJson('/api/v1/config/status')
-    .then((status) => {
-      const setup = status?.setup || null;
-      if (setup) renderDashboardOnboarding(setup);
-      return setup;
-    })
-    .catch(() => null);
-  const accountRequest = fetchJson('/api/v1/account/overview?quiet=1')
+function setDashboardConnectionLoading(loading) {
+  const button = document.getElementById('dashboard-refresh');
+  button?.classList.toggle('is-loading', loading);
+  button?.setAttribute('aria-busy', String(loading));
+  if (button) button.disabled = loading;
+}
+
+function loadDashboardConnections(force = false, onOverview) {
+  if (dashboardConnectionRequest) return dashboardConnectionRequest;
+  setDashboardConnectionLoading(true);
+  dashboardConnectionRequest = fetchJson('/api/v1/account/overview?quiet=1' + (force ? '&force=1' : ''))
     .then((overview) => {
-      accountOverview = overview;
+      onOverview?.(overview);
       const naverConnection = overview?.connections?.naver || null;
       const naverStatus = String(naverConnection?.status || '').trim();
       if (naverConnection && naverStatus !== 'unverified') {
@@ -763,10 +797,45 @@ async function loadDashboard(options = {}) {
           { source: 'dashboard-session-status', reason }
         );
       }
-      return Promise.all([loadDashboardPublishingConnections(), fetchJson('/api/v1/site-hosting/cloudflare/status').then((status) => ({ status, failed: false })).catch(() => ({ status: null, failed: true }))])
-        .then(([publishingSlots, cloudflare]) => renderDashboardReadiness(overview, cloudflare.status, cloudflare.failed, publishingSlots));
+      let publishingSlots = {};
+      let cloudflareStatus = null;
+      let cloudflareFailed = false;
+      const render = () => renderDashboardReadiness(overview, cloudflareStatus, cloudflareFailed, publishingSlots);
+      render();
+      return Promise.allSettled([
+        loadDashboardPublishingConnections().then((slots) => { publishingSlots = slots; render(); }),
+        fetchJson('/api/v1/site-hosting/cloudflare/status')
+          .then((status) => { cloudflareStatus = status; render(); })
+          .catch(() => { cloudflareFailed = true; render(); })
+      ]);
     })
-    .catch(renderDashboardReadinessError);
+    .catch(renderDashboardReadinessError)
+    .finally(() => {
+      dashboardConnectionRequest = null;
+      setDashboardConnectionLoading(false);
+    });
+  return dashboardConnectionRequest;
+}
+
+async function loadDashboard(options = {}) {
+  bindDashboardActions();
+  void loadRecommendationCenterForDashboard();
+  const force = options.force === true;
+  if (dashboardLoading) return;
+  if (!force && Date.now() - dashboardLastLoadedAt < 5000) return;
+  dashboardLoading = true;
+
+  const usageRequest = loadDashboardUsage(force);
+  let accountOverview = null;
+  let operationsOverview = null;
+  const configRequest = fetchJson('/api/v1/config/status')
+    .then((status) => {
+      const setup = status?.setup || null;
+      if (setup) renderDashboardOnboarding(setup);
+      return setup;
+    })
+    .catch(() => null);
+  const accountRequest = loadDashboardConnections(force, (overview) => { accountOverview = overview; });
   const operationsRequest = configRequest.then((setup) => {
     if (setup?.google?.configured === false) {
       renderDashboardOperationsSetupRequired();
@@ -784,13 +853,10 @@ async function loadDashboard(options = {}) {
     .then(renderDashboardResultStats)
     .catch(renderDashboardResultStatsError);
   const tipsRequest = initDashboardDynamicContent();
-  await Promise.allSettled([configRequest, accountRequest, operationsRequest, statsRequest, tipsRequest]);
+  await Promise.allSettled([usageRequest, configRequest, accountRequest, operationsRequest, statsRequest, tipsRequest]);
   void initDashboardSupportTeaser({
     operationallyEligible: dashboardCanShowSupportTeaser(accountOverview, operationsOverview)
   });
   dashboardLastLoadedAt = Date.now();
   dashboardLoading = false;
-  refreshButton?.classList.remove('is-loading');
-  refreshButton?.setAttribute('aria-busy', 'false');
-  if (refreshButton) refreshButton.disabled = false;
 }

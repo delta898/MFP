@@ -35,9 +35,15 @@ function createSnsGenerationApplication(options = {}) {
         return { available: true, model_name: String(model?.name || selection.modelId), model: selection };
     }
 
+    function resolveRequestedModel(kind, requested, fallbackKind) {
+        if (requested == null) return selectionFor(fallbackKind);
+        const selection = safeModelSelection(requested);
+        return selection ? aiGeneration.resolveModel(kind, selection) : null;
+    }
+
     async function generateText(input = {}, context = {}) {
         const role = input.role === 'writing' ? 'writing' : 'chat';
-        const model = selectionFor(role);
+        const model = resolveRequestedModel('text', input.modelSelection, role);
         if (!model) {
             const error = new Error(`SNS ${role} model is not available through AI Generation.`);
             error.code = 'SNS_AI_MODEL_UNAVAILABLE';
@@ -60,7 +66,7 @@ function createSnsGenerationApplication(options = {}) {
     }
 
     async function generateImage(input = {}, context = {}) {
-        const model = selectionFor('image');
+        const model = resolveRequestedModel('image', input.modelSelection, 'image');
         if (!model) {
             const error = new Error('SNS image model is not available through AI Generation.');
             error.code = 'SNS_AI_MODEL_UNAVAILABLE';

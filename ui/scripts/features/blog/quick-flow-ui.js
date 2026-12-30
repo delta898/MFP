@@ -7,13 +7,13 @@ function bindBlogNextAiModelControlDismissal() {
   if (blogNextAiModelDismissalBound) return;
   blogNextAiModelDismissalBound = true;
   document.addEventListener('pointerdown', (event) => {
-    document.querySelectorAll('.blog-next-ai-model-control[open]').forEach((control) => {
+    document.querySelectorAll('[data-blog-ai-model-select][open]').forEach((control) => {
       if (!control.contains(event.target)) control.open = false;
     });
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    const openControls = [...document.querySelectorAll('.blog-next-ai-model-control[open]')];
+    const openControls = [...document.querySelectorAll('[data-blog-ai-model-select][open]')];
     if (!openControls.length) return;
     const focused = openControls.find((control) => control.contains(document.activeElement));
     openControls.forEach((control) => { control.open = false; });
@@ -99,24 +99,18 @@ async function initBlogNextAiModelSelection() {
         modelSelect.disabled = true;
         continue;
       }
-      const providers = [...new Set(blogNextAiModelOptions[kind].map((model) => model.provider))];
-      appendAiProviderOptionGroups(providerSelect, providers.map((id) => ({
-        id, name: blogNextAiProviderLabel(blogNextAiModelOptions[kind].find((model) => model.provider === id))
-      })));
       const preferred = saved?.[kind] || data?.[kind]?.default;
       const preferredOption = preferred && blogNextAiModelOptions[kind].find((item) => item.provider === preferred.provider && item.code === preferred.code);
-      providerSelect.value = preferredOption?.provider || data?.[kind]?.default?.provider || providers[0];
-      const populateModels = (preferredCode = '') => {
-        const models = blogNextAiModelOptions[kind].filter((item) => item.provider === providerSelect.value);
-        modelSelect.replaceChildren();
-        models.forEach((item) => {
-          const label = kind === 'image' && item.provider === 'google-antigravity' ? '이미지 에이전트' : (item.name || item.code);
-          modelSelect.add(new Option(label, blogNextAiModelValue(item)));
-        });
-        const selected = models.find((item) => item.code === preferredCode) || models.find((item) => item.provider === data?.[kind]?.default?.provider && item.code === data?.[kind]?.default?.code) || models[0];
-        modelSelect.value = selected ? blogNextAiModelValue(selected) : '';
-        modelSelect.disabled = models.length === 0;
-      };
+      fillAiModelProviders(providerSelect, blogNextAiModelOptions[kind], {
+        selectedProvider: preferredOption?.provider || data?.[kind]?.default?.provider
+      });
+      const populateModels = (preferredCode = '') => fillAiModelsForProvider(
+        modelSelect, blogNextAiModelOptions[kind], providerSelect.value, {
+          preferredCode, defaultSelection: data?.[kind]?.default, valueFor: blogNextAiModelValue,
+          labelFor: (item) => kind === 'image' && item.provider === 'google-antigravity'
+            ? '이미지 에이전트' : (item.name || item.code)
+        }
+      );
       populateModels(preferredOption?.code || '');
       syncBlogNextAiModelField(kind);
       providerSelect.disabled = false;

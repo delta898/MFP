@@ -329,6 +329,7 @@ function createUiApiRuntime(deps = {}) {
         if (!manualSnsRouteHandler) {
             const service = createManualSnsService({
                 CONFIG,
+                selectableAiModels,
                 socialPublisher: socialPublisher,
                 aiService: snsAiService,
                 parseImagePayload: parseBase64ImagePayload,

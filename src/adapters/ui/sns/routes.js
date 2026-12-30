@@ -2,6 +2,10 @@ function createManualSnsRouteHandler(deps = {}) {
     const { controller } = deps;
 
     return async function tryHandleManualSnsRoute(ctx = {}) {
+        if (ctx.pathname === '/api/v1/social/manual/models') {
+            await controller.handleModels(ctx);
+            return true;
+        }
         if (ctx.pathname === '/api/v1/social/manual/config') {
             await controller.handleConfig(ctx);
             return true;

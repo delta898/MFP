@@ -521,3 +521,50 @@ test('account overview rejects invalid feature policy even with plan context', a
 
     await assert.rejects(() => service.getOverview(), /기능 정책이 올바르지 않습니다/);
 });
+
+test('usage cache is read without contacting license or connection services', async () => {
+    const status = { success: true, planCode: 'free', usageLimit: 15, usageCount: 3, remaining: 12 };
+    const service = createService({
+        License: {
+            peekLicenseStatus: () => ({ status, checkedAt: 1700000000000, stale: true }),
+            checkLicenseStatus: () => { throw new Error('unexpected license call'); },
+            getSmartUsageStatus: () => { throw new Error('unexpected smart usage call'); }
+        },
+        getConnectionReadiness: () => { throw new Error('unexpected connection call'); }
+    });
+    const result = await service.getUsageOverview({ cached: true });
+    assert.equal(result.usage.remaining, 12);
+    assert.equal(result.stale, true);
+    assert.equal(result.checked_at, new Date(1700000000000).toISOString());
+});
+
+test('usage refresh preserves the last valid result on license failure', async () => {
+    const status = { success: true, planCode: 'free', usageLimit: 15, usageCount: 3, remaining: 12 };
+    const service = createService({
+        License: {
+            peekLicenseStatus: () => ({ status, checkedAt: 1700000000000, stale: false }),
+            checkLicenseStatus: async () => ({ success: false, message: 'offline' })
+        }
+    });
+    const result = await service.getUsageOverview({ force: true });
+    assert.equal(result.usage.remaining, 12);
+    assert.equal(result.stale, true);
+});
+
+test('usage refresh reports failure without a previous result', async () => {
+    const service = createService({
+        License: { checkLicenseStatus: async () => ({ success: false, message: 'offline' }) }
+    });
+    assert.equal(await service.getUsageOverview({ cached: true }), null);
+    await assert.rejects(() => service.getUsageOverview(), /offline/);
+});
+
+test('usage refresh reports a verified exhausted quota over an older balance', async () => {
+    const service = createService({
+        License: {
+            peekLicenseStatus: () => ({ status: { success: true, remaining: 12 }, checkedAt: 1700000000000 }),
+            checkLicenseStatus: async () => ({ success: false, planCode: 'free', usageLimit: 15, usageCount: 15, remaining: 0 })
+        }
+    });
+    assert.equal((await service.getUsageOverview()).usage.remaining, 0);
+});

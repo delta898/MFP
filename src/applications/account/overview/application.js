@@ -181,6 +181,38 @@ function createAccountOverviewService(deps = {}) {
         throw new Error('License.checkLicenseStatus is required');
     }
 
+    function buildUsageOverview(status, checkedAt, stale = false) {
+        const usage = normalizeUsageReadModel(status);
+        const planCode = String(status?.planCode || '').trim().toLowerCase();
+        const cycle = normalizeQuotaCycle(status, planCode);
+        return {
+            subscription: { plan_code: planCode, plan_name: String(status?.planDisplayName || status?.planCode || '').trim() },
+            usage: {
+                mode: usage.mode, limit: usage.limit, used: usage.used, remaining: usage.remaining,
+                credit_balance: usage.creditBalance, total_available: usage.totalAvailable, cycle,
+                resets_at: String(status?.nextResetAt || '').trim()
+            },
+            checked_at: checkedAt ? new Date(checkedAt).toISOString() : '',
+            stale
+        };
+    }
+
+    async function getUsageOverview({ cached = false, force = false } = {}) {
+        const previous = typeof License.peekLicenseStatus === 'function' ? License.peekLicenseStatus() : null;
+        if (cached) return previous ? buildUsageOverview(previous.status, previous.checkedAt, previous.stale) : null;
+        const status = await License.checkLicenseStatus({ quiet: true, force });
+        if (status?.success !== true) {
+            const exhausted = status?.code !== 'LICENSE_FEATURE_POLICY_INVALID'
+                && status?.remaining === 0 && Number(status?.usageLimit) > 0
+                && Number(status?.usageCount) >= Number(status.usageLimit);
+            if (exhausted) return buildUsageOverview(status, Date.now(), false);
+            if (previous) return buildUsageOverview(previous.status, previous.checkedAt, true);
+            throw new Error(status?.message || '이용 횟수를 확인하지 못했습니다.');
+        }
+        const current = typeof License.peekLicenseStatus === 'function' ? License.peekLicenseStatus() : null;
+        return buildUsageOverview(status, current?.checkedAt || Date.now(), false);
+    }
+
     async function getOverview({ quiet = true, force = false } = {}) {
         const [licenseStatus, smartUsageStatus, connectionReadiness] = await Promise.all([
             License.checkLicenseStatus({ quiet, force }),
@@ -332,7 +364,7 @@ function createAccountOverviewService(deps = {}) {
         };
     }
 
-    return { getOverview };
+    return { getOverview, getUsageOverview };
 }
 
 module.exports = {

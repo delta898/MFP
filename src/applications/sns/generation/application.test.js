@@ -79,3 +79,16 @@ test('SNS generation omits a fixed image ratio when the Gateway declares it unsu
     await app.generateImage({ prompt: 'image' });
     assert.deepEqual(aiGeneration.calls[0].input.options, { size: '1K', count: 1 });
 });
+
+test('SNS quick selections override defaults and reject unavailable models', async () => {
+    const aiGeneration = createAiGeneration();
+    const app = createSnsGenerationApplication({ aiGeneration });
+    await app.generateText({ prompt: 'edit', modelSelection: { provider: 'anthropic', code: 'writer' } });
+    await app.generateImage({ prompt: 'image', modelSelection: { provider: 'kie', code: 'image' } });
+    assert.deepEqual(aiGeneration.calls.map((call) => call.input.modelSelection), [
+        { provider: 'anthropic', modelId: 'writer' }, { provider: 'kie', modelId: 'image' }
+    ]);
+    await assert.rejects(app.generateText({ prompt: 'edit', modelSelection: { provider: 'unknown', code: 'bad' } }), { code: 'SNS_AI_MODEL_UNAVAILABLE' });
+    await assert.rejects(app.generateImage({ prompt: 'image', modelSelection: {} }), { code: 'SNS_AI_MODEL_UNAVAILABLE' });
+    assert.equal(aiGeneration.calls.length, 2);
+});

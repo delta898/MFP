@@ -72,16 +72,9 @@ function populateCardNewsImageModels(providerId, preferredCode = '') {
   getCardNewsImageModelControls().forEach(({ provider: providerSelect, model: modelSelect }) => {
     if (providerSelect && providerSelect.value !== '__unavailable__') providerSelect.value = providerId || '';
     if (!modelSelect) return;
-    modelSelect.replaceChildren();
-    if (!providerId) {
-      modelSelect.add(new Option(fallback?.name || '전역 이미지 모델', ''));
-      modelSelect.disabled = true;
-      return;
-    }
-    models.forEach((item) => modelSelect.add(new Option(item.name, item.code)));
-    if (preferredCode && models.some((item) => item.code === preferredCode)) modelSelect.value = preferredCode;
-    else if (models.length) modelSelect.value = models[0].code;
-    modelSelect.disabled = models.length === 0;
+    fillAiModelsForProvider(modelSelect, models.map((item) => ({ ...item, provider: providerId })), providerId, {
+      preferredCode, defaultLabel: fallback?.name || '전역 이미지 모델'
+    });
   });
 }
 

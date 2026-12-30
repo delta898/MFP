@@ -1,4 +1,5 @@
 function initManualSnsComposer() {
+  void loadManualSnsAiModels();
   const textEl = document.getElementById('manual-sns-text');
   const imageFileEl = document.getElementById('manual-sns-image-file');
   const imageLocalPanelEl = document.getElementById('manual-sns-image-local-panel');

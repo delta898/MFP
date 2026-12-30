@@ -303,3 +303,11 @@
   font-size: var(--ui-type-caption-size);
   font-weight: var(--ui-weight-medium);
 }
+
+
+.social-ai-model-controls .blog-next-ai-model-fields {
+  top: calc(100% + var(--ui-space-2));
+  bottom: auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: min(420px, calc(100vw - 48px));
+}

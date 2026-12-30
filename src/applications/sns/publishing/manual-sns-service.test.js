@@ -740,3 +740,17 @@ test('Google Drive cleanup failure is reported without changing a successful SNS
     assert.equal(result.success, true);
     assert.deepEqual(result.media_cleanup, { attempted: true, retained: true });
 });
+
+test('SNS model options expose only selection metadata', async () => {
+    const service = createManualSnsService({
+        CONFIG: createConfig(),
+        socialPublisher: { async publishMany() { return []; } },
+        selectableAiModels: { async listModels(kind) {
+            return [{ provider: 'test', code: kind, name: kind, api_key: 'private' }];
+        } }
+    });
+    const options = await service.getModelOptions();
+    assert.deepEqual(options.text, [{ provider: 'test', code: 'text', name: 'text' }]);
+    assert.deepEqual(options.image, [{ provider: 'test', code: 'image', name: 'image' }]);
+    assert.equal(JSON.stringify(options).includes('private'), false);
+});

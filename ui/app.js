@@ -64,6 +64,7 @@
 // @include scripts/shared/buffer-publishing-picker.js
 // @include scripts/shared/buffer-publishing-results.js
 // @include scripts/features/sns/manual-state.js
+// @include scripts/features/sns/manual-ai-models.js
 // @include scripts/features/sns/manual-workspace-cache.js
 // @include scripts/features/sns/manual-workspace-loading.js
 // @include scripts/features/sns/manual-composer.js

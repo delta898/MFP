@@ -5,6 +5,12 @@ function createManualSnsController(deps = {}) {
     const toErrorResponse = createControllerErrorResponder(sendError, { defaultStatus: 400 });
 
     return {
+        async handleModels({ requestId, method, res }) {
+            if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
+            try { return sendSuccess(res, requestId, await service.getModelOptions()); }
+            catch (error) { return toErrorResponse(res, requestId, 'MANUAL_SNS_MODELS_FAILED', 'SNS 모델 목록을 불러오지 못했습니다.', error); }
+        },
+
         async handleConfig({ requestId, method, res }) {
             if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
             try {

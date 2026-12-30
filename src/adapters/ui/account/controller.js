@@ -5,6 +5,17 @@ function createAccountController(deps = {}) {
     const toErrorResponse = createControllerErrorResponder(sendError, { defaultStatus: 400 });
 
     return {
+        async usage({ requestId, method, searchParams, res }) {
+            if (method !== 'GET') return sendMethodNotAllowed(sendError, res, requestId);
+            try {
+                return sendSuccess(res, requestId, await service.getUsageOverview({
+                    cached: searchParams?.get('cached') === '1',
+                    force: searchParams?.get('force') === '1'
+                }));
+            } catch (error) {
+                return toErrorResponse(res, requestId, 'ACCOUNT_USAGE_FAILED', '이용 횟수를 확인하지 못했습니다.', error);
+            }
+        },
         async overview({ requestId, method, searchParams, res }) {
             if (method !== 'GET') {
                 return sendMethodNotAllowed(sendError, res, requestId);

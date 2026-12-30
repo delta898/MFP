@@ -31,7 +31,7 @@ async function generateManualSnsImage() {
   syncManualSnsImagePreview();
   syncManualSnsComposerState();
   try {
-    const started = await postJson('/api/v1/social/manual/image', { text, instruction });
+    const started = await postJson('/api/v1/social/manual/image', { text, instruction, modelSelection: getManualSnsAiModelSelection('image') });
     operation.operationId = String(started?.operationId || '');
     operation.state = started?.state || 'accepted';
     operation.canCancel = started?.canCancel !== false;
@@ -139,7 +139,7 @@ async function handleManualSnsImageStop() {
 
 function openManualSnsOptimizationConfirmation() {
   const text = String(document.getElementById('manual-sns-text')?.value || '').trim();
-  if (!text || manualSnsOptimizationInFlight || manualSnsConfig.ai?.available !== true) return;
+  if (!text || manualSnsOptimizationInFlight || (manualSnsConfig.ai?.available !== true && !getManualSnsAiModelSelection('text'))) return;
   manualSnsOptimizationConfirmOpen = true;
   renderManualSnsAiStatus('현재 본문을 AI가 다듬어 바꿉니다. 적용할까요?');
   syncManualSnsComposerState();
@@ -169,7 +169,8 @@ async function optimizeManualSnsText() {
     const data = await postJson('/api/v1/social/manual/optimize', {
       organizationId: manualSnsConfig.organizationId,
       channelIds: selectedChannels.map((channel) => channel.id),
-      text: originalValue.trim()
+      text: originalValue.trim(),
+      modelSelection: getManualSnsAiModelSelection('text')
     });
     const body = String(data?.body || '').trim();
     const hashtags = Array.isArray(data?.hashtags) ? data.hashtags.map((tag) => String(tag || '').trim()).filter(Boolean) : [];

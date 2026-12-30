@@ -225,7 +225,7 @@ function syncManualSnsImageGenerationControls() {
   const hasPostText = Boolean(String(document.getElementById('manual-sns-text')?.value || '').trim());
   const canGenerate = !manualSnsPublishingInFlight && !manualSnsImageGenerationInFlight
     && hasPostText
-    && manualSnsConfig.image_ai?.available === true
+    && isManualSnsImageAiAvailable()
     && manualSnsConfig.local_media_available === true;
   if (imageFileEl) imageFileEl.disabled = manualSnsPublishingInFlight || manualSnsImageGenerationInFlight || manualSnsConfig.local_media_available !== true || !canAddImage;
   document.querySelectorAll('.social-local-image-ai-trigger').forEach((button) => {
@@ -233,7 +233,7 @@ function syncManualSnsImageGenerationControls() {
   });
   document.querySelectorAll('.social-local-image-regenerate').forEach((button) => {
     button.disabled = manualSnsPublishingInFlight || manualSnsImageGenerationInFlight
-      || manualSnsConfig.image_ai?.available !== true
+      || !isManualSnsImageAiAvailable()
       || manualSnsConfig.local_media_available !== true;
   });
   if (stopButton) {
@@ -349,7 +349,7 @@ function syncManualSnsImagePreview() {
         regenerate.textContent = 'AI 재생성';
         regenerate.disabled = manualSnsPublishingInFlight || manualSnsImageGenerationInFlight
           || !String(document.getElementById('manual-sns-text')?.value || '').trim()
-          || manualSnsConfig.image_ai?.available !== true
+          || !isManualSnsImageAiAvailable()
           || manualSnsConfig.local_media_available !== true;
         regenerate.title = String(document.getElementById('manual-sns-text')?.value || '').trim()
           ? '기존 추가 요청을 불러와 현재 본문으로 이 이미지를 다시 만듭니다.'
@@ -436,7 +436,7 @@ function syncManualSnsImagePreview() {
       generate.disabled = manualSnsPublishingInFlight || (operationPending
         ? operation?.state === 'cancel_requested' || operation?.state === 'starting' || operation?.canCancel === false && !stopConfirming
         : !String(document.getElementById('manual-sns-text')?.value || '').trim()
-          || manualSnsConfig.image_ai?.available !== true
+          || !isManualSnsImageAiAvailable()
           || manualSnsConfig.local_media_available !== true);
       const generateActionLabel = operationPending
         ? operation?.state === 'cancel_requested' ? '중지 요청 중…'
@@ -531,7 +531,7 @@ function syncManualSnsImagePreview() {
       const canAddImage = manualSnsLocalImages.length < 10;
       aiButton.disabled = manualSnsPublishingInFlight || manualSnsImageGenerationInFlight || !canAddImage
         || !String(document.getElementById('manual-sns-text')?.value || '').trim()
-        || manualSnsConfig.image_ai?.available !== true
+        || !isManualSnsImageAiAvailable()
         || manualSnsConfig.local_media_available !== true;
       aiButton.addEventListener('click', () => {
         manualSnsImagePromptOpen = true;
@@ -792,7 +792,7 @@ function syncManualSnsComposerState() {
     publishBtn.setAttribute('aria-busy', manualSnsPublishingInFlight ? 'true' : 'false');
   }
   if (optimizeBtn) {
-    const aiAvailable = manualSnsConfig.ai?.available === true;
+    const aiAvailable = manualSnsConfig.ai?.available === true || Boolean(getManualSnsAiModelSelection('text'));
     setUiAiActionButton(optimizeBtn, manualSnsOptimizationInFlight ? '최적화 중…' : '최적화');
     if (optimizeActionEl) optimizeActionEl.hidden = !aiAvailable || manualSnsOptimizationConfirmOpen;
     if (optimizeConfirmActionsEl) optimizeConfirmActionsEl.hidden = !aiAvailable || !manualSnsOptimizationConfirmOpen;

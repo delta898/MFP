@@ -94,6 +94,7 @@ function normalizeLocalImages(input = {}) {
 function createManualSnsService(deps = {}) {
     const {
         CONFIG = {},
+        selectableAiModels,
         socialPublisher,
         aiService,
         Logger,
@@ -145,6 +146,19 @@ function createManualSnsService(deps = {}) {
         );
     }
 
+    async function getModelOptions() {
+        const result = {};
+        for (const kind of ['text', 'image']) {
+            const models = await selectableAiModels?.listModels?.(kind, { expandProviderCatalog: true }) || [];
+            result[kind] = models.map(({ provider, code, name }) => ({ provider, code, name }));
+        }
+        result.defaultNames = {
+            text: aiService?.getManualOptimizationAvailability?.().model_name || '',
+            image: aiService?.getManualImageGenerationAvailability?.().model_name || ''
+        };
+        return result;
+    }
+
     function getComposerConfig() {
         const ai = typeof aiService?.getManualOptimizationAvailability === 'function'
             ? aiService.getManualOptimizationAvailability()
@@ -179,13 +193,13 @@ function createManualSnsService(deps = {}) {
     }
 
     function startImageOperation(input = {}) {
-        const model = CONFIG.IMAGE_MODEL_CONFIG || {};
+        const model = input.modelSelection || CONFIG.IMAGE_MODEL_CONFIG || {};
         return imageOperationManager.start({
             source: 'manual_sns_image_generation',
             failureCode: 'MANUSCRIPT_AI_GENERATE_FAILED',
             subject: 'SNS 이미지',
             message: 'SNS 이미지 생성 중',
-            remoteJobPossible: String(model.transport || '').toLowerCase().includes('kie')
+            remoteJobPossible: (String(model.transport || '').toLowerCase().includes('kie') || model.provider === 'kie')
         }, (operation) => generateImage({ ...input, signal: operation.signal }));
     }
 
@@ -280,6 +294,7 @@ function createManualSnsService(deps = {}) {
         try {
             const result = await aiService.optimizeManualPost({
                 text,
+                ...(input.modelSelection != null ? { modelSelection: input.modelSelection } : {}),
                 maxLength: effectiveMaxLength,
                 services: selectedChannels.map((channel) => channel.service)
             });
@@ -657,6 +672,7 @@ function createManualSnsService(deps = {}) {
 
     return {
         getComposerConfig,
+        getModelOptions,
         generateImage,
         startImageOperation,
         getImageOperation,

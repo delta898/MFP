@@ -22,6 +22,24 @@
               <p>메시지와 이미지를 준비한 뒤 발행 대상을 선택해 발행하세요.</p>
             </div>
           </div>
+          <div class="social-ai-model-controls blog-next-ai-model-controls" aria-label="SNS AI 모델 선택">
+            <details class="blog-next-ai-model-control" data-sns-ai-model="text">
+              <summary><span>Text Model</span><strong data-sns-ai-summary>기본 설정</strong></summary>
+              <div class="blog-next-ai-model-fields">
+                <label><span>공급자</span><span class="ui-select-shell"><select data-sns-ai-provider aria-label="Text Model 공급자" disabled><option value="">기본 설정</option></select></span></label>
+                <label><span>모델</span><span class="ui-select-shell"><select data-sns-ai-select aria-label="Text Model 모델" disabled><option value="">기본 설정</option></select></span></label>
+                <small>SNS 내용 최적화에 적용됩니다.</small>
+              </div>
+            </details>
+            <details class="blog-next-ai-model-control" data-sns-ai-model="image">
+              <summary><span>Image Model</span><strong data-sns-ai-summary>기본 설정</strong></summary>
+              <div class="blog-next-ai-model-fields">
+                <label><span>공급자</span><span class="ui-select-shell"><select data-sns-ai-provider aria-label="Image Model 공급자" disabled><option value="">기본 설정</option></select></span></label>
+                <label><span>모델</span><span class="ui-select-shell"><select data-sns-ai-select aria-label="Image Model 모델" disabled><option value="">기본 설정</option></select></span></label>
+                <small>SNS 이미지 생성에 적용됩니다.</small>
+              </div>
+            </details>
+          </div>
           <div class="social-composer-layout">
             <div class="social-composer-editor-column">
               <section class="social-composer-section social-composer-text-section" aria-labelledby="manual-sns-text-title">

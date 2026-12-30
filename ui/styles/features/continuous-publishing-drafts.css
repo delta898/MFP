@@ -48,21 +48,18 @@
 
 .manuscript-editor-sticky-rail {
   position: sticky;
-  top: calc(var(--mobile-topbar-block-size, 0px) - var(--main-content-inset-block-start, 0px));
+  top: var(--mobile-topbar-block-size, 0px);
   z-index: 15;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  gap: 8px 12px;
   margin: 0 0 12px;
   padding: 8px var(--ui-space-3);
   border-bottom: 1px solid var(--ui-border-default);
   background: var(--ui-canvas);
 }
 
-.manuscript-editor-sticky-rail::-webkit-scrollbar { display: none; }
 
 .manuscript-editor-sticky-rail > .manuscript-editor-mode {
   display: flex;
@@ -71,7 +68,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 2px;
-  margin-left: 0;
+  margin-inline-start: auto;
   padding: 3px;
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-full);
@@ -79,7 +76,7 @@
 }
 
 .manuscript-editor-counts {
-  flex: 1 1 0;
+  flex: 1 1 12rem;
   min-width: 0;
   margin-inline-start: 0;
   color: var(--ui-text-secondary);
@@ -240,8 +237,8 @@
 }
 
 .manuscript-editor-toolbar {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   margin: 0;
 }
 

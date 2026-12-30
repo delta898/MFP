@@ -12,8 +12,15 @@
   padding: var(--ui-density-section-padding);
 }
 
+.social-view .social-ai-model-controls {
+  flex: 0 0 auto;
+  width: calc(100% - 2 * var(--ui-space-6));
+  margin-inline: var(--ui-space-6);
+}
+
 .social-view .social-composer-layout {
   margin-inline: var(--ui-space-6);
+  column-gap: var(--ui-space-3);
 }
 
 .social-view .social-live-preview {

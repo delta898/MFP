@@ -237,6 +237,7 @@ function createLicenseService(options = {}) {
     /**
      * 라이선스 서버 부하 방지를 위한 메모리 캐시 (10분)
      */
+    let lastLicenseStatusCheckedAt = 0;
     let licenseStatusCache = {
         data: null,
         timestamp: 0,
@@ -483,6 +484,14 @@ function createLicenseService(options = {}) {
     }
 
     const License = {
+        peekLicenseStatus() {
+            if (!licenseStatusCache.data) return null;
+            return {
+                status: licenseStatusCache.data,
+                checkedAt: lastLicenseStatusCheckedAt,
+                stale: !licenseStatusCache.timestamp || Date.now() - licenseStatusCache.timestamp >= licenseStatusCache.ttl
+            };
+        },
         /**
          * 라이선스 서버의 인증된 read-only provider가 사용할 실행 컨텍스트입니다.
          * UI 응답이나 일반 domain payload로 전달하지 않습니다.
@@ -879,6 +888,7 @@ function createLicenseService(options = {}) {
                     // 🚀 캐시 업데이트
                     licenseStatusCache.data = result;
                     licenseStatusCache.timestamp = Date.now();
+                    lastLicenseStatusCheckedAt = licenseStatusCache.timestamp;
 
                     if (!quiet) {
                         Logger.debug(`✅ [License] 사전 검증 통과: ${remainingLabel} (${duration}ms)`);
@@ -1034,6 +1044,18 @@ function createLicenseService(options = {}) {
                 return { success: false, message: '라이선스 확인 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.' };
             }
         }
+    };
+
+    // Concurrent UI reads share the same verification request.
+    const checkLicenseStatus = License.checkLicenseStatus;
+    const pendingLicenseChecks = new Map();
+    License.checkLicenseStatus = function (options = {}) {
+        const key = options.force === true ? 'force' : 'normal';
+        if (pendingLicenseChecks.has(key)) return pendingLicenseChecks.get(key);
+        const pending = checkLicenseStatus.call(License, options)
+            .finally(() => pendingLicenseChecks.delete(key));
+        pendingLicenseChecks.set(key, pending);
+        return pending;
     };
 
     return License;

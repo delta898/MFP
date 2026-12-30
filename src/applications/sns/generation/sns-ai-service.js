@@ -197,7 +197,7 @@ function createSnsAiService(options = {}) {
 
     async function generateManualPostImage(input = {}) {
         const availability = getManualImageGenerationAvailability();
-        if (!availability.available) {
+        if (!availability.available && input.modelSelection == null) {
             const error = new Error('AI 이미지 모델을 설정에서 먼저 구성해 주세요.');
             error.code = 'IMAGE_MODEL_UNAVAILABLE';
             throw error;
@@ -215,7 +215,7 @@ function createSnsAiService(options = {}) {
         }
         const instruction = String(input.instruction || '').trim().slice(0, 1000);
         const prompt = buildManualPostImagePrompt({ text, instruction });
-        const image = await generationApplication.generateImage({ prompt }, { signal: input.signal });
+        const image = await generationApplication.generateImage({ prompt, ...(input.modelSelection != null ? { modelSelection: input.modelSelection } : {}) }, { signal: input.signal });
         const buffer = Buffer.from(String(image?.dataBase64 || ''), 'base64');
         const mimeType = detectGeneratedImageMime(buffer);
         if (!mimeType || mimeType !== String(image?.mimeType || '').toLowerCase()) {
@@ -228,13 +228,13 @@ function createSnsAiService(options = {}) {
             file_name: `sns-image-${Date.now()}.${mimeType.split('/')[1].replace('jpeg', 'jpg')}`,
             mime_type: mimeType,
             base64_data: buffer.toString('base64'),
-            model_name: availability.model_name
+            model_name: input.modelSelection?.code || availability.model_name
         };
     }
 
     async function optimizeManualPost(input = {}) {
         const availability = getManualOptimizationAvailability();
-        if (!availability.available) {
+        if (!availability.available && input.modelSelection == null) {
             const error = new Error('설정에서 Chat Model을 먼저 구성해 주세요.');
             error.code = 'CHAT_MODEL_UNAVAILABLE';
             throw error;
@@ -260,6 +260,7 @@ function createSnsAiService(options = {}) {
         });
         const response = await generationApplication.generateText({
             role: 'chat',
+            ...(input.modelSelection != null ? { modelSelection: input.modelSelection } : {}),
             prompt,
             options: { maxOutputTokens: Math.min(1600, Math.max(320, maxLength * 2)), temperature: 0.35 }
         });
@@ -275,7 +276,7 @@ function createSnsAiService(options = {}) {
             body: optimizedPost.body,
             hashtags: optimizedPost.hashtags,
             text: optimizedText,
-            model_name: availability.model_name,
+            model_name: input.modelSelection?.code || availability.model_name,
             max_length: maxLength,
             within_limit: Array.from(optimizedText).length <= maxLength
         };

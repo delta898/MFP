@@ -194,3 +194,20 @@ test('manual SNS optimization uses the common Chat Model once and returns editab
     assert.equal(calls[0].options.maxOutputTokens, 560);
     assert.match(calls[0].prompt, /280자 이하/);
 });
+
+test('manual SNS forwards quick model selections to generation', async () => {
+    const calls = [];
+    const service = createSnsAiService({
+        CONFIG: {},
+        generationApplication: createGenerationApplication({
+            textResponse: '{"body":"수정","hashtags":[]}',
+            onText: (input) => calls.push(input),
+            onImage: (input) => calls.push(input)
+        })
+    });
+    await service.optimizeManualPost({ text: '원문', modelSelection: { provider: 'test', code: 'text' } });
+    await service.generateManualPostImage({ text: '원문', modelSelection: { provider: 'test', code: 'image' } });
+    assert.deepEqual(calls.map((call) => call.modelSelection), [
+        { provider: 'test', code: 'text' }, { provider: 'test', code: 'image' }
+    ]);
+});
