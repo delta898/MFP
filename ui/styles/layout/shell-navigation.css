@@ -197,6 +197,67 @@
   flex-shrink: 0;
 }
 
+.sidebar :is(.nav-btn, .nav-link-btn) {
+  --nav-icon-color: var(--ui-action-primary);
+  --nav-icon-background: color-mix(in srgb, var(--nav-icon-color) 11%, var(--ui-surface));
+  padding-inline: 12px;
+  gap: 12px;
+}
+
+.sidebar [data-view="dashboard"] { --nav-icon-color: #397da2; }
+.sidebar [data-view="site-hosting"] { --nav-icon-color: #407f77; }
+.sidebar [data-view="blog-next"] { --nav-icon-color: #5379ae; }
+.sidebar [data-view="card-news"] { --nav-icon-color: #8062a8; }
+.sidebar [data-view="shopping"] { --nav-icon-color: #a56b35; }
+.sidebar [data-view="social"] { --nav-icon-color: #a25883; }
+.sidebar [data-view="account"] { --nav-icon-color: #517c86; }
+.sidebar [data-view="settings-next"] { --nav-icon-color: #63758c; }
+.sidebar [data-view="help"] { --nav-icon-color: #63758c; }
+
+.sidebar :is(.nav-btn, .nav-link-btn) > .nav-icon,
+.sidebar .nav-dynamic-icon-wrap {
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  color: color-mix(in srgb, var(--nav-icon-color) 76%, var(--ui-text-primary));
+  background: var(--nav-icon-background);
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.sidebar :is(.nav-btn, .nav-link-btn) > .nav-icon {
+  padding: 6px;
+}
+
+.sidebar .nav-dynamic-icon-wrap {
+  flex-basis: 32px;
+}
+
+.sidebar :is(.nav-btn, .nav-link-btn):is(:hover, :focus-visible) {
+  --nav-icon-background: color-mix(in srgb, var(--nav-icon-color) 19%, var(--ui-surface));
+}
+
+.sidebar :is(.nav-btn, .nav-link-btn).active {
+  --nav-icon-background: color-mix(in srgb, white 20%, transparent);
+}
+
+.sidebar :is(.nav-btn, .nav-link-btn).active > .nav-icon,
+.sidebar :is(.nav-btn, .nav-link-btn).active .nav-dynamic-icon-wrap,
+.sidebar :is(.nav-btn, .nav-link-btn).active .nav-dynamic-icon-wrap .nav-icon {
+  color: var(--ui-text-inverse);
+}
+
+.sidebar.collapsed :is(.nav-btn, .nav-link-btn) {
+  padding-inline: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar :is(.nav-btn, .nav-link-btn) > .nav-icon,
+  .sidebar .nav-dynamic-icon-wrap {
+    transition: none;
+  }
+}
+
 .nav-label {
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
