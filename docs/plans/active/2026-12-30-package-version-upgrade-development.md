@@ -84,3 +84,17 @@ smoke. Electron reported 44.13.3 and sharp produced a native PNG.
 The full unit suite was not run. npm reported 29 vulnerabilities during
 installation, matching the earlier SDK installation count. Security
 remediation remains separate.
+
+## Stage 2 scope
+
+User approved extract-zip 1.0.11, Playwright 1.66.1 and npm 12.2.3
+after the first-stage commit. Keep major upgrades and unused-package cleanup
+out of scope. Verify archive extraction, browser launch and the existing
+editor browser flow, and check the project-local npm version.
+
+## Stage 2 verification
+
+Updated the three approved packages and lockfile. A temporary ZIP was
+extracted and its contents verified. Playwright's bundled Chromium launched
+successfully, and the manuscript image slash browser smoke passed.
+Project-local npm reported 12.2.3. The full unit suite was not run.
